@@ -51,10 +51,11 @@ it('pins the ServerContext constructor the rebuild passes, each parameter backed
         'prompts',
     ];
 
-    // laravel/mcp 1.2 appends an optional promoted `headers`; the rebuild
-    // copies it like every other promoted parameter.
+    // laravel/mcp 1.2 appends an optional promoted `headers` and 1.3 an
+    // optional promoted `skills`; the rebuild copies them like every other
+    // promoted parameter.
     expect(array_map(fn (ReflectionParameter $parameter): string => $parameter->getName(), $parameters))
-        ->toBeIn([$required, [...$required, 'headers']]);
+        ->toBeIn([$required, [...$required, 'headers'], [...$required, 'headers', 'skills']]);
 
     foreach ($parameters as $parameter) {
         expect($parameter->isPromoted())->toBeTrue("[{$parameter->getName()}] is no longer a promoted property.")
