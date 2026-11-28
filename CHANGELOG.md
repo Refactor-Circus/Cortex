@@ -2,7 +2,7 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Cortex/compare/v2.0.0...main)
 
-## [v2.0.0](https://github.com/Refactor-Circus/Cortex/compare/v0.1.0...v2.0.0)
+## [v2.0.0](https://github.com/Refactor-Circus/Cortex/compare/v0.1.0...v2.0.0) - 2026-11-28
 
 Cortex's PHP is now a JSON API and an MCP server only. Its Blade-rendered Atrium screens leave the PHP: the package ships them as an Atrium v2 front-end module instead (`atrium/`, built to `dist/atrium/`), built on the JSON API through the committed `openapi.json` and the generated TypeScript client in `client/`.
 
