@@ -2335,7 +2335,8 @@
                                 "current-time",
                                 "list-audit-entries-tool",
                                 "show-audit-entry-tool",
-                                "record-audit-event-tool"
+                                "record-audit-event-tool",
+                                "list-audited-packages-tool"
                             ]
                         }
                     },
@@ -2535,7 +2536,8 @@
                                 "current-time",
                                 "list-audit-entries-tool",
                                 "show-audit-entry-tool",
-                                "record-audit-event-tool"
+                                "record-audit-event-tool",
+                                "list-audited-packages-tool"
                             ]
                         }
                     },

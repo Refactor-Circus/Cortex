@@ -1,4 +1,4 @@
-// openapi.json sha256: 094a6dd054af484226dc242eef7ba7d55db80e1009cb643d22974b5a0ba92124; generated, do not edit. Regenerate with: composer client:generate
+// openapi.json sha256: 07201c03099a8397db3e452b59df6b9cdb3a93a196c373b9a5fc5cabc8c00601; generated, do not edit. Regenerate with: composer client:generate
 export interface paths {
     "/search": {
         parameters: {
@@ -580,7 +580,7 @@ export interface components {
                 max_tokens?: number;
                 top_p?: number;
             };
-            tools?: ("lookup-order" | "refund-order" | "search-knowledge-base" | "create-ticket" | "check-inventory" | "current-time" | "list-audit-entries-tool" | "show-audit-entry-tool" | "record-audit-event-tool")[];
+            tools?: ("lookup-order" | "refund-order" | "search-knowledge-base" | "create-ticket" | "check-inventory" | "current-time" | "list-audit-entries-tool" | "show-audit-entry-tool" | "record-audit-event-tool" | "list-audited-packages-tool")[];
             sub_agents?: string[];
             concrete_sub_agents?: ("support-triage" | "refund-agent" | "catalog-agent" | "summarizer")[];
         };
@@ -623,7 +623,7 @@ export interface components {
                 max_tokens?: number;
                 top_p?: number;
             };
-            tools?: ("lookup-order" | "refund-order" | "search-knowledge-base" | "create-ticket" | "check-inventory" | "current-time" | "list-audit-entries-tool" | "show-audit-entry-tool" | "record-audit-event-tool")[];
+            tools?: ("lookup-order" | "refund-order" | "search-knowledge-base" | "create-ticket" | "check-inventory" | "current-time" | "list-audit-entries-tool" | "show-audit-entry-tool" | "record-audit-event-tool" | "list-audited-packages-tool")[];
             sub_agents?: string[];
             concrete_sub_agents?: ("support-triage" | "refund-agent" | "catalog-agent" | "summarizer")[];
         };
