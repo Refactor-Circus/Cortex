@@ -59,27 +59,30 @@ return [
     | The policy the Gate uses for each model. The JSON API and MCP tools
     | check every call against these, as the authenticated user (or as a
     | guest when nobody is signed in). Cortex records have no owner, so the
-    | bundled policies allow everything and your route middleware stays the
-    | gate, as before. Versions defer to their virtual agent or override:
-    | reading one needs `view` on it, adding or publishing one needs `update`.
+    | bundled policies ask the named `cortex.*` abilities globally (README:
+    | "Permissions"), from the role store or else your Gate; guests are
+    | refused. Versions defer to their virtual agent or override: reading
+    | one needs `view` on it, adding or publishing one needs `update`.
     | Point a model at your own class to replace its policy.
     |
     | updateTools: The McpInstructionModel ability that overrides or clears a
-    |              concrete MCP server's tool list. The bundled default
-    |              allows guests too, and whoever passes it can put any
+    |              concrete MCP server's tool list. The bundled policy asks
+    |              `cortex.servers.manage-tools`, which the default admin
+    |              role is not given: whoever holds it can put any
     |              registered Cortex tool in front of every client of that
-    |              server, so outside `local` Cortex logs a warning at boot
-    |              while guests are allowed. A policy of your own without an
-    |              updateTools method denies it. To allow trusted users only
-    |              (README: "Who may change a server's tools"):
+    |              server. Outside `local` Cortex logs a warning at boot
+    |              while a policy of yours lets guests in. A policy of your
+    |              own without an updateTools method denies it. To narrow it
+    |              further, extend the bundled policy (README: "Who may
+    |              change a server's tools"):
     |
     |              public function updateTools(?Authenticatable $user, McpInstructionModel $instruction): bool
     |              {
-    |                  if ($user === null) {
+    |                  if ($instruction->server === 'billing') {
     |                      return false;
     |                  }
     |
-    |                  return $user->can('manage-mcp-tools');
+    |                  return parent::updateTools($user, $instruction);
     |              }
     |
     */

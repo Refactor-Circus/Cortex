@@ -67,29 +67,33 @@ it('registers the policies from the config', function (): void {
         ->and(Gate::getPolicyFor(McpInstructionVersionModel::class))->toBeInstanceOf(McpInstructionVersionPolicy::class);
 });
 
-it('allows guests and signed-in users everything by default, since nothing has an owner', function (): void {
+it('refuses guests everything by default, and lets a host Gate that grants the cortex abilities in', function (): void {
     $agent = VirtualAgentModel::factory()->published()->create();
     $version = $agent->versions()->firstOrFail();
     $override = ConcreteAgentOverrideModel::factory()->create();
 
-    foreach ([null, new GenericUser(['id' => 1])] as $user) {
-        $gate = Gate::forUser($user);
+    // TestCase's Gate grants signed-in users every cortex.* ability.
+    expect(Gate::forUser(null)->allows('viewAny', VirtualAgentModel::class))->toBeFalse()
+        ->and(Gate::forUser(null)->allows('view', $agent))->toBeFalse()
+        ->and(Gate::forUser(null)->allows('run', $override))->toBeFalse()
+        ->and(Gate::forUser(null)->allows('view', $version))->toBeFalse();
 
-        expect($gate->allows('viewAny', VirtualAgentModel::class))->toBeTrue()
-            ->and($gate->allows('create', VirtualAgentModel::class))->toBeTrue()
-            ->and($gate->allows('view', $agent))->toBeTrue()
-            ->and($gate->allows('update', $agent))->toBeTrue()
-            ->and($gate->allows('delete', $agent))->toBeTrue()
-            ->and($gate->allows('run', $agent))->toBeTrue()
-            ->and($gate->allows('viewAny', [VirtualAgentVersionModel::class, $agent]))->toBeTrue()
-            ->and($gate->allows('create', [VirtualAgentVersionModel::class, $agent]))->toBeTrue()
-            ->and($gate->allows('view', $version))->toBeTrue()
-            ->and($gate->allows('publish', $version))->toBeTrue()
-            ->and($gate->allows('viewAny', ConcreteAgentOverrideModel::class))->toBeTrue()
-            ->and($gate->allows('update', $override))->toBeTrue()
-            ->and($gate->allows('run', $override))->toBeTrue()
-            ->and($gate->allows('create', [ConcreteAgentOverrideVersionModel::class, $override]))->toBeTrue();
-    }
+    $gate = Gate::forUser(new GenericUser(['id' => 1]));
+
+    expect($gate->allows('viewAny', VirtualAgentModel::class))->toBeTrue()
+        ->and($gate->allows('create', VirtualAgentModel::class))->toBeTrue()
+        ->and($gate->allows('view', $agent))->toBeTrue()
+        ->and($gate->allows('update', $agent))->toBeTrue()
+        ->and($gate->allows('delete', $agent))->toBeTrue()
+        ->and($gate->allows('run', $agent))->toBeTrue()
+        ->and($gate->allows('viewAny', [VirtualAgentVersionModel::class, $agent]))->toBeTrue()
+        ->and($gate->allows('create', [VirtualAgentVersionModel::class, $agent]))->toBeTrue()
+        ->and($gate->allows('view', $version))->toBeTrue()
+        ->and($gate->allows('publish', $version))->toBeTrue()
+        ->and($gate->allows('viewAny', ConcreteAgentOverrideModel::class))->toBeTrue()
+        ->and($gate->allows('update', $override))->toBeTrue()
+        ->and($gate->allows('run', $override))->toBeTrue()
+        ->and($gate->allows('create', [ConcreteAgentOverrideVersionModel::class, $override]))->toBeTrue();
 });
 
 it('checks versions against their parent through the Gate', function (): void {

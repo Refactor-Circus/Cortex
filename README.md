@@ -117,9 +117,45 @@ return [
 
 Every API endpoint and MCP tool that touches a model checks it through the Gate, using the policies in `cortex.policies`. It checks as the signed-in user, or as a guest when nobody is signed in. Listing or creating checks `viewAny` or `create` against the model class. Reading, changing, deleting, publishing or running checks `view`, `update`, `delete`, `publish` or `run` against the record.
 
-Cortex records have no owner, so the bundled policies allow everything and your middleware stays the gate, as before. Redirect domains are the exception: adding or removing one that belongs to an owner, such as an organization, asks `update` on that owner (see [who may manage an owner's domains](#who-may-manage-an-owners-domains)). Version policies defer to their virtual agent or override through the Gate: reading a version needs `view` on it, adding or publishing one needs `update`. Point a model at your own policy class in `cortex.policies` to restrict it.
+Cortex records have no owner, so the bundled policies ask a named ability for each check, globally, through the suite's permissions (Keystone's `Permissions`): `view` asks `cortex.virtual-agents.view`, `run` asks `cortex.virtual-agents.run`, and so on (see [Permissions](#permissions)). A role store such as Guardian answers them; without one your Gate does, so an ability you never define is refused. Guests are refused. Redirect domains are asked in their owner's scope when they have one, and a user who may update the owner may also manage its domains (see [who may manage an owner's domains](#who-may-manage-an-owners-domains)). Version policies defer to their virtual agent or override through the Gate: reading a version needs `view` on it, adding or publishing one needs `update`. Point a model at your own policy class in `cortex.policies` to decide differently.
 
-Changing a concrete MCP server's tool list checks its own ability, `updateTools`, which the bundled policy allows for guests too. Read [who may change a server's tools](#who-may-change-a-servers-tools) before exposing the routes.
+Changing a concrete MCP server's tool list checks its own ability, `updateTools`, which asks `cortex.servers.manage-tools`. Read [who may change a server's tools](#who-may-change-a-servers-tools) before granting it.
+
+### Permissions
+
+Cortex declares these abilities in Keystone's ability registry when it boots, so a role store lists them and seeds its default roles with them (`php artisan guardian:sync-permissions` with Guardian). The default `admin` role gets every ability but the install-wide trust settings: changing an MCP server's tool list, and adding or removing redirect domains, which decide where OAuth clients may send their codes. The default `member` role may browse the agents. Grant the rest yourself.
+
+| Ability | Allows | Granted to |
+| --- | --- | --- |
+| `cortex.virtual-agents.view` | View virtual agents and their prompt versions; the provider list | admin, member |
+| `cortex.virtual-agents.create` | Create virtual agents | admin |
+| `cortex.virtual-agents.update` | Edit virtual agents, and add and publish their prompt versions | admin |
+| `cortex.virtual-agents.delete` | Delete virtual agents | admin |
+| `cortex.virtual-agents.run` | Run virtual agents (calls their provider and tools) | admin |
+| `cortex.concrete-agents.view` | View concrete agents, their overrides and prompt versions | admin, member |
+| `cortex.concrete-agents.update` | Override a concrete agent's prompt and toolset, and add and publish its prompt versions | admin |
+| `cortex.concrete-agents.delete` | Remove a concrete agent's override | admin |
+| `cortex.concrete-agents.run` | Run concrete agents | admin |
+| `cortex.tools.view` | View registered tools and their description overrides | admin |
+| `cortex.tools.update` | Override a tool's description, and add and publish its versions | admin |
+| `cortex.tools.delete` | Remove a tool's description override | admin |
+| `cortex.servers.view` | View registered MCP servers and their instruction overrides | admin |
+| `cortex.servers.update` | Override an MCP server's instructions, and add and publish their versions | admin |
+| `cortex.servers.delete` | Remove an MCP server's instruction override | admin |
+| `cortex.servers.manage-tools` | Override or clear an MCP server's tool list (`updateTools`) | nobody |
+| `cortex.redirect-domains.view` | List redirect domains (in the owner's scope for an owner's) | admin |
+| `cortex.redirect-domains.create` | Add redirect domains (in the owner's scope for an owner's) | nobody |
+| `cortex.redirect-domains.delete` | Remove redirect domains (in the owner's scope for an owner's) | nobody |
+| `cortex.settings.view` | Read the settings summary (`GET /cortex/settings-summary`, `show-settings-summary-tool`) | admin |
+| `cortex.audit.view` | Read Cortex's whole audit history (`GET /cortex/history` without a subject); one record's history needs `view` on it | admin |
+
+Without a role store, grant them on your Gate, for instance to everyone you let into Cortex:
+
+```php
+use Illuminate\Support\Facades\Gate;
+
+Gate::before(fn (User $user, string $ability) => str_starts_with($ability, 'cortex.') && $user->is_staff ? true : null);
+```
 
 **Full guide:** [Policies](docs/policies.md). It covers what each endpoint and MCP tool checks, and how to replace a policy.
 
@@ -269,7 +305,7 @@ Three reads serve a UI's search box, run form and settings panel. Each has an MC
 
 - **Search:** `GET /cortex/search?q=triage` (route `cortex.search.index`, MCP tool `search-agents-tool`). `q` is required, at most 255 characters. It answers up to 5 virtual agents whose name or slug contains `q` (`%` and `_` match themselves), ordered by name, then up to 5 registered concrete agents whose name contains it, case-insensitively, ordered by name. The caller needs `viewAny` on `VirtualAgentModel` or on `ConcreteAgentOverrideModel`; each half is searched only under its own `viewAny`, and each result is kept only when the caller may `view` it.
 - **Runnable agents:** `GET /cortex/runnable-agents` (route `cortex.runnable-agents.index`, MCP tool `list-runnable-agents-tool`). Every virtual agent, then every registered concrete agent, each ordered by name, kept only when the caller may `run` it. Unpaginated. The caller needs `viewAny` on either agent model.
-- **Settings summary:** `GET /cortex/settings-summary` (route `cortex.settings-summary.show`, MCP tool `show-settings-summary-tool`). It answers the providers curated in `cortex.providers` (`[]` when none are) and the counts of registered tools, concrete agents and MCP servers, and says whether the [publication cache](#publication-cache) is on. Like `GET /cortex/providers` it asks no policy: your route middleware is its gate.
+- **Settings summary:** `GET /cortex/settings-summary` (route `cortex.settings-summary.show`, MCP tool `show-settings-summary-tool`). It answers the providers curated in `cortex.providers` (`[]` when none are) and the counts of registered tools, concrete agents and MCP servers, and says whether the [publication cache](#publication-cache) is on. It needs the `cortex.settings.view` ability.
 
 Search and runnable agents answer the same item shape, where `key` is a virtual agent's slug or a concrete agent's registered name, the name that `virtual-agents.run` or `concrete-agents.run` takes:
 
@@ -410,9 +446,9 @@ The server list and the instructions show report four fields: `tools` (the effec
 
 #### Who may change a server's tools
 
-Setting and clearing the override checks `updateTools` on the server's override, through the `McpInstructionModel` policy in `cortex.policies`. **The bundled policy allows it, for guests too**, like every other bundled ability. Whoever passes it can put any registered Cortex tool on the server, `Laravel\Ai` tools included, in front of every MCP client of that server, whatever that server's own transport auth. No per-tool ability is checked: `updateTools` is the trust boundary, so any role you grant it can expose any registered tool, including tools you restrict elsewhere. While guests are allowed, Cortex logs a warning when it boots outside the `local` environment (once per worker process, never in the console) naming the servers concerned.
+Setting and clearing the override checks `updateTools` on the server's override, through the `McpInstructionModel` policy in `cortex.policies`. The bundled policy asks `cortex.servers.manage-tools`, which no default role is given, and refuses guests. Whoever holds it can put any registered Cortex tool on the server, `Laravel\Ai` tools included, in front of every MCP client of that server, whatever that server's own transport auth. No per-tool ability is checked: `updateTools` is the trust boundary, so anyone you grant it can expose any registered tool, including tools you restrict elsewhere. If a policy of yours lets guests in, Cortex logs a warning when it boots outside the `local` environment (once per worker process, never in the console) naming the servers concerned.
 
-Deny it by default with your own policy:
+To narrow it further, extend the bundled policy:
 
 ```php
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -423,11 +459,11 @@ class InstructionPolicy extends McpInstructionPolicy
 {
     public function updateTools(?Authenticatable $user, McpInstructionModel $instruction): bool
     {
-        if ($user === null) {
+        if ($instruction->server === 'billing') {
             return false;
         }
 
-        return $user->can('manage-mcp-tools');
+        return parent::updateTools($user, $instruction);
     }
 }
 
@@ -481,7 +517,7 @@ Registration is anonymous, so every client may register on every allowed origin,
 
 #### Who may manage an owner's domains
 
-For a domain with an owner, the bundled `RedirectDomainPolicy` allows `create` and `delete` only to a signed-in user who may update the owner, `$user->can('update', $owner)`, so the owner's own policy decides. This applies over the JSON API and over MCP, and so in Atrium v2. Guests are refused. So is a domain whose owner row is gone, and an owner model with no policy and no `update` ability. Domains without an owner are unchanged, and everyone may still add and remove them. To decide otherwise, point `RedirectDomainModel` at your own policy class in `cortex.policies`.
+For a domain with an owner, the bundled `RedirectDomainPolicy` lets a signed-in user list, add and remove it when they hold `cortex.redirect-domains.view`, `.create` or `.delete` in the owner's scope (an organization role, say), or when they may update the owner, `$user->can('update', $owner)`, so the owner's own policy decides too. This applies over the JSON API and over MCP, and so in Atrium v2. Guests are refused. So is a domain whose owner row is gone. Domains without an owner need the abilities globally. To decide otherwise, point `RedirectDomainModel` at your own policy class in `cortex.policies`.
 
 ## Events
 

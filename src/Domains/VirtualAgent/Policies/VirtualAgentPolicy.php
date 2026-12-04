@@ -11,35 +11,36 @@ use RefactorCircus\Cortex\Support\Policies\Policy;
 /**
  * Answers `$user->can(...)` for virtual agents.
  *
- * Virtual agents have no owner, so every ability is allowed, for guests too: the route
- * middleware in front of the API and MCP server decides who gets in. Point
- * `cortex.policies` at your own class to restrict them.
+ * Virtual agents have no owner, so each ability asks the matching
+ * `cortex.virtual-agents.*` ability globally (`CortexAbilities`), from the
+ * role store or else the application's Gate; guests are denied. Point
+ * `cortex.policies` at your own class to decide differently.
  */
 class VirtualAgentPolicy extends Policy
 {
     public function viewAny(?Authenticatable $user): bool
     {
-        return true;
+        return $this->allowsAbility($user, 'cortex.virtual-agents.view');
     }
 
     public function create(?Authenticatable $user): bool
     {
-        return true;
+        return $this->allowsAbility($user, 'cortex.virtual-agents.create');
     }
 
     public function view(?Authenticatable $user, VirtualAgentModel $agent): bool
     {
-        return true;
+        return $this->allowsAbility($user, 'cortex.virtual-agents.view');
     }
 
     public function update(?Authenticatable $user, VirtualAgentModel $agent): bool
     {
-        return true;
+        return $this->allowsAbility($user, 'cortex.virtual-agents.update');
     }
 
     public function delete(?Authenticatable $user, VirtualAgentModel $agent): bool
     {
-        return true;
+        return $this->allowsAbility($user, 'cortex.virtual-agents.delete');
     }
 
     /**
@@ -47,6 +48,6 @@ class VirtualAgentPolicy extends Policy
      */
     public function run(?Authenticatable $user, VirtualAgentModel $agent): bool
     {
-        return true;
+        return $this->allowsAbility($user, 'cortex.virtual-agents.run');
     }
 }

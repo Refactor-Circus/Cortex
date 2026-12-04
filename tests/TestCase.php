@@ -28,6 +28,12 @@ abstract class TestCase extends Orchestra
      */
     private static ?array $passportKeys = null;
 
+    /**
+     * Whether the Gate grants signed-in users every `cortex.*` ability, as a
+     * host without a role store that trusts them all.
+     */
+    public static bool $hostGrantsCortexAbilities = true;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -36,12 +42,18 @@ abstract class TestCase extends Orchestra
         // RedirectDomainPolicy asks `update` of for owned domains.
         Gate::policy(Organization::class, OrganizationPolicy::class);
         Gate::policy(User::class, UserPolicy::class);
+
+        // A host without a role store, granting every signed-in user every
+        // Cortex ability on its Gate. Tests of who may do what install
+        // Keystone's FakePermissions instead, which never asks the Gate.
+        Gate::before(fn (Authenticatable $user, string $ability): ?bool => self::$hostGrantsCortexAbilities && str_starts_with($ability, 'cortex.') ? true : null);
     }
 
     protected function tearDown(): void
     {
         OrganizationPolicy::$deniesUpdate = false;
         UserPolicy::$deniesUpdate = false;
+        self::$hostGrantsCortexAbilities = true;
 
         parent::tearDown();
     }

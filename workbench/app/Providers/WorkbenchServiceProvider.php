@@ -9,6 +9,7 @@ use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Foundation\Http\Kernel;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Workbench\App\Ai\Agents\CatalogAgent;
 use Workbench\App\Ai\Agents\RefundAgent;
@@ -88,6 +89,10 @@ class WorkbenchServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // No role store here, so the Gate answers Cortex's abilities: the
+        // signed-in workbench user may do everything Cortex offers.
+        Gate::before(fn (User $user, string $ability): ?bool => str_starts_with($ability, 'cortex.') ? true : null);
+
         // Keep the workbench user signed in whatever URL is opened first.
         $this->callAfterResolving(HttpKernel::class, function (HttpKernel $kernel): void {
             if ($kernel instanceof Kernel) {

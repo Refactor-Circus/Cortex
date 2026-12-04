@@ -5,25 +5,23 @@ declare(strict_types=1);
 namespace RefactorCircus\Cortex\Domains\ConcreteServer\Services;
 
 use Illuminate\Contracts\Auth\Access\Gate;
-use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Log;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Models\McpInstructionModel;
-use RefactorCircus\Cortex\Domains\ConcreteServer\Policies\McpInstructionPolicy;
 use Throwable;
 
 /**
  * Warns once per process, outside the `local` environment, when guests may
- * change a concrete MCP server's tool list (`updateTools`), which the
- * bundled policy allows: anyone who reaches the routes or MCP tools could
- * put any registered tool in front of that server's clients.
+ * change a concrete MCP server's tool list (`updateTools`): anyone who
+ * reaches the routes or MCP tools could put any registered tool in front of
+ * that server's clients. The bundled policy denies guests (it asks
+ * `cortex.servers.manage-tools`), so only a policy of the application's own
+ * that lets guests in is warned about.
  *
  * Called from the provider's `booted` callback. It never runs in the
- * console, never throws and does no I/O of its own: the bundled policy is
- * recognised from `cortex.policies` without asking the Gate, and any other
- * policy is asked as a guest about an unsaved override per overridable
- * server, as the requests ask about the server's override. A policy that
- * throws logs nothing.
+ * console and never throws: the policy is asked as a guest about an unsaved
+ * override per overridable server, as the requests ask about the server's
+ * override. A policy that throws logs nothing.
  */
 final class GuestToolsWarning
 {
@@ -36,7 +34,6 @@ final class GuestToolsWarning
 
     public function __construct(
         private readonly Application $app,
-        private readonly Repository $config,
         private readonly Gate $gate,
         private readonly McpServerRegistry $servers,
     ) {}
@@ -61,7 +58,7 @@ final class GuestToolsWarning
             }
 
             Log::warning(sprintf(
-                'Cortex lets guests change the tool list of MCP servers [%s]: the %s ability of the McpInstructionModel policy allows guests, so anyone who reaches the Cortex routes or MCP tools can put any registered tool on these servers. See the README section on overriding a concrete server\'s tools for a deny-by-default policy.',
+                'Cortex lets guests change the tool list of MCP servers [%s]: the %s ability of the McpInstructionModel policy allows guests, so anyone who reaches the Cortex routes or MCP tools can put any registered tool on these servers. See the README section on overriding a concrete server\'s tools: grant cortex.servers.manage-tools to users you trust instead.',
                 implode(', ', $servers),
                 self::ABILITY,
             ), ['servers' => $servers]);
@@ -91,10 +88,6 @@ final class GuestToolsWarning
             $this->servers->names(),
             $this->servers->supportsToolOverrides(...),
         ));
-
-        if ($this->config->get('cortex.policies.'.McpInstructionModel::class) === McpInstructionPolicy::class) {
-            return $servers;
-        }
 
         $guest = $this->gate->forUser(null);
 

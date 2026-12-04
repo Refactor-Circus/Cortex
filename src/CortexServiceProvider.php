@@ -4,10 +4,16 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Cortex;
 
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 use Laravel\Mcp\Request as McpRequest;
 use RefactorCircus\Cortex\Domains\DomainServiceProvider;
 use RefactorCircus\Cortex\Mcp\CortexServer;
+use RefactorCircus\Cortex\Support\Authorization\CortexAbilities;
+use RefactorCircus\Keystone\Authorization\Abilities;
+use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
 use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Support\PackageServiceProvider;
 
@@ -19,12 +25,27 @@ class CortexServiceProvider extends PackageServiceProvider
      * Cortex does not connect its own server to itself through
      * `registerCortex()`: it registers its server with its own registry, and
      * its management tools are not offered to agents.
+     *
+     * Its history follows its policies: one record's history needs `view`
+     * on it (`viewAny` on its class once it is gone), the whole history the
+     * `cortex.audit.view` ability. Guests are refused.
      */
     protected function definition(): Package
     {
         return Package::make('cortex', __NAMESPACE__)
             ->label('Cortex')
-            ->server(CortexServer::class);
+            ->server(CortexServer::class)
+            ->authorizeHistory(static function (?Authenticatable $user, Model|string|null $subject): bool {
+                if ($user === null) {
+                    return false;
+                }
+
+                if ($subject === null) {
+                    return app(Permissions::class)->allows($user, 'cortex.audit.view');
+                }
+
+                return Gate::forUser($user)->allows($subject instanceof Model ? 'view' : 'viewAny', $subject);
+            });
     }
 
     /**
@@ -95,6 +116,9 @@ class CortexServiceProvider extends PackageServiceProvider
         // ConcreteServerServiceProvider::register(), which runs before any
         // provider boots.
         $this->registerPolicies();
+
+        // The abilities the bundled policies check, for a role store to list and grant.
+        CortexAbilities::define($this->app->make(Abilities::class));
 
         // Missing records on Cortex's routes answer a plain "Not found.", as its MCP tools do.
         $this->registerNotFoundResponses();

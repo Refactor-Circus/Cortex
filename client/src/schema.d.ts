@@ -1,4 +1,4 @@
-// openapi.json sha256: 5b91f0c3de27ac1dfb641f774c359b6f739f5399262c8da0c102440ec6c2ee1a; generated, do not edit. Regenerate with: composer client:generate
+// openapi.json sha256: b243b11b6438540ceaecb72e6d4832c5998a9baa6589b4a1ea8e381a333ecea1; generated, do not edit. Regenerate with: composer client:generate
 export interface paths {
     "/search": {
         parameters: {
@@ -1169,6 +1169,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -1242,6 +1243,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -1365,6 +1367,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -1391,6 +1394,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
         };
     };

@@ -8,10 +8,16 @@ use Laravel\Mcp\ResponseFactory;
 use RefactorCircus\Cortex\Domains\Tool\Actions\ListToolsAction;
 use RefactorCircus\Cortex\Domains\Tool\Data\ListToolsData;
 use RefactorCircus\Cortex\Domains\Tool\Http\Resources\ToolResource;
+use RefactorCircus\Cortex\Domains\Tool\Models\ToolDescriptionModel;
 use RefactorCircus\Cortex\Mcp\Request;
 
 final class ListToolsMcpRequest extends Request
 {
+    protected function authorize(): bool
+    {
+        return $this->allows('viewAny', ToolDescriptionModel::class);
+    }
+
     protected function rules(): array
     {
         return ListToolsData::rules();
