@@ -14,6 +14,7 @@ use RefactorCircus\Cortex\Domains\ConcreteServer\Services\McpServerRegistry;
 use RefactorCircus\Cortex\Mcp\CortexServer;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoServer;
 use RefactorCircus\Cortex\Tests\Fixtures\PlainServer;
+use RefactorCircus\Cortex\Tests\Fixtures\Policies\GuestUpdateToolsMcpInstructionPolicy;
 use RefactorCircus\Cortex\Tests\Fixtures\Policies\NoUpdateToolsMcpInstructionPolicy;
 use RefactorCircus\Cortex\Tests\Fixtures\Policies\PartialUpdateToolsMcpInstructionPolicy;
 
@@ -47,6 +48,7 @@ trait BootsGuestToolsWarningOnTheWeb
         }
 
         $app['config']->set('cortex.mcp.servers', ['echo' => EchoServer::class, 'plain' => PlainServer::class]);
+        $app['config']->set('cortex.policies.'.McpInstructionModel::class, GuestUpdateToolsMcpInstructionPolicy::class);
 
         (fn () => $this->isRunningInConsole = false)->call($app);
 
@@ -127,8 +129,9 @@ it('logs once through the booted callback on a fresh web boot outside local', fu
         ->and($warnings[0]->context)->toBe(['servers' => ['echo', 'plain']]);
 });
 
-it('names every overridable server with the bundled policy', function (): void {
+it('names every overridable server a host policy opens to guests', function (): void {
     guestToolsWarningOnTheWeb();
+    guestToolsWarningPolicy(GuestUpdateToolsMcpInstructionPolicy::class);
     Log::spy();
 
     runGuestToolsWarning();
@@ -140,21 +143,13 @@ it('names every overridable server with the bundled policy', function (): void {
     );
 });
 
-it('reads the bundled policy from the config without asking the Gate', function (): void {
+it('logs nothing with the bundled policy, which refuses guests cortex.servers.manage-tools', function (): void {
     guestToolsWarningOnTheWeb();
     Log::spy();
 
-    $asked = 0;
-    Gate::before(function () use (&$asked): ?bool {
-        $asked++;
-
-        return null;
-    });
-
     runGuestToolsWarning();
 
-    expect($asked)->toBe(0);
-    Log::shouldHaveReceived('warning')->once();
+    Log::shouldNotHaveReceived('warning');
 });
 
 it('logs nothing in the local environment', function (): void {
@@ -212,6 +207,7 @@ it('names only the servers a host policy allows guests', function (): void {
 
 it('never names the cortex server', function (): void {
     guestToolsWarningOnTheWeb();
+    guestToolsWarningPolicy(GuestUpdateToolsMcpInstructionPolicy::class);
     app(McpServerRegistry::class)->register('cortex-copy', CortexServer::class);
     Log::spy();
 
@@ -224,6 +220,7 @@ it('never names the cortex server', function (): void {
 
 it('checks once per process', function (): void {
     guestToolsWarningOnTheWeb();
+    guestToolsWarningPolicy(GuestUpdateToolsMcpInstructionPolicy::class);
     Log::spy();
 
     runGuestToolsWarning();

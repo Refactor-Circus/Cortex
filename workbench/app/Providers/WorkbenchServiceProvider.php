@@ -9,6 +9,7 @@ use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Foundation\Http\Kernel;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Workbench\App\Ai\Agents\CatalogAgent;
 use Workbench\App\Ai\Agents\RefundAgent;
@@ -38,6 +39,10 @@ class WorkbenchServiceProvider extends ServiceProvider
     {
         config([
             'auth.providers.users.model' => User::class,
+
+            // The routes' `auth:api` guard, on Passport's driver as a host's
+            // config/auth.php puts it after `passport:install`.
+            'auth.guards.api' => ['driver' => 'passport', 'provider' => 'users'],
 
             // Offered when configuring a virtual agent. Nothing calls them
             // unless an agent is run through the API or MCP server.
@@ -84,6 +89,10 @@ class WorkbenchServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // No role store here, so the Gate answers Cortex's abilities: the
+        // signed-in workbench user may do everything Cortex offers.
+        Gate::before(fn (User $user, string $ability): ?bool => str_starts_with($ability, 'cortex.') ? true : null);
+
         // Keep the workbench user signed in whatever URL is opened first.
         $this->callAfterResolving(HttpKernel::class, function (HttpKernel $kernel): void {
             if ($kernel instanceof Kernel) {
@@ -134,7 +143,7 @@ class WorkbenchServiceProvider extends ServiceProvider
             ->useConfig(array_replace_recursive((array) config('scramble'), [
                 'api_path' => $prefix,
                 'info' => [
-                    'version' => '2.0.0',
+                    'version' => '2.1.0',
                     'description' => 'The Cortex JSON API: virtual and concrete agents, tools, MCP servers, redirect domains and the agent directory. Paths are relative to the `cortex.routes.prefix` of the host application.',
                 ],
                 'ui' => ['title' => 'Cortex API'],

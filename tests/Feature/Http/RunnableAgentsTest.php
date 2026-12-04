@@ -11,6 +11,10 @@ use RefactorCircus\Cortex\Tests\Fixtures\EchoAgent;
 use RefactorCircus\Cortex\Tests\Fixtures\Policies\GrantedConcreteAgentOverridePolicy;
 use RefactorCircus\Cortex\Tests\Fixtures\Policies\GrantedVirtualAgentPolicy;
 
+beforeEach(function (): void {
+    signInToApi();
+});
+
 it('answers every runnable agent, unpaginated, virtual then concrete', function () {
     foreach (range(1, 20) as $number) {
         VirtualAgentModel::factory()->create(['name' => sprintf('Agent %02d', $number), 'slug' => sprintf('agent-%02d', $number)]);
@@ -66,7 +70,7 @@ it('refuses callers who may list neither kind of agent', function () {
     Gate::policy(VirtualAgentModel::class, GrantedVirtualAgentPolicy::class);
     Gate::policy(ConcreteAgentOverrideModel::class, GrantedConcreteAgentOverridePolicy::class);
 
-    $this->getJson(route('cortex.runnable-agents.index'))->assertUnauthorized();
+    $this->getJson(route('cortex.runnable-agents.index'))->assertForbidden();
 
     $this->actingAs(new GenericUser(['id' => 1, 'abilities' => ['virtual-agents.run', 'concrete-agents.run']]));
 

@@ -30,9 +30,13 @@ return [
     |
     | Whether the Cortex management API routes load, and the prefix and
     | middleware applied to them, which the audit history route at
-    | {prefix}/history shares. Add authentication middleware (e.g.
-    | auth:sanctum) before exposing these routes in production - they manage
-    | and execute agents.
+    | {prefix}/history shares. They manage and execute agents, so they
+    | authenticate by default: `auth:api` is Laravel Passport's guard (run
+    | `php artisan passport:install`, put the `api` guard on the `passport`
+    | driver in config/auth.php and add HasApiTokens to your user model).
+    | A browser front end signs its users in to that guard with Passport's
+    | `laravel_token` cookie (CreateFreshApiToken). To keep another guard,
+    | replace the entry, e.g. ['api', 'auth:sanctum'].
     |
     | The package's openapi.json documents every route, and client/ holds the
     | typed TypeScript client generated from it (@refactor-circus/cortex-client,
@@ -44,7 +48,7 @@ return [
     'routes' => [
         'enabled' => true,
         'prefix' => 'cortex',
-        'middleware' => ['api'],
+        'middleware' => ['api', 'auth:api'],
     ],
 
     /*
@@ -55,27 +59,30 @@ return [
     | The policy the Gate uses for each model. The JSON API and MCP tools
     | check every call against these, as the authenticated user (or as a
     | guest when nobody is signed in). Cortex records have no owner, so the
-    | bundled policies allow everything and your route middleware stays the
-    | gate, as before. Versions defer to their virtual agent or override:
-    | reading one needs `view` on it, adding or publishing one needs `update`.
+    | bundled policies ask the named `cortex.*` abilities globally (README:
+    | "Permissions"), from the role store or else your Gate; guests are
+    | refused. Versions defer to their virtual agent or override: reading
+    | one needs `view` on it, adding or publishing one needs `update`.
     | Point a model at your own class to replace its policy.
     |
     | updateTools: The McpInstructionModel ability that overrides or clears a
-    |              concrete MCP server's tool list. The bundled default
-    |              allows guests too, and whoever passes it can put any
+    |              concrete MCP server's tool list. The bundled policy asks
+    |              `cortex.servers.manage-tools`, which the default admin
+    |              role is not given: whoever holds it can put any
     |              registered Cortex tool in front of every client of that
-    |              server, so outside `local` Cortex logs a warning at boot
-    |              while guests are allowed. A policy of your own without an
-    |              updateTools method denies it. To allow trusted users only
-    |              (README: "Who may change a server's tools"):
+    |              server. Outside `local` Cortex logs a warning at boot
+    |              while a policy of yours lets guests in. A policy of your
+    |              own without an updateTools method denies it. To narrow it
+    |              further, extend the bundled policy (README: "Who may
+    |              change a server's tools"):
     |
     |              public function updateTools(?Authenticatable $user, McpInstructionModel $instruction): bool
     |              {
-    |                  if ($user === null) {
+    |                  if ($instruction->server === 'billing') {
     |                      return false;
     |                  }
     |
-    |                  return $user->can('manage-mcp-tools');
+    |                  return parent::updateTools($user, $instruction);
     |              }
     |
     */
@@ -125,8 +132,10 @@ return [
     |--------------------------------------------------------------------------
     |
     | Cortex can register its MCP server for you. Both transports are
-    | disabled by default. When enabling the web transport, add auth
-    | middleware - the server manages and executes agents.
+    | disabled by default. The web transport authenticates with Passport's
+    | `auth:api` guard by default, as the API routes do - the server manages
+    | and executes agents. To keep another guard, replace the entry, e.g.
+    | ['auth:sanctum'].
     |
     | The `servers` list holds MCP server classes whose instructions Cortex
     | manages (versioned overrides replacing the code-declared value when
@@ -143,7 +152,7 @@ return [
         'web' => [
             'enabled' => false,
             'route' => 'mcp/cortex',
-            'middleware' => [],
+            'middleware' => ['auth:api'],
         ],
         'local' => [
             'enabled' => false,

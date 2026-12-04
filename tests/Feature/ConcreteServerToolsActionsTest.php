@@ -29,6 +29,7 @@ use RefactorCircus\Cortex\Tests\Fixtures\EchoServer;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoTool;
 use RefactorCircus\Cortex\Tests\Fixtures\GroupedToolsServer;
 use RefactorCircus\Cortex\Tests\Fixtures\Policies\NoUpdateToolsMcpInstructionPolicy;
+use RefactorCircus\Keystone\Testing\FakePermissions;
 
 beforeEach(function (): void {
     // Code tools of `grouped`: echo-mcp-tool, echo-request-tool, renamed-echo.
@@ -234,11 +235,19 @@ describe('update action', function (): void {
 });
 
 describe('updateTools ability', function (): void {
-    it('is allowed by the bundled policy, for guests too', function (): void {
+    it('asks cortex.servers.manage-tools in the bundled policy, and refuses guests', function (): void {
         $instruction = new McpInstructionModel(['server' => 'grouped']);
+        $trusted = new GenericUser(['id' => 1]);
+        $other = new GenericUser(['id' => 2]);
 
-        expect(Gate::forUser(null)->allows('updateTools', $instruction))->toBeTrue()
-            ->and(Gate::forUser(new GenericUser(['id' => 1]))->allows('updateTools', $instruction))->toBeTrue();
+        FakePermissions::install()
+            ->grant($trusted, 'cortex.servers.manage-tools')
+            ->grant($other, 'cortex.servers.update');
+
+        expect(Gate::forUser(null)->allows('updateTools', $instruction))->toBeFalse()
+            ->and(Gate::forUser($trusted)->allows('updateTools', $instruction))->toBeTrue()
+            ->and(Gate::forUser($other)->allows('updateTools', $instruction))->toBeFalse()
+            ->and(Gate::forUser($other)->allows('update', $instruction))->toBeTrue();
     });
 
     it('is its own ability, apart from update', function (): void {

@@ -1,6 +1,38 @@
 # Release Notes
 
-## [Unreleased](https://github.com/Refactor-Circus/Cortex/compare/v2.0.0...main)
+## [Unreleased](https://github.com/Refactor-Circus/Cortex/compare/v2.1.0...main)
+
+## [v2.1.0](https://github.com/Refactor-Circus/Cortex/compare/v2.0.0...v2.1.0) - Unreleased
+
+Cortex moves to Atrium 2.1, whose front end is now Nuxt 4 with shared API `2.0` and whose JSON API signs its users in with Laravel Passport. Cortex's Atrium module is rebuilt against the 2.1 SDK, and Cortex's own JSON API and MCP web transport now authenticate with Passport's `auth:api` guard by default, so Atrium 2.1's page reaches them with the same cookie it uses for its own API.
+
+### Breaking
+
+- **The Atrium module needs Atrium 2.1.** `dist/atrium/` is built against the Atrium 2.1 SDK (`dist/atrium/build.json` says `shared_api` `2.0`). Atrium 2.0 refuses it as built for another shared API; keep Cortex 2.0 until you upgrade Atrium.
+- **The JSON API routes need Passport.** `cortex.routes.middleware` defaults to `['api', 'auth:api']` (was `['api']`), and the audit history route at `{prefix}/history` shares it. A request without a Passport token or Passport's `laravel_token` cookie now gets 401 before any policy is asked, so a guest no longer reaches the bundled allow-all policies over HTTP.
+- **The MCP web transport needs Passport.** `cortex.mcp.web.middleware` defaults to `['auth:api']` (was `[]`). The transport stays disabled by default.
+- **Requires `laravel/passport` `^13.12`.**
+- **The bundled policies check named permissions and refuse guests.** Cortex declares 21 abilities in Keystone's ability registry (`RefactorCircus\Cortex\Support\Authorization\CortexAbilities`, listed in the README's "Permissions" table): `cortex.virtual-agents.{view,create,update,delete,run}`, `cortex.concrete-agents.{view,update,delete,run}`, `cortex.tools.{view,update,delete}`, `cortex.servers.{view,update,delete,manage-tools}`, `cortex.redirect-domains.{view,create,delete}`, `cortex.settings.view` and `cortex.audit.view`. Every bundled policy method that returned `true` now asks the matching ability through Keystone's `Permissions` (the role store, or else your Gate), so a signed-in user without it gets 403 and an MCP call `Unauthorized.`. Version policies still defer to their parent.
+- **`updateTools` asks `cortex.servers.manage-tools`**, which no default role is given, instead of allowing everyone. The guest boot warning now fires only for a policy of your own that lets guests in.
+- **Redirect domains:** one without an owner needs `cortex.redirect-domains.view`, `.create` or `.delete` globally (it was open to everyone); one with an owner is allowed to whoever holds the ability in the owner's scope or may `update` the owner, and listing an owner's domains now needs one of the two as well.
+- **The tools, servers, providers and settings reads are gated.** `GET /cortex/tools` and `list-tools-tool` check `viewAny` on tool descriptions, `GET /cortex/servers` and `list-servers-tool` `viewAny` on server instructions, `GET /cortex/providers` `viewAny` on virtual agents, and `GET /cortex/settings-summary` and `show-settings-summary-tool` the `cortex.settings.view` ability. `openapi.json` documents their 403.
+- **The audit history is gated.** One record's history needs `view` on it; the whole history needs `cortex.audit.view` (it was open while no `viewAuditLog` gate was defined).
+
+### Upgrade notes
+
+1. `composer require refactor-circus/cortex:^2.1` (it brings `laravel/passport`), then `php artisan passport:install` if the application does not run Passport yet.
+2. In `config/auth.php`, put the `api` guard on the `passport` driver: `'api' => ['driver' => 'passport', 'provider' => 'users']`.
+3. Add `Laravel\Passport\HasApiTokens` (and the `Laravel\Passport\Contracts\OAuthenticatable` interface) to your user model.
+4. Upgrade Atrium to 2.1: its page runs `CreateFreshApiToken`, so the module's calls to Cortex carry Passport's cookie.
+5. To keep another guard, set `cortex.routes.middleware` (and `cortex.mcp.web.middleware`) in your published `config/cortex.php`, e.g. `['api', 'auth:sanctum']`. A published config that still says `['api']` lets guests reach the routes, but the bundled policies now refuse them.
+6. Grant the new permissions. With Guardian, run `php artisan guardian:sync-permissions`, then grant the `cortex.*` abilities to your existing roles; built-in roles created from now on get the defaults (`admin`: everything but `cortex.servers.manage-tools` and `cortex.redirect-domains.create`/`.delete`; `member`: `cortex.virtual-agents.view` and `cortex.concrete-agents.view`). Grant `cortex.servers.manage-tools` and the redirect-domain abilities only to users you trust with them. Without a role store, define them on your Gate, e.g. `Gate::before(fn (User $user, string $ability) => str_starts_with($ability, 'cortex.') && $user->is_staff ? true : null)`; anything you never define is refused.
+7. A policy of your own in `cortex.policies` that extends a bundled one and calls `parent::` now gets the ability check; one that does not extend it is unchanged.
+
+### Changed
+
+- The workbench grants its signed-in user every `cortex.*` ability on the Gate.
+- `openapi.json` and `@refactor-circus/cortex-client` are at version `2.1.0`; every operation documents the 401 `auth:api` answers.
+- Requires `refactor-circus/keystone` `^2.1` (and `refactor-circus/keen` `^2.1` in development); the branch alias is `2.1.x-dev`.
 
 ## [v2.0.0](https://github.com/Refactor-Circus/Cortex/compare/v0.1.0...v2.0.0) - 2026-11-28
 

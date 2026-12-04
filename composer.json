@@ -18,10 +18,11 @@
     ],
     "require": {
         "php": "^8.5",
-        "refactor-circus/keystone": "^2.0",
+        "refactor-circus/keystone": "^2.1",
         "laravel/ai": "^1.2",
         "laravel/framework": "^13.35",
-        "laravel/mcp": "^1.0.1"
+        "laravel/mcp": "^1.0.1",
+        "laravel/passport": "^13.12"
     },
     "require-dev": {
         "dedoc/scramble": "^0.13.55",
@@ -33,7 +34,7 @@
         "pestphp/pest-plugin-laravel": "^5.0.1",
         "pestphp/pest-plugin-type-coverage": "^5.0.3",
         "phpstan/extension-installer": "^1.4.3",
-        "refactor-circus/keen": "^2.0",
+        "refactor-circus/keen": "^2.1",
         "refactor-circus/ringside": "dev-main",
         "refactor-circus/standards": "dev-main"
     },
@@ -136,7 +137,7 @@
             ]
         },
         "branch-alias": {
-            "dev-main": "2.0.x-dev"
+            "dev-main": "2.1.x-dev"
         }
     },
     "config": {

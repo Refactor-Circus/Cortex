@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 use Laravel\Ai\AiManager;
 
+beforeEach(function (): void {
+    signInToApi();
+});
+
 it('lists text-capable providers with their models', function () {
     // laravel/ai moves its default models between releases, so ask it.
     $default = app(AiManager::class)->textProvider('anthropic')->defaultTextModel();

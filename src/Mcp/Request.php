@@ -6,6 +6,7 @@ namespace RefactorCircus\Cortex\Mcp;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
+use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
 use RefactorCircus\Keystone\Mcp\Requests\Request as KeystoneRequest;
 
 /**
@@ -13,9 +14,9 @@ use RefactorCircus\Keystone\Mcp\Requests\Request as KeystoneRequest;
  * tools stay thin and both surfaces resolve the same Actions.
  *
  * Unlike the shared runtime's `authorization` switch, Cortex always asks the
- * Gate, as the authenticated user or as a guest: its bundled policies allow
- * guests, so the route middleware stays the gate until an application
- * registers stricter ones.
+ * Gate, as the authenticated user or as a guest: its bundled policies ask
+ * the `cortex.*` abilities (`CortexAbilities`) and deny guests, and an
+ * application's own policy may decide otherwise.
  */
 abstract class Request extends KeystoneRequest
 {
@@ -38,5 +39,15 @@ abstract class Request extends KeystoneRequest
     protected function allows(string $ability, Model|string $subject, array $arguments = []): bool
     {
         return Gate::forUser($this->user())->allows($ability, [$subject, ...$arguments]);
+    }
+
+    /**
+     * Check a named Cortex ability (`cortex.settings.view`) with no model to
+     * ask a policy of, through Keystone's `Permissions`: the role store, or
+     * else the application's Gate. Guests are denied.
+     */
+    protected function allowsAbility(string $ability): bool
+    {
+        return app(Permissions::class)->allows($this->user(), $ability);
     }
 }

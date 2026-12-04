@@ -48,6 +48,9 @@ final class SearchHidingConcreteAgentOverridePolicy extends ConcreteAgentOverrid
  */
 function searchAgents(string $query, ?Authenticatable $user = null): array
 {
+    // Signed in unless a user is given: the bundled policies deny guests.
+    $user ??= new GenericUser(['id' => 1]);
+
     return app(SearchAgentsAction::class)->execute(new SearchAgentsData(query: $query), $user);
 }
 

@@ -9,6 +9,10 @@ use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\PublishVirtualAgentVers
 use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\ShowVirtualAgentVersionTool;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 
+beforeEach(function (): void {
+    signInToApi();
+});
+
 it('creates a version with parity to the http payload', function () {
     VirtualAgentModel::factory()->published('v1')->create(['slug' => 'helper']);
 

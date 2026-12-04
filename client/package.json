@@ -1,6 +1,6 @@
 {
   "name": "@refactor-circus/cortex-client",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Typed fetch client for the Cortex JSON API, generated from the package's openapi.json.",
   "license": "MIT",
   "private": true,
