@@ -26,6 +26,8 @@ use RefactorCircus\Cortex\Tests\Fixtures\ThrowingCortexTool;
  * Code tools of `grouped`: echo-mcp-tool, echo-request-tool, renamed-echo.
  */
 beforeEach(function (): void {
+    signInToApi();
+
     Cache::store('array')->flush();
 
     app(McpServerRegistry::class)->register('grouped', GroupedToolsServer::class);
@@ -183,6 +185,8 @@ describe('authorization', function (): void {
         $update = route('cortex.servers.tools.update', 'grouped');
         $clear = route('cortex.servers.tools.destroy', 'grouped');
 
+        signOutOfApi();
+
         $this->putJson($update, ['tools' => ['echo-cortex-tool']])->assertUnauthorized();
         $this->deleteJson($clear)->assertUnauthorized();
 
@@ -197,7 +201,7 @@ describe('authorization', function (): void {
     it('checks the server without an override row against the policy too', function (): void {
         Gate::policy(McpInstructionModel::class, NoUpdateToolsMcpInstructionPolicy::class);
 
-        $this->putJson(route('cortex.servers.tools.update', 'grouped'), ['tools' => ['echo-cortex-tool']])->assertUnauthorized();
+        $this->putJson(route('cortex.servers.tools.update', 'grouped'), ['tools' => ['echo-cortex-tool']])->assertForbidden();
 
         expect(McpInstructionModel::query()->count())->toBe(0);
     });

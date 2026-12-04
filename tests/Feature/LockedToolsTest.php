@@ -13,6 +13,8 @@ use RefactorCircus\Cortex\Tests\Fixtures\EchoCortexTool;
 use RefactorCircus\Cortex\Tests\Fixtures\LockedEchoAgent;
 
 beforeEach(function (): void {
+    signInToApi();
+
     app(AgentRegistry::class)->register('locked-echo', LockedEchoAgent::class);
     app(ToolRegistry::class)->register('echo-cortex', EchoCortexTool::class);
 });

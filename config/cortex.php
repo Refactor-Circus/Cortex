@@ -30,9 +30,13 @@ return [
     |
     | Whether the Cortex management API routes load, and the prefix and
     | middleware applied to them, which the audit history route at
-    | {prefix}/history shares. Add authentication middleware (e.g.
-    | auth:sanctum) before exposing these routes in production - they manage
-    | and execute agents.
+    | {prefix}/history shares. They manage and execute agents, so they
+    | authenticate by default: `auth:api` is Laravel Passport's guard (run
+    | `php artisan passport:install`, put the `api` guard on the `passport`
+    | driver in config/auth.php and add HasApiTokens to your user model).
+    | A browser front end signs its users in to that guard with Passport's
+    | `laravel_token` cookie (CreateFreshApiToken). To keep another guard,
+    | replace the entry, e.g. ['api', 'auth:sanctum'].
     |
     | The package's openapi.json documents every route, and client/ holds the
     | typed TypeScript client generated from it (@refactor-circus/cortex-client,
@@ -44,7 +48,7 @@ return [
     'routes' => [
         'enabled' => true,
         'prefix' => 'cortex',
-        'middleware' => ['api'],
+        'middleware' => ['api', 'auth:api'],
     ],
 
     /*
@@ -125,8 +129,10 @@ return [
     |--------------------------------------------------------------------------
     |
     | Cortex can register its MCP server for you. Both transports are
-    | disabled by default. When enabling the web transport, add auth
-    | middleware - the server manages and executes agents.
+    | disabled by default. The web transport authenticates with Passport's
+    | `auth:api` guard by default, as the API routes do - the server manages
+    | and executes agents. To keep another guard, replace the entry, e.g.
+    | ['auth:sanctum'].
     |
     | The `servers` list holds MCP server classes whose instructions Cortex
     | manages (versioned overrides replacing the code-declared value when
@@ -143,7 +149,7 @@ return [
         'web' => [
             'enabled' => false,
             'route' => 'mcp/cortex',
-            'middleware' => [],
+            'middleware' => ['auth:api'],
         ],
         'local' => [
             'enabled' => false,

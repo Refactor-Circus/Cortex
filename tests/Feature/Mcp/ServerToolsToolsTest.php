@@ -28,6 +28,8 @@ use RefactorCircus\Keystone\Testing\Parity;
  * Code tools of `grouped`: echo-mcp-tool, echo-request-tool, renamed-echo.
  */
 beforeEach(function (): void {
+    signInToApi();
+
     Cache::store('array')->flush();
 
     app(McpServerRegistry::class)->register('grouped', GroupedToolsServer::class);

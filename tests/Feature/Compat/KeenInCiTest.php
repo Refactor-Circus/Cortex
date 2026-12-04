@@ -85,8 +85,13 @@ it('keeps refactor-circus/keen in require-dev with a lock entry', function (): v
     /** @var array{require: array<string, string>, require-dev: array<string, string>} $composer */
     $composer = json_decode((string) file_get_contents($root.'/composer.json'), true, flags: JSON_THROW_ON_ERROR);
 
+    // The lock Composer wrote: composer.lock, or composer.local.lock when
+    // installed with COMPOSER=composer.local.json (`composer local:install`).
+    $manifest = getenv('COMPOSER');
+    $lockFile = is_string($manifest) && $manifest !== '' ? (string) preg_replace('/\.json$/', '', basename($manifest)).'.lock' : 'composer.lock';
+
     /** @var array{packages-dev: list<array{name: string}>} $lock */
-    $lock = json_decode((string) file_get_contents($root.'/composer.lock'), true, flags: JSON_THROW_ON_ERROR);
+    $lock = json_decode((string) file_get_contents($root.'/'.$lockFile), true, flags: JSON_THROW_ON_ERROR);
 
     expect($composer['require-dev'])->toHaveKey('refactor-circus/keen')
         ->and($composer['require'])->not->toHaveKey('refactor-circus/keen')

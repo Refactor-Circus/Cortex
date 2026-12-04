@@ -40,6 +40,8 @@ function redirectAccepted(TestResponse $response): bool
 }
 
 beforeEach(function (): void {
+    signInToApi();
+
     Mcp::oauthRoutes();
     config(['mcp.redirect_domains' => []]);
 });

@@ -5,6 +5,10 @@ declare(strict_types=1);
 use RefactorCircus\Cortex\Domains\Tool\Services\ToolRegistry;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoTool;
 
+beforeEach(function (): void {
+    signInToApi();
+});
+
 it('lists registered tools with schemas', function () {
     app(ToolRegistry::class)->register('echo', EchoTool::class);
 

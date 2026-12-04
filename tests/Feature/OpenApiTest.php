@@ -98,8 +98,8 @@ it('matches a fresh export of the workbench', function (): void {
     }
 });
 
-it('documents version 2.0.0', function (): void {
-    expect(openApiJson('openapi.json')['info']['version'])->toBe('2.0.0');
+it('documents version 2.1.0', function (): void {
+    expect(openApiJson('openapi.json')['info']['version'])->toBe('2.1.0');
 });
 
 it('documents every cortex route and no other', function (): void {
@@ -122,7 +122,7 @@ it('describes the client package', function (): void {
     $package = openApiJson('client/package.json');
 
     expect($package['name'])->toBe('@refactor-circus/cortex-client')
-        ->and($package['version'])->toBe('2.0.0')
+        ->and($package['version'])->toBe('2.1.0')
         ->and($package['types'])->toBe('./src/index.ts')
         ->and($package['exports'])->toBe(['.' => ['types' => './src/index.ts', 'default' => './src/index.ts']])
         ->and($package['dependencies'])->toHaveKey('openapi-fetch')

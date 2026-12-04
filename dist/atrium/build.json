@@ -1,6 +1,6 @@
 {
   "key": "cortex",
-  "shared_api": "1.0",
+  "shared_api": "2.0",
   "root": "../../atrium",
   "inputs": [
     "src",
@@ -9,5 +9,5 @@
     "vite.config.ts",
     "pnpm-lock.yaml"
   ],
-  "hash": "cd38c68cb9f9d1e66728553dcd5073335917e837ea7fe0f1551bdd965bd04906"
+  "hash": "c41f334e43cbaad2ad75e633c89522ffb3b1ada25e4260f2b8f246ac6581234e"
 }

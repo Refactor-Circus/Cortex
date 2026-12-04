@@ -9,6 +9,8 @@ use RefactorCircus\Cortex\Exceptions\ImmutableVersionException;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoTool;
 
 beforeEach(function () {
+    signInToApi();
+
     app(ToolRegistry::class)->register('echo', EchoTool::class);
 });
 

@@ -39,6 +39,10 @@ class WorkbenchServiceProvider extends ServiceProvider
         config([
             'auth.providers.users.model' => User::class,
 
+            // The routes' `auth:api` guard, on Passport's driver as a host's
+            // config/auth.php puts it after `passport:install`.
+            'auth.guards.api' => ['driver' => 'passport', 'provider' => 'users'],
+
             // Offered when configuring a virtual agent. Nothing calls them
             // unless an agent is run through the API or MCP server.
             'cortex.providers' => [
@@ -134,7 +138,7 @@ class WorkbenchServiceProvider extends ServiceProvider
             ->useConfig(array_replace_recursive((array) config('scramble'), [
                 'api_path' => $prefix,
                 'info' => [
-                    'version' => '2.0.0',
+                    'version' => '2.1.0',
                     'description' => 'The Cortex JSON API: virtual and concrete agents, tools, MCP servers, redirect domains and the agent directory. Paths are relative to the `cortex.routes.prefix` of the host application.',
                 ],
                 'ui' => ['title' => 'Cortex API'],

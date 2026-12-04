@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 
+beforeEach(function (): void {
+    signInToApi();
+});
+
 it('creates a version without publishing it by default', function () {
     VirtualAgentModel::factory()->published('v1')->create(['slug' => 'helper']);
 

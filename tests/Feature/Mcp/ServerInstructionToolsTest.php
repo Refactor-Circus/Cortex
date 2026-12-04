@@ -14,6 +14,8 @@ use RefactorCircus\Cortex\Domains\ConcreteServer\Services\McpServerRegistry;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoServer;
 
 beforeEach(function () {
+    signInToApi();
+
     app(McpServerRegistry::class)->register('echo', EchoServer::class);
 });
 

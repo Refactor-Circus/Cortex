@@ -20,6 +20,8 @@ use RefactorCircus\Cortex\Tests\Fixtures\OwnerPolicyFixture;
  * runs over the Gate, the JSON API and MCP.
  */
 beforeEach(function (): void {
+    signInToApi();
+
     OwnerPolicyFixture::reset();
 
     Gate::policy(VirtualAgentModel::class, OwnerPolicyFixture::class);
@@ -62,8 +64,10 @@ it('refuses a guest creating or deleting an owned domain, even when the owner po
         ->and(Gate::forUser(null)->allows('delete', $domain))->toBeFalse()
         ->and(Gate::forUser(null)->allows('viewAny', [RedirectDomainModel::class, $owner]))->toBeTrue();
 
-    // A refused guest gets 401 over HTTP (authorization standard), a
-    // refused signed-in user 403.
+    // A guest gets 401 over HTTP (auth:api turns it away before the
+    // policy), a refused signed-in user 403.
+    signOutOfApi();
+
     $this->postJson(route('cortex.redirect-domains.store'), ['domain' => 'chatgpt.com', ...ownedPolicyOwnerInput($owner)])
         ->assertUnauthorized();
     $this->deleteJson(route('cortex.redirect-domains.destroy', $domain->id))->assertUnauthorized();
@@ -129,6 +133,8 @@ it('leaves domains without an owner open to guests and signed-in users alike', f
 
     if ($user !== null) {
         $this->actingAs($user);
+    } else {
+        signOutOfApi();
     }
 
     $gateDomain = ownedPolicyDomain(null, 'gate.example.com');
@@ -137,11 +143,16 @@ it('leaves domains without an owner open to guests and signed-in users alike', f
         ->and(Gate::forUser($user)->allows('create', RedirectDomainModel::class))->toBeTrue()
         ->and(Gate::forUser($user)->allows('delete', $gateDomain))->toBeTrue();
 
-    $id = $this->postJson(route('cortex.redirect-domains.store'), ['domain' => 'chatgpt.com'])
-        ->assertCreated()
-        ->assertJsonPath('data.owner_type', null)
-        ->json('data.id');
-    $this->deleteJson(route('cortex.redirect-domains.destroy', $id))->assertNoContent();
+    // Over HTTP a guest never reaches the policy: auth:api answers 401.
+    if ($user === null) {
+        $this->postJson(route('cortex.redirect-domains.store'), ['domain' => 'chatgpt.com'])->assertUnauthorized();
+    } else {
+        $id = $this->postJson(route('cortex.redirect-domains.store'), ['domain' => 'chatgpt.com'])
+            ->assertCreated()
+            ->assertJsonPath('data.owner_type', null)
+            ->json('data.id');
+        $this->deleteJson(route('cortex.redirect-domains.destroy', $id))->assertNoContent();
+    }
 
     mcpTool(CreateRedirectDomainTool::class, ['domain' => 'claude.ai'])->assertOk();
     $mcp = RedirectDomainModel::query()->where('domain', 'https://claude.ai')->sole();

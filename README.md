@@ -28,6 +28,30 @@ composer require refactor-circus/cortex
 
 Cortex stands on [refactor-circus/keystone](https://github.com/Refactor-Circus/Keystone), the shared runtime of the Refactor Circus suite, which Composer installs with it. Its event contracts, base requests and MCP bases are shared by every package of the suite.
 
+Cortex's JSON API and MCP web transport authenticate with [Laravel Passport](https://laravel.com/docs/passport), which Composer installs with it. If the application does not run Passport yet, install it, put the `api` guard on the `passport` driver in `config/auth.php`, and give your user model Passport's tokens:
+
+```bash
+php artisan passport:install
+```
+
+```php
+// config/auth.php
+'guards' => [
+    // ...
+    'api' => ['driver' => 'passport', 'provider' => 'users'],
+],
+```
+
+```php
+use Laravel\Passport\Contracts\OAuthenticatable;
+use Laravel\Passport\HasApiTokens;
+
+class User extends Authenticatable implements OAuthenticatable
+{
+    use HasApiTokens;
+}
+```
+
 Publish and run the migrations:
 
 ```bash
@@ -50,10 +74,10 @@ return [
     'routes' => [
         'enabled' => true, // load the JSON API (and GET {prefix}/history)
         'prefix' => 'cortex',
-        'middleware' => ['api'],
+        'middleware' => ['api', 'auth:api'],
     ],
     'mcp' => [
-        'web' => ['enabled' => false, 'route' => 'mcp/cortex', 'middleware' => []],
+        'web' => ['enabled' => false, 'route' => 'mcp/cortex', 'middleware' => ['auth:api']],
         'local' => ['enabled' => false, 'handle' => 'cortex'],
         'servers' => [
             // 'support' => \App\Mcp\SupportServer::class,
@@ -87,7 +111,7 @@ return [
 `tables` names the table each Cortex record lives in. Rename them before running the migrations: the migrations, models, validation rules and queries all read them through `RefactorCircus\Cortex\Support\Tables`. A published config that lists only some tables keeps the defaults for the rest.
 
 > [!WARNING]
-> The API routes and MCP server manage **and execute** agents. The MCP transports are disabled by default and the API carries only the `api` middleware group. Before exposing them in production, add authentication — e.g. `'middleware' => ['api', 'auth:sanctum']` for the routes and `'middleware' => ['auth:sanctum']` for the MCP web transport. Atrium v2 calls the same routes, so its users pass the same middleware.
+> The API routes and MCP server manage **and execute** agents, so they authenticate by default with Passport's `auth:api` guard: `['api', 'auth:api']` on the routes (the audit history route included) and `['auth:api']` on the MCP web transport, which stays disabled until you enable it. A request without a Passport token or Passport's `laravel_token` cookie gets 401 before any policy is asked. To keep another guard, replace the entry in your published config, e.g. `'middleware' => ['api', 'auth:sanctum']` for the routes and `'middleware' => ['auth:sanctum']` for the MCP web transport. Atrium 2.1 calls the same routes, so its users pass the same middleware.
 
 ## Authorization
 
@@ -110,7 +134,7 @@ Cortex maintainers rebuild the module after changing `atrium/` (needs Node and p
 Because Atrium v2 calls the same routes as any other client:
 
 - keep `cortex.routes.enabled` on (the default);
-- `cortex.routes.middleware` decides who gets through, so authenticate Atrium's users there (e.g. `auth:sanctum`);
+- `cortex.routes.middleware` decides who gets through. Its default `['api', 'auth:api']` already lets Atrium 2.1's users in: Atrium's page runs Passport's `CreateFreshApiToken`, and the module's calls send the `laravel_token` cookie with the CSRF header to the page's origin. If you replace the guard, make sure Atrium's users still pass it;
 - every call is checked against the same [policies](#authorization) as any other API call.
 
 ## Registering Tools
@@ -268,7 +292,7 @@ Search and runnable agents answer the same item shape, where `key` is a virtual 
 
 ### OpenAPI
 
-`openapi.json`, at the package root, describes every `cortex.*` route: its method, its path relative to `cortex.routes.prefix` (the document's server is `/cortex`) and the request and response shapes Scramble infers. Its `info.version` is `2.0.0`. It is exported from the package's workbench, so it describes Cortex's routes with the default prefix, whatever your application adds.
+`openapi.json`, at the package root, describes every `cortex.*` route: its method, its path relative to `cortex.routes.prefix` (the document's server is `/cortex`) and the request and response shapes Scramble infers. Its `info.version` is `2.1.0`. It is exported from the package's workbench, so it describes Cortex's routes with the default prefix, whatever your application adds.
 
 Maintainers regenerate it with `composer openapi:export` after changing a route; a test fails while the committed file is stale. `dedoc/scramble` is a dev dependency of Cortex only, so your application does not install it.
 
@@ -330,7 +354,7 @@ The `CortexServer` exposes the virtual agent, concrete agent, tool, and server o
 
 ```php
 'mcp' => [
-    'web' => ['enabled' => true, 'route' => 'mcp/cortex', 'middleware' => ['auth:sanctum']],
+    'web' => ['enabled' => true, 'route' => 'mcp/cortex', 'middleware' => ['auth:api']],
     'local' => ['enabled' => true, 'handle' => 'cortex'],
 ],
 ```
@@ -341,7 +365,7 @@ The web transport serves streamable HTTP at `/mcp/cortex`; the local transport i
 use RefactorCircus\Cortex\Mcp\CortexServer;
 use Laravel\Mcp\Facades\Mcp;
 
-Mcp::web('/mcp/cortex', CortexServer::class)->middleware(['auth:sanctum']);
+Mcp::web('/mcp/cortex', CortexServer::class)->middleware(['auth:api']);
 ```
 
 ### Server Instruction Overrides

@@ -18,6 +18,8 @@ use RefactorCircus\Cortex\Tests\Fixtures\GroupedToolsServer;
  * version list and publishing.
  */
 beforeEach(function (): void {
+    signInToApi();
+
     Cache::store('array')->flush();
 
     app(McpServerRegistry::class)->register('grouped', GroupedToolsServer::class);

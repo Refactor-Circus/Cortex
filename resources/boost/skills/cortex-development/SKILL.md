@@ -27,9 +27,12 @@ Use this skill when a Laravel application needs to integrate the `refactor-circu
 
 ```bash
 composer require refactor-circus/cortex
+php artisan passport:install   # unless the app already runs Passport
 php artisan vendor:publish --tag="cortex-migrations"
 php artisan migrate
 ```
+
+The routes authenticate with Passport's `auth:api` guard: put the `api` guard on the `passport` driver in `config/auth.php` (`'api' => ['driver' => 'passport', 'provider' => 'users']`) and give the user model `Laravel\Passport\HasApiTokens` (implementing `Laravel\Passport\Contracts\OAuthenticatable`).
 
 Publish config only when route prefix, middleware, MCP transports, or config-registered tools must change:
 
@@ -39,13 +42,13 @@ php artisan vendor:publish --tag="cortex-config"
 
 ### 2. Secure the surface before enabling it
 
-The API routes and MCP server manage **and execute** agents. MCP transports are disabled by default and the routes ship on `api` middleware only. Always add auth middleware to the routes and the MCP web transport before production exposure; Atrium v2 (step 3) calls the same routes, so it passes the same middleware:
+The API routes and MCP server manage **and execute** agents. MCP transports are disabled by default. The routes default to `['api', 'auth:api']` and the MCP web transport to `['auth:api']` (Passport), so a guest gets 401; Atrium 2.1 (step 3) signs its users in to that guard with Passport's cookie. Never drop the auth middleware; to keep another guard, replace it (e.g. `['api', 'auth:sanctum']`):
 
 ```php
 // config/cortex.php
-'routes' => ['enabled' => true, 'prefix' => 'cortex', 'middleware' => ['api', 'auth:sanctum']],
+'routes' => ['enabled' => true, 'prefix' => 'cortex', 'middleware' => ['api', 'auth:api']],
 'mcp' => [
-    'web' => ['enabled' => true, 'route' => 'mcp/cortex', 'middleware' => ['auth:sanctum']],
+    'web' => ['enabled' => true, 'route' => 'mcp/cortex', 'middleware' => ['auth:api']],
     'local' => ['enabled' => true, 'handle' => 'cortex'],   // php artisan mcp:start cortex
 ],
 ```
@@ -54,7 +57,7 @@ Every API endpoint and MCP tool that touches a model is also checked through the
 
 ### 3. Add a UI with Atrium v2 (optional)
 
-Cortex's PHP is API and MCP only: no views, screens or Blade directives. For screens, install Atrium v2 (`refactor-circus/atrium`): Cortex ships its Atrium front-end module (JavaScript built to `dist/atrium/`, declared in `composer.json` `extra.atrium`), which Atrium's page loads and which manages virtual agents, concrete agents, runs, tools, MCP servers and owners' redirect domains by calling Cortex's JSON API through `@refactor-circus/cortex-client`. Configure its Cortex integration on Atrium's side (`atrium.integrations.cortex.*`, see Atrium's README), keep `cortex.routes.enabled` on, and make sure Atrium's users pass `cortex.routes.middleware`; every call is checked against `cortex.policies` like any other API call.
+Cortex's PHP is API and MCP only: no views, screens or Blade directives. For screens, install Atrium 2.1 (`refactor-circus/atrium`; the module is built for its shared API `2.0`, which Atrium 2.0 refuses): Cortex ships its Atrium front-end module (JavaScript built to `dist/atrium/`, declared in `composer.json` `extra.atrium`), which Atrium's page loads and which manages virtual agents, concrete agents, runs, tools, MCP servers and owners' redirect domains by calling Cortex's JSON API through `@refactor-circus/cortex-client`. Configure its Cortex integration on Atrium's side (`atrium.integrations.cortex.*`, see Atrium's README), keep `cortex.routes.enabled` on, and make sure Atrium's users pass `cortex.routes.middleware`; every call is checked against `cortex.policies` like any other API call.
 
 ### 4. Register tools
 
