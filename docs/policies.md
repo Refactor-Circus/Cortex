@@ -35,7 +35,7 @@ Because version policies go through the Gate, replacing the virtual agent policy
 
 ## What each endpoint checks
 
-Calls are checked as the authenticated user, or as a guest when nobody is signed in (whom the bundled policies refuse).
+Calls are checked as the authenticated user, or as a guest when nobody is signed in (whom the bundled policies refuse). Every check here applies while `cortex.authorization.enabled` is on (the default); off, every signed-in caller passes them all, and guests are still refused.
 
 | Endpoint | MCP tool | Ability | Subject |
 | --- | --- | --- | --- |

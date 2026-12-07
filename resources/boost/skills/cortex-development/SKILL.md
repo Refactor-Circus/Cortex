@@ -42,18 +42,25 @@ php artisan vendor:publish --tag="cortex-config"
 
 ### 2. Secure the surface before enabling it
 
-The API routes and MCP server manage **and execute** agents. MCP transports are disabled by default. The routes default to `['api', 'auth:api']` and the MCP web transport to `['auth:api']` (Passport), so a guest gets 401; Atrium 2.1 (step 3) signs its users in to that guard with Passport's cookie. Never drop the auth middleware; to keep another guard, replace it (e.g. `['api', 'auth:sanctum']`):
+The API routes and MCP server manage **and execute** agents. The routes and the MCP web transport are on by default and default to `['api', 'auth:api']` (Passport), so a guest gets 401; the local transport is on only while `APP_ENV` is `local`; Atrium 2.1 (step 3) signs its users in to that guard with Passport's cookie. Never drop the auth middleware; to keep another guard, replace it (e.g. `['api', 'auth:sanctum']`):
 
 ```php
 // config/cortex.php
-'routes' => ['enabled' => true, 'prefix' => 'cortex', 'middleware' => ['api', 'auth:api']],
+// shared suite sections, last in the file, in this order:
+'routes' => ['enabled' => filter_var(env('CORTEX_ROUTES_ENABLED', true), FILTER_VALIDATE_BOOLEAN), 'prefix' => 'cortex', 'middleware' => ['api', 'auth:api']],
 'mcp' => [
-    'web' => ['enabled' => true, 'route' => 'mcp/cortex', 'middleware' => ['auth:api']],
-    'local' => ['enabled' => true, 'handle' => 'cortex'],   // php artisan mcp:start cortex
+    'web' => ['enabled' => filter_var(env('CORTEX_MCP_WEB_ENABLED', true), FILTER_VALIDATE_BOOLEAN), 'route' => 'mcp/cortex', 'middleware' => ['api', 'auth:api']],
+    'local' => ['enabled' => filter_var(env('CORTEX_MCP_LOCAL_ENABLED', env('APP_ENV') === 'local'), FILTER_VALIDATE_BOOLEAN), 'handle' => 'cortex'], // php artisan mcp:start cortex
+    'servers' => [], 'warning_ttl' => 3600,
 ],
+'authorization' => ['enabled' => filter_var(env('CORTEX_AUTHORIZATION_ENABLED', true), FILTER_VALIDATE_BOOLEAN)],
+'policies' => [/* Model::class => Policy::class */],
+'audit' => ['enabled' => filter_var(env('CORTEX_AUDIT_ENABLED', true), FILTER_VALIDATE_BOOLEAN)],
 ```
 
-Every API endpoint and MCP tool that touches a model is also checked through the Gate against `cortex.policies`, as the signed-in user or as a guest. Cortex records have no owner, so the bundled policies ask named abilities globally through Keystone's `Permissions` (a role store such as Guardian, or else the host Gate) and refuse guests: `cortex.virtual-agents.{view,create,update,delete,run}`, `cortex.concrete-agents.{view,update,delete,run}`, `cortex.tools.{view,update,delete}`, `cortex.servers.{view,update,delete,manage-tools}`, `cortex.redirect-domains.{view,create,delete}` (in the owner's scope for an owned domain, where a user who may update the owner is also allowed), `cortex.settings.view` and `cortex.audit.view`. The default `admin` role gets all but `cortex.servers.manage-tools` and redirect-domain create/delete; `member` gets the two agent `view`s. Without a role store, grant them on the Gate (`Gate::define('cortex.virtual-agents.view', ...)` or `Gate::before`). To decide differently, extend the bundled policy (e.g. `RefactorCircus\Cortex\Domains\VirtualAgent\Policies\VirtualAgentPolicy`), override the ability (`update`, `delete`, `publish`, `run`, ...) and point the model at it in `cortex.policies`. Version policies defer to their virtual agent or override: `view` to read, `update` to add or publish.
+`cortex.authorization.enabled` (default `true`, the same meaning in every suite package) switches the checks below: off, every signed-in caller passes every Cortex check and can do everything, while the route and MCP middleware still authenticate and guests are still refused. A legacy plain `'authorization' => false` is read as off. Never turn it off on a multi-user install.
+
+With authorization on, every API endpoint and MCP tool that touches a model is also checked through the Gate against `cortex.policies`, as the signed-in user or as a guest. Cortex records have no owner, so the bundled policies ask named abilities globally through Keystone's `Permissions` (a role store such as Guardian, or else the host Gate) and refuse guests: `cortex.virtual-agents.{view,create,update,delete,run}`, `cortex.concrete-agents.{view,update,delete,run}`, `cortex.tools.{view,update,delete}`, `cortex.servers.{view,update,delete,manage-tools}`, `cortex.redirect-domains.{view,create,delete}` (in the owner's scope for an owned domain, where a user who may update the owner is also allowed), `cortex.settings.view` and `cortex.audit.view`. The default `admin` role gets all but `cortex.servers.manage-tools` and redirect-domain create/delete; `member` gets the two agent `view`s. Without a role store, grant them on the Gate (`Gate::define('cortex.virtual-agents.view', ...)` or `Gate::before`). To decide differently, extend the bundled policy (e.g. `RefactorCircus\Cortex\Domains\VirtualAgent\Policies\VirtualAgentPolicy`), override the ability (`update`, `delete`, `publish`, `run`, ...) and point the model at it in `cortex.policies`. Version policies defer to their virtual agent or override: `view` to read, `update` to add or publish.
 
 ### 3. Add a UI with Atrium v2 (optional)
 
@@ -173,7 +180,7 @@ Always fake — unfaked runs require a configured AI provider.
 
 Read before executing:
 
-- `config/cortex.php` — routes, MCP transports, cache, providers, tools, concrete agents, policies, tables (`cortex.tables`: rename before migrating; read through `RefactorCircus\Cortex\Support\Tables::name()`, never literal `cortex_*` names)
+- `config/cortex.php` — routes, MCP transports, authorization switch, audit, cache, providers, tools, concrete agents, policies, tables (`cortex.tables`: rename before migrating; read through `RefactorCircus\Cortex\Support\Tables::name()`, never literal `cortex_*` names)
 - `docs/policies.md` — which ability each endpoint and MCP tool checks
 - `docs/events.md` — every action with its start and finish events
 - `README.md` — full route table and payload examples
@@ -189,7 +196,7 @@ Read before executing:
 
 - do not document package internals here; keep the skill focused on adoption in Laravel apps
 - do not edit prompt version content — versions are immutable; create a new version and publish it (concrete agent, tool description and server instruction override versions work the same way)
-- do not enable the MCP web transport or expose the routes without auth middleware
+- do not run the routes or the MCP web transport (both on by default) without auth middleware
 - do not look for Cortex views, screens or UI config: Cortex v2's PHP has none; its screens are the Atrium module in `atrium/` (built to `dist/atrium/`), loaded by Atrium v2
 - do not attach tool class names to agents — attach the registered tool *names* from the registry
 - do not open `updateTools` (`cortex.servers.manage-tools`) to guests or untrusted roles, and do not register Cortex's own management tools in the tool registry unless every client of the servers you override may manage Cortex

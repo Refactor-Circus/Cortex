@@ -13,10 +13,11 @@ use RefactorCircus\Keystone\Mcp\Requests\Request as KeystoneRequest;
  * Base MCP request: mirrors the HTTP FormRequest `persist()` pattern so
  * tools stay thin and both surfaces resolve the same Actions.
  *
- * Unlike the shared runtime's `authorization` switch, Cortex always asks the
+ * While `cortex.authorization.enabled` is on (the default), Cortex asks the
  * Gate, as the authenticated user or as a guest: its bundled policies ask
  * the `cortex.*` abilities (`CortexAbilities`) and deny guests, and an
- * application's own policy may decide otherwise.
+ * application's own policy may decide otherwise. While it is off, every
+ * signed-in caller passes every check; guests are still refused.
  */
 abstract class Request extends KeystoneRequest
 {
@@ -31,13 +32,17 @@ abstract class Request extends KeystoneRequest
 
     /**
      * Check an ability against the model's policy from `cortex.policies`, as
-     * the authenticated user or as a guest.
+     * the authenticated user or as a guest, while authorization is on.
      *
      * @param  Model|class-string<Model>  $subject
      * @param  array<int, mixed>  $arguments
      */
     protected function allows(string $ability, Model|string $subject, array $arguments = []): bool
     {
+        if ($this->passesWithoutChecks()) {
+            return true;
+        }
+
         return Gate::forUser($this->user())->allows($ability, [$subject, ...$arguments]);
     }
 
@@ -48,6 +53,19 @@ abstract class Request extends KeystoneRequest
      */
     protected function allowsAbility(string $ability): bool
     {
+        if ($this->passesWithoutChecks()) {
+            return true;
+        }
+
         return app(Permissions::class)->allows($this->user(), $ability);
+    }
+
+    /**
+     * Whether the caller passes without a check: signed in while Cortex's
+     * authorization is off.
+     */
+    private function passesWithoutChecks(): bool
+    {
+        return $this->user() !== null && ! $this->authorizer()->enabled();
     }
 }

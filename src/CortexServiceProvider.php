@@ -15,6 +15,7 @@ use RefactorCircus\Cortex\Support\Authorization\CortexAbilities;
 use RefactorCircus\Keystone\Authorization\Abilities;
 use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
 use RefactorCircus\Keystone\Packages\Package;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
 use RefactorCircus\Keystone\Support\PackageServiceProvider;
 
 class CortexServiceProvider extends PackageServiceProvider
@@ -28,7 +29,8 @@ class CortexServiceProvider extends PackageServiceProvider
      *
      * Its history follows its policies: one record's history needs `view`
      * on it (`viewAny` on its class once it is gone), the whole history the
-     * `cortex.audit.view` ability. Guests are refused.
+     * `cortex.audit.view` ability. Guests are refused. With
+     * `cortex.authorization.enabled` off every signed-in user may read it.
      */
     protected function definition(): Package
     {
@@ -38,6 +40,10 @@ class CortexServiceProvider extends PackageServiceProvider
             ->authorizeHistory(static function (?Authenticatable $user, Model|string|null $subject): bool {
                 if ($user === null) {
                     return false;
+                }
+
+                if (! app(PackageRegistry::class)->get('cortex')->authorizes()) {
+                    return true;
                 }
 
                 if ($subject === null) {
@@ -55,8 +61,6 @@ class CortexServiceProvider extends PackageServiceProvider
     {
         $this->mergeConfigFrom(__DIR__.'/../config/cortex.php', 'cortex');
 
-        $this->keepRoutesEnabled();
-
         $this->registerPackage();
 
         $this->app->register(DomainServiceProvider::class);
@@ -64,20 +68,6 @@ class CortexServiceProvider extends PackageServiceProvider
         $this->app->singleton(Cortex::class);
 
         $this->fillMcpRequestsForAgents();
-    }
-
-    /**
-     * The shared runtime loads the JSON API only while `cortex.routes.enabled`
-     * is true. A config file published before that key existed replaces the
-     * whole `routes` array, so default it to on rather than drop the API.
-     */
-    private function keepRoutesEnabled(): void
-    {
-        $config = $this->config();
-
-        if ($config->get('cortex.routes.enabled') === null) {
-            $config->set('cortex.routes.enabled', true);
-        }
     }
 
     /**

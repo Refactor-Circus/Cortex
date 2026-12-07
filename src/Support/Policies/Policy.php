@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Cortex\Support\Policies;
 
+use Illuminate\Contracts\Auth\Authenticatable;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
 use RefactorCircus\Keystone\Policies\Policy as KeystonePolicy;
 
 /**
@@ -19,8 +21,23 @@ use RefactorCircus\Keystone\Policies\Policy as KeystonePolicy;
  * one is installed, otherwise the application's Gate does, so an ability it
  * never defines is denied. Guests are denied. A version follows its parent
  * through the shared runtime's `allowsOn()`.
+ *
+ * With `cortex.authorization.enabled` off, every signed-in user passes every
+ * ability of the bundled policies (and of policies extending them) before
+ * any of them is asked; guests are still refused.
  */
 abstract class Policy extends KeystonePolicy
 {
-    //
+    /**
+     * Let every signed-in user in while Cortex's authorization is off, and
+     * leave the decision to the ability otherwise.
+     */
+    public function before(?Authenticatable $user): ?bool
+    {
+        if ($user === null || app(PackageRegistry::class)->get('cortex')->authorizes()) {
+            return null;
+        }
+
+        return true;
+    }
 }
