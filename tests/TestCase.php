@@ -110,6 +110,11 @@ abstract class TestCase extends Orchestra
         // availability probe would otherwise find a running local Redis and
         // leak cached publications across tests.
         $app['config']->set('cortex.cache.store', 'array');
+
+        // Cortex pulls every suite package's MCP server, Keen's too. The
+        // registry tests count Cortex's own fixtures, so leave Keen's out;
+        // tests/Feature/Integration covers the pull with fixture packages.
+        $app['config']->set('keen.cortex.enabled', false);
     }
 
     protected function defineDatabaseMigrations(): void

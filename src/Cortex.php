@@ -8,6 +8,7 @@ use Laravel\Ai\Contracts\Agent;
 use Laravel\Ai\Responses\AgentResponse;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Services\AgentRegistry;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Services\McpServerRegistry;
+use RefactorCircus\Cortex\Domains\Integration\Services\PackageIntegrations;
 use RefactorCircus\Cortex\Domains\Tool\Services\ToolRegistry;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Services\AgentFactory;
@@ -20,7 +21,17 @@ class Cortex
         private readonly McpServerRegistry $servers,
         private readonly AgentRegistry $agents,
         private readonly AgentFactory $factory,
+        private readonly PackageIntegrations $packages,
     ) {}
+
+    /**
+     * The suite packages Cortex offers to its agents, and the registrations
+     * they lost to names already taken.
+     */
+    public function packages(): PackageIntegrations
+    {
+        return $this->packages;
+    }
 
     public function tools(): ToolRegistry
     {

@@ -1,0 +1,297 @@
+<?php
+
+declare(strict_types=1);
+
+namespace RefactorCircus\Cortex\Domains\Integration\Services;
+
+use Illuminate\Contracts\Container\Container;
+use Illuminate\Support\Facades\Log;
+use Laravel\Mcp\Server\Tool;
+use RefactorCircus\Cortex\Domains\ConcreteServer\Services\McpServerRegistry;
+use RefactorCircus\Cortex\Domains\Integration\Exceptions\PackageNotFoundException;
+use RefactorCircus\Cortex\Domains\Integration\Support\PackageIntegration;
+use RefactorCircus\Cortex\Domains\Tool\Services\ToolRegistry;
+use RefactorCircus\Keystone\Packages\Package;
+
+/**
+ * Every suite package Cortex pulls from Keystone's package registry, in
+ * registration order, and what became of their registrations.
+ *
+ * Both registries pull from here when they are read, after their config
+ * entries, so a name taken through `cortex.mcp.servers`, `cortex.tools` or a
+ * runtime `register()` keeps its registration: the package's is skipped,
+ * listed by `skipped()` and logged once. A server and the declared tools are
+ * read once per registry instance; tools hooked on through `McpHooks::tools()`
+ * are looked for on every read, so a hook registered late still counts.
+ */
+final class PackageIntegrations
+{
+    /**
+     * Cortex's own package, whose server the registry has built in.
+     */
+    private const string CORTEX = 'cortex';
+
+    /**
+     * @var array<string, Package>
+     */
+    private array $packages = [];
+
+    /**
+     * @var array<string, PackageIntegration>
+     */
+    private array $integrations = [];
+
+    /**
+     * @var list<array{kind: 'server'|'tool', name: string, package: string}>
+     */
+    private array $skipped = [];
+
+    /**
+     * Each tool class's `name()`, which only changes on deploy.
+     *
+     * @var array<class-string<Tool>, string>
+     */
+    private array $toolNames = [];
+
+    /**
+     * The server registry pulled into last, and the packages pulled into it.
+     *
+     * @var array<string, true>
+     */
+    private array $serversPulled = [];
+
+    private ?McpServerRegistry $servers = null;
+
+    /**
+     * The tool registry pulled into last, and the package tools already
+     * offered to it (`{key}\0{name}`).
+     *
+     * @var array<string, true>
+     */
+    private array $toolsPulled = [];
+
+    private ?ToolRegistry $tools = null;
+
+    public function __construct(private readonly Container $container) {}
+
+    /**
+     * Pull a package: once per key, however often it is added. Registries
+     * already built take it on their next read.
+     */
+    public function add(Package $package): void
+    {
+        if (isset($this->packages[$package->key])) {
+            return;
+        }
+
+        $this->packages[$package->key] = $package;
+        $this->integrations[$package->key] = new PackageIntegration($package, $this, $this->container);
+
+        if ($this->servers !== null) {
+            $this->servers->names();
+        }
+
+        if ($this->tools !== null) {
+            $this->tools->names();
+        }
+    }
+
+    /**
+     * The integration of a pulled package.
+     *
+     * @throws PackageNotFoundException
+     */
+    public function for(Package|string $package): PackageIntegration
+    {
+        return $this->find($package) ?? throw PackageNotFoundException::forKey($package instanceof Package ? $package->key : $package);
+    }
+
+    /**
+     * The integration of a pulled package, or null; never throws, for the
+     * MCP hooks.
+     *
+     * @internal
+     */
+    public function find(Package|string $package): ?PackageIntegration
+    {
+        return $this->integrations[$package instanceof Package ? $package->key : $package] ?? null;
+    }
+
+    /**
+     * The active integrations, in registration order.
+     *
+     * @return list<PackageIntegration>
+     */
+    public function all(): array
+    {
+        return array_values(array_filter(
+            $this->integrations,
+            fn (PackageIntegration $integration): bool => $integration->active(),
+        ));
+    }
+
+    /**
+     * The registrations a package lost to a name already taken, in the
+     * current registries.
+     *
+     * @return list<array{kind: 'server'|'tool', name: string, package: string}>
+     */
+    public function skipped(): array
+    {
+        return $this->skipped;
+    }
+
+    /**
+     * Register each active package's server under its server name, unless
+     * the name is taken by another class. Called by the registry on every
+     * read; each package is pulled once per registry.
+     *
+     * @internal
+     */
+    public function registerServers(McpServerRegistry $servers): void
+    {
+        if ($servers !== $this->servers) {
+            $this->servers = $servers;
+            $this->serversPulled = [];
+            $this->forgetSkipped('server');
+        }
+
+        foreach ($this->packages as $key => $package) {
+            if (isset($this->serversPulled[$key])) {
+                continue;
+            }
+
+            $this->serversPulled[$key] = true;
+
+            if ($key === self::CORTEX || $package->server === null || ! $this->integrations[$key]->active()) {
+                continue;
+            }
+
+            $name = $this->integrations[$key]->serverName();
+
+            if ($servers->has($name)) {
+                if ($servers->get($name) !== $package->server) {
+                    $this->skip('server', $name, $key);
+                }
+
+                continue;
+            }
+
+            $servers->register($name, $package->server);
+        }
+    }
+
+    /**
+     * Register each active package's tools under their names and the
+     * package's tags, unless the name is taken. Called by the registry on
+     * every read, so hooked tools added since are registered too; each tool
+     * of a package is offered once per registry.
+     *
+     * @internal
+     */
+    public function registerTools(ToolRegistry $tools): void
+    {
+        if ($tools !== $this->tools) {
+            $this->tools = $tools;
+            $this->toolsPulled = [];
+            $this->forgetSkipped('tool');
+        }
+
+        foreach ($this->integrations as $key => $integration) {
+            $tags = null;
+
+            foreach ($integration->tools() as $tool) {
+                $name = $this->toolName($tool);
+                $offered = $key."\0".$name;
+
+                if (isset($this->toolsPulled[$offered])) {
+                    continue;
+                }
+
+                $this->toolsPulled[$offered] = true;
+
+                if ($tools->has($name)) {
+                    $this->skip('tool', $name, $key);
+
+                    continue;
+                }
+
+                $tools->register($name, $tool, $tags ??= $integration->tags());
+            }
+        }
+    }
+
+    /**
+     * Whether the package's tool lost its name to another registration in
+     * the tool registry, so overrides published for the name are not its.
+     *
+     * @internal
+     */
+    public function lost(string $package, string $tool): bool
+    {
+        $tools = $this->container->make(ToolRegistry::class);
+
+        if ($tools !== $this->tools) {
+            // Not pulled into this registry yet: a read pulls.
+            $tools->names();
+        }
+
+        foreach ($this->skipped as $skipped) {
+            if ($skipped['kind'] === 'tool' && $skipped['name'] === $tool && $skipped['package'] === $package) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * A tool's name, each class built once.
+     *
+     * @param  class-string<Tool>|Tool  $tool
+     *
+     * @internal
+     */
+    public function toolName(Tool|string $tool): string
+    {
+        if ($tool instanceof Tool) {
+            return $tool->name();
+        }
+
+        return $this->toolNames[$tool] ??= $this->container->make($tool)->name();
+    }
+
+    /**
+     * @param  'server'|'tool'  $kind
+     */
+    private function skip(string $kind, string $name, string $package): void
+    {
+        $entry = ['kind' => $kind, 'name' => $name, 'package' => $package];
+
+        if (in_array($entry, $this->skipped, true)) {
+            return;
+        }
+
+        $this->skipped[] = $entry;
+
+        Log::warning(sprintf(
+            'Cortex did not register the %s [%s] of package [%s]: the name is already registered. Rename it with %s or leave it out with %s.',
+            $kind,
+            $name,
+            $package,
+            $kind === 'server' ? "{$package}.cortex.server" : "{$package}.cortex.tools",
+            "{$package}.cortex.enabled",
+        ), $entry);
+    }
+
+    /**
+     * @param  'server'|'tool'  $kind
+     */
+    private function forgetSkipped(string $kind): void
+    {
+        $this->skipped = array_values(array_filter(
+            $this->skipped,
+            fn (array $entry): bool => $entry['kind'] !== $kind,
+        ));
+    }
+}

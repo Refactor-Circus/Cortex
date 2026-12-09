@@ -7,6 +7,7 @@ namespace RefactorCircus\Cortex\Facades;
 use Illuminate\Support\Facades\Facade;
 
 /**
+ * @method static \RefactorCircus\Cortex\Domains\Integration\Services\PackageIntegrations packages()
  * @method static \RefactorCircus\Cortex\Domains\Tool\Services\ToolRegistry tools()
  * @method static \RefactorCircus\Cortex\Domains\ConcreteServer\Services\McpServerRegistry servers()
  * @method static \RefactorCircus\Cortex\Domains\ConcreteAgent\Services\AgentRegistry agents()

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Laravel\Ai\Tools\McpServerTool;
+use Laravel\Ai\Tools\Request;
 use RefactorCircus\Cortex\Cortex;
 use RefactorCircus\Cortex\Domains\Tool\Actions\ListToolsAction;
 use RefactorCircus\Cortex\Domains\Tool\Exceptions\InvalidToolClassException;
@@ -10,6 +11,7 @@ use RefactorCircus\Cortex\Domains\Tool\Exceptions\ToolNotFoundException;
 use RefactorCircus\Cortex\Domains\Tool\Services\ToolRegistry;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoMcpTool;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoTool;
+use RefactorCircus\Cortex\Tests\Fixtures\Hooked\HookedAcmeTool;
 
 it('registers and resolves tools at runtime', function () {
     $registry = app(ToolRegistry::class);
@@ -79,6 +81,43 @@ it('describes registered MCP tools with serialized schemas', function () {
         ->and($tools[0]['description'])->toBe('Echoes back the given message over MCP.')
         ->and($tools[0]['schema']['properties'])->toHaveKey('message')
         ->and($tools[0]['schema']['required'])->toBe(['message']);
+});
+
+it('registers a Laravel\Ai tool instance and returns it as given', function () {
+    $registry = app(ToolRegistry::class);
+    $tool = new EchoTool;
+
+    $registry->register('echo', $tool, ['demo']);
+
+    expect($registry->has('echo'))->toBeTrue()
+        ->and($registry->get('echo'))->toBe($tool)
+        ->and($registry->tagsFor('echo'))->toBe(['demo'])
+        ->and($registry->summaries())->toBe([['name' => 'echo', 'class' => EchoTool::class, 'tags' => ['demo']]])
+        ->and($registry->all()[0]['class'])->toBe(EchoTool::class)
+        ->and($registry->all()[0]['description'])->toBe('Echoes back the given message.');
+});
+
+it('registers a Laravel MCP tool instance and wraps that instance for agents', function () {
+    $registry = app(ToolRegistry::class);
+    $tool = new HookedAcmeTool('hooked-instance-tool');
+
+    $registry->register('hooked', $tool);
+
+    $resolved = $registry->get('hooked');
+
+    expect($resolved)->toBeInstanceOf(McpServerTool::class)
+        ->and($resolved->name())->toBe('hooked-instance-tool')
+        ->and((string) $resolved->handle(new Request([])))->toBe('hooked: hooked-instance-tool')
+        ->and($registry->summaries()[0]['class'])->toBe(HookedAcmeTool::class)
+        ->and($registry->all()[0]['class'])->toBe(HookedAcmeTool::class);
+});
+
+it('derives namespace tags from an instance\'s class', function () {
+    config(['cortex.tool_tags.namespaces' => ['RefactorCircus\Cortex\Tests\Fixtures\{tag}\\']]);
+
+    app(ToolRegistry::class)->register('hooked', new HookedAcmeTool);
+
+    expect(app(ToolRegistry::class)->tagsFor('hooked'))->toBe(['hooked']);
 });
 
 it('exposes the registry through the manager and facade', function () {
