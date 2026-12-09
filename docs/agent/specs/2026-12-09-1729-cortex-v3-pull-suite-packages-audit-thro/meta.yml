@@ -1,6 +1,6 @@
 id: 2026-12-09-1729-cortex-v3-pull-suite-packages-audit-thro
 title: 'Cortex v3: pull suite packages, audit through Keen'
-status: written
+status: approved
 created: '2026-12-09 17:29'
 release: v3.0.0
 ticket: { provider: github, key: "#23", url: https://github.com/Refactor-Circus/Cortex/issues/23 }
