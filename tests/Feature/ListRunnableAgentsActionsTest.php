@@ -47,6 +47,9 @@ final class RunnableHidingConcreteAgentOverridePolicy extends ConcreteAgentOverr
  */
 function listRunnableAgents(?Authenticatable $user = null): array
 {
+    // Signed in unless a user is given: the bundled policies deny guests.
+    $user ??= new GenericUser(['id' => 1]);
+
     return app(ListRunnableAgentsAction::class)->execute($user);
 }
 

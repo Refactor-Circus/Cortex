@@ -25,75 +25,6 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | HTTP API Routes
-    |--------------------------------------------------------------------------
-    |
-    | Whether the Cortex management API routes load, and the prefix and
-    | middleware applied to them, which the audit history route at
-    | {prefix}/history shares. Add authentication middleware (e.g.
-    | auth:sanctum) before exposing these routes in production - they manage
-    | and execute agents.
-    |
-    | The package's openapi.json documents every route, and client/ holds the
-    | typed TypeScript client generated from it (@refactor-circus/cortex-client,
-    | paths relative to the prefix). Regenerate both with
-    | `composer client:generate` after changing a route.
-    |
-    */
-
-    'routes' => [
-        'enabled' => true,
-        'prefix' => 'cortex',
-        'middleware' => ['api'],
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Policies
-    |--------------------------------------------------------------------------
-    |
-    | The policy the Gate uses for each model. The JSON API and MCP tools
-    | check every call against these, as the authenticated user (or as a
-    | guest when nobody is signed in). Cortex records have no owner, so the
-    | bundled policies allow everything and your route middleware stays the
-    | gate, as before. Versions defer to their virtual agent or override:
-    | reading one needs `view` on it, adding or publishing one needs `update`.
-    | Point a model at your own class to replace its policy.
-    |
-    | updateTools: The McpInstructionModel ability that overrides or clears a
-    |              concrete MCP server's tool list. The bundled default
-    |              allows guests too, and whoever passes it can put any
-    |              registered Cortex tool in front of every client of that
-    |              server, so outside `local` Cortex logs a warning at boot
-    |              while guests are allowed. A policy of your own without an
-    |              updateTools method denies it. To allow trusted users only
-    |              (README: "Who may change a server's tools"):
-    |
-    |              public function updateTools(?Authenticatable $user, McpInstructionModel $instruction): bool
-    |              {
-    |                  if ($user === null) {
-    |                      return false;
-    |                  }
-    |
-    |                  return $user->can('manage-mcp-tools');
-    |              }
-    |
-    */
-
-    'policies' => [
-        VirtualAgentModel::class => VirtualAgentPolicy::class,
-        VirtualAgentVersionModel::class => VirtualAgentVersionPolicy::class,
-        ConcreteAgentOverrideModel::class => ConcreteAgentOverridePolicy::class,
-        ConcreteAgentOverrideVersionModel::class => ConcreteAgentOverrideVersionPolicy::class,
-        ToolDescriptionModel::class => ToolDescriptionPolicy::class,
-        ToolDescriptionVersionModel::class => ToolDescriptionVersionPolicy::class,
-        McpInstructionModel::class => McpInstructionPolicy::class,
-        McpInstructionVersionModel::class => McpInstructionVersionPolicy::class,
-        RedirectDomainModel::class => RedirectDomainPolicy::class,
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
     | Tables
     |--------------------------------------------------------------------------
     |
@@ -121,61 +52,6 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | MCP Servers
-    |--------------------------------------------------------------------------
-    |
-    | Cortex can register its MCP server for you. Both transports are
-    | disabled by default. When enabling the web transport, add auth
-    | middleware - the server manages and executes agents.
-    |
-    | The `servers` list holds MCP server classes whose instructions Cortex
-    | manages (versioned overrides replacing the code-declared value when
-    | published) and whose tool list it can override (see the updateTools
-    | ability under Policies). Cortex's own server is always registered as
-    | 'cortex', and its tools cannot be overridden.
-    | String keys set the server's registered name; unkeyed entries
-    | derive it from the class. Servers may also be registered at
-    | runtime via Cortex::servers()->register($name, $class).
-    |
-    */
-
-    'mcp' => [
-        'web' => [
-            'enabled' => false,
-            'route' => 'mcp/cortex',
-            'middleware' => [],
-        ],
-        'local' => [
-            'enabled' => false,
-            'handle' => 'cortex',
-        ],
-        'servers' => [
-            // 'support' => \App\Mcp\SupportServer::class,
-        ],
-
-        /*
-        |----------------------------------------------------------------------
-        | MCP Warning Rate Limit
-        |----------------------------------------------------------------------
-        |
-        | warning_ttl: How long, in seconds, Cortex stays quiet about a stored
-        |              server override it cannot serve as saved once it has
-        |              logged it: a stale, failing or ambiguous tool entry,
-        |              a tools value that is not a list, the missing `tools`
-        |              column, or a failed server context rebuild. Each logs
-        |              once per server and entry per window, across requests,
-        |              through the publication cache store, so use a store
-        |              every node shares. Default 3600 (one hour); values
-        |              below 1 count as 1. Lower it while fixing overrides,
-        |              raise it to quiet a busy log.
-        |
-        */
-
-        'warning_ttl' => 3600,
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
     | OAuth Redirect Domains
     |--------------------------------------------------------------------------
     |
@@ -190,34 +66,14 @@ return [
     | Registration is anonymous: any client may register on any allowed
     | origin, whoever added it. Users still approve each client on the OAuth
     | consent screen. The JSON API and MCP tools that manage the list follow
-    | the RedirectDomainModel policy above and your route middleware, so keep
-    | auth middleware in front of them. The configured domains, `*` and
+    | the RedirectDomainModel policy (under Policies, below) and your route
+    | middleware, so keep auth middleware in front of them. The configured domains, `*` and
     | localhost keep working as laravel/mcp documents; only config can allow
     | `*`. Set this to false to use the configured domains alone.
     |
     */
 
     'redirect_domains' => [
-        'enabled' => true,
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Auditing
-    |--------------------------------------------------------------------------
-    |
-    | Cortex keeps no audit log of its own. With the suite's audit package
-    | installed, every change Cortex makes is recorded, and Cortex shows the
-    | history on its `GET /cortex/history` route and its history MCP tool.
-    | Without it none of that exists.
-    |
-    | enabled: Set to false to keep Cortex out of the audit log even while
-    |          the audit package is installed: nothing of Cortex's is
-    |          recorded, and Cortex offers no history.
-    |
-    */
-
-    'audit' => [
         'enabled' => true,
     ],
 
@@ -325,6 +181,195 @@ return [
 
     'agents' => [
         // 'triage' => \App\Ai\Agents\TriageAgent::class,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | HTTP API Routes
+    |--------------------------------------------------------------------------
+    |
+    | Whether the Cortex management API routes load, and the prefix and
+    | middleware applied to them, which the audit history route at
+    | {prefix}/history shares.
+    |
+    | enabled:    true (the default) or false, from CORTEX_ROUTES_ENABLED.
+    | prefix:     The URL prefix, `cortex` by default.
+    | middleware: The routes manage and execute agents, so they run behind
+    |             `auth:api` by default, Laravel Passport's guard (run
+    |             `php artisan passport:install`, put the `api` guard on the
+    |             `passport` driver in config/auth.php and add HasApiTokens
+    |             to your user model). Keep an authentication middleware
+    |             here: to use another guard, replace the entry, e.g.
+    |             ['api', 'auth:sanctum']. A browser front end signs its
+    |             users in to that guard with Passport's `laravel_token`
+    |             cookie (CreateFreshApiToken).
+    |
+    | The package's openapi.json documents every route, and client/ holds the
+    | typed TypeScript client generated from it (@refactor-circus/cortex-client,
+    | paths relative to the prefix). Regenerate both with
+    | `composer client:generate` after changing a route.
+    |
+    */
+
+    'routes' => [
+        'enabled' => filter_var(env('CORTEX_ROUTES_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'prefix' => 'cortex',
+        'middleware' => ['api', 'auth:api'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | MCP Servers
+    |--------------------------------------------------------------------------
+    |
+    | Cortex registers its MCP server on two transports.
+    |
+    | web:   Streamable HTTP at `mcp/cortex`, on by default
+    |        (CORTEX_MCP_WEB_ENABLED). It manages and executes agents, so it
+    |        runs behind `auth:api` (Passport) by default, as the API routes
+    |        do. Keep an authentication middleware here: to use another
+    |        guard, replace the entry, e.g. ['api', 'auth:sanctum'].
+    | local: `php artisan mcp:start cortex`, over stdio. On only when
+    |        APP_ENV is `local` (CORTEX_MCP_LOCAL_ENABLED overrides it). It
+    |        has no signed-in user, so with authorization on its tools
+    |        refuse every call the bundled policies decide.
+    |
+    | The `servers` list holds MCP server classes whose instructions Cortex
+    | manages (versioned overrides replacing the code-declared value when
+    | published) and whose tool list it can override (see the updateTools
+    | ability under Policies). Cortex's own server is always registered as
+    | 'cortex', and its tools cannot be overridden.
+    | String keys set the server's registered name; unkeyed entries
+    | derive it from the class. Servers may also be registered at
+    | runtime via Cortex::servers()->register($name, $class).
+    |
+    */
+
+    'mcp' => [
+        'web' => [
+            'enabled' => filter_var(env('CORTEX_MCP_WEB_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+            'route' => 'mcp/cortex',
+            'middleware' => ['api', 'auth:api'],
+        ],
+        'local' => [
+            'enabled' => filter_var(env('CORTEX_MCP_LOCAL_ENABLED', env('APP_ENV') === 'local'), FILTER_VALIDATE_BOOLEAN),
+            'handle' => 'cortex',
+        ],
+        'servers' => [
+            // 'support' => \App\Mcp\SupportServer::class,
+        ],
+
+        /*
+        |----------------------------------------------------------------------
+        | MCP Warning Rate Limit
+        |----------------------------------------------------------------------
+        |
+        | warning_ttl: How long, in seconds, Cortex stays quiet about a stored
+        |              server override it cannot serve as saved once it has
+        |              logged it: a stale, failing or ambiguous tool entry,
+        |              a tools value that is not a list, the missing `tools`
+        |              column, or a failed server context rebuild. Each logs
+        |              once per server and entry per window, across requests,
+        |              through the publication cache store, so use a store
+        |              every node shares. Default 3600 (one hour); values
+        |              below 1 count as 1. Lower it while fixing overrides,
+        |              raise it to quiet a busy log.
+        |
+        */
+
+        'warning_ttl' => 3600,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Authorization
+    |--------------------------------------------------------------------------
+    |
+    | Whether Cortex's JSON API, MCP tools and history check the policies
+    | below and the `cortex.*` abilities (README: "Permissions").
+    |
+    | enabled: true (the default) or false, from CORTEX_AUTHORIZATION_ENABLED.
+    |          This is a security setting. Off, every signed-in caller passes
+    |          every Cortex check and can do everything: run agents, change
+    |          prompts, server tool lists and redirect domains. The route
+    |          and MCP middleware still authenticate them, and guests are
+    |          still refused. Turn it off only for an operator-only install
+    |          or a trusted server-to-server integration.
+    |
+    */
+
+    'authorization' => [
+        'enabled' => filter_var(env('CORTEX_AUTHORIZATION_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Policies
+    |--------------------------------------------------------------------------
+    |
+    | The policy the Gate uses for each model. While authorization is on,
+    | the JSON API and MCP tools check every call against these, as the
+    | authenticated user (or as a guest when nobody is signed in). Cortex
+    | records have no owner, so the bundled policies ask the named
+    | `cortex.*` abilities globally (README: "Permissions"), from the role
+    | store or else your Gate; guests are refused. With authorization off,
+    | the bundled policies let every signed-in user in. Versions defer to their virtual agent or override: reading
+    | one needs `view` on it, adding or publishing one needs `update`.
+    | Point a model at your own class to replace its policy.
+    |
+    | updateTools: The McpInstructionModel ability that overrides or clears a
+    |              concrete MCP server's tool list. The bundled policy asks
+    |              `cortex.servers.manage-tools`, which the default admin
+    |              role is not given: whoever holds it can put any
+    |              registered Cortex tool in front of every client of that
+    |              server. Outside `local` Cortex logs a warning at boot
+    |              while a policy of yours lets guests in. A policy of your
+    |              own without an updateTools method denies it. To narrow it
+    |              further, extend the bundled policy (README: "Who may
+    |              change a server's tools"):
+    |
+    |              public function updateTools(?Authenticatable $user, McpInstructionModel $instruction): bool
+    |              {
+    |                  if ($instruction->server === 'billing') {
+    |                      return false;
+    |                  }
+    |
+    |                  return parent::updateTools($user, $instruction);
+    |              }
+    |
+    */
+
+    'policies' => [
+        VirtualAgentModel::class => VirtualAgentPolicy::class,
+        VirtualAgentVersionModel::class => VirtualAgentVersionPolicy::class,
+        ConcreteAgentOverrideModel::class => ConcreteAgentOverridePolicy::class,
+        ConcreteAgentOverrideVersionModel::class => ConcreteAgentOverrideVersionPolicy::class,
+        ToolDescriptionModel::class => ToolDescriptionPolicy::class,
+        ToolDescriptionVersionModel::class => ToolDescriptionVersionPolicy::class,
+        McpInstructionModel::class => McpInstructionPolicy::class,
+        McpInstructionVersionModel::class => McpInstructionVersionPolicy::class,
+        RedirectDomainModel::class => RedirectDomainPolicy::class,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Auditing
+    |--------------------------------------------------------------------------
+    |
+    | Cortex keeps no audit log of its own. With the suite's audit package
+    | installed, every change Cortex makes is recorded, and Cortex shows the
+    | history on its `GET /cortex/history` route and its history MCP tool.
+    | Without it none of that exists.
+    |
+    | enabled: true (the default) or false, from CORTEX_AUDIT_ENABLED. Set
+    |          it to false to keep Cortex out of the audit log even while
+    |          the audit package is installed: nothing of Cortex's is
+    |          recorded, and Cortex offers no history.
+    |
+    */
+
+    'audit' => [
+        'enabled' => filter_var(env('CORTEX_AUDIT_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
     ],
 
 ];

@@ -10,6 +10,11 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Transport\FakeTransporter;
 use RefactorCircus\Cortex\Mcp\CortexServer;
 
+beforeEach(function (): void {
+    // The bundled policies deny guests.
+    signInToApi();
+});
+
 /**
  * @return Collection<int, Tool>
  */

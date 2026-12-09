@@ -19,6 +19,10 @@ use RefactorCircus\Cortex\Tests\Fixtures\EchoTool;
 use RefactorCircus\Cortex\Tests\Fixtures\Policies\GrantedConcreteAgentOverridePolicy;
 use RefactorCircus\Cortex\Tests\Fixtures\Policies\GrantedVirtualAgentPolicy;
 
+beforeEach(function (): void {
+    signInToApi();
+});
+
 it('lists the three tools on the server', function () {
     expect(CortexServer::TOOLS)
         ->toContain(SearchAgentsTool::class)
@@ -113,6 +117,8 @@ it('refuses callers who may list neither kind of agent', function (?array $abili
 
     if ($abilities !== null) {
         $this->actingAs(new GenericUser(['id' => 1, 'abilities' => $abilities]));
+    } else {
+        signOutOfApi();
     }
 
     mcpTool(SearchAgentsTool::class, ['q' => 'help'])->assertHasErrors(['Unauthorized.']);

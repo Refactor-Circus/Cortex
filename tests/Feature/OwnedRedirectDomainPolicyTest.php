@@ -11,15 +11,22 @@ use RefactorCircus\Cortex\Domains\RedirectDomain\Mcp\Tools\DeleteRedirectDomainT
 use RefactorCircus\Cortex\Domains\RedirectDomain\Models\RedirectDomainModel;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Cortex\Tests\Fixtures\OwnerPolicyFixture;
+use RefactorCircus\Keystone\Testing\FakePermissions;
 
 /**
- * For a domain with an owner, the bundled RedirectDomainPolicy asks the
- * owner's own policy: `create` and `delete` need a signed-in user who may
- * `update` the owner. The owner here is a virtual agent whose policy is the
- * fixture, standing in for a host's organization or user policy. Every case
- * runs over the Gate, the JSON API and MCP.
+ * For a domain with an owner, the bundled RedirectDomainPolicy also asks the
+ * owner's own policy: a signed-in user who may `update` the owner may list,
+ * add and remove its domains without the `cortex.redirect-domains.*`
+ * abilities. The owner here is a virtual agent whose policy is the fixture,
+ * standing in for a host's organization or user policy. Every case runs over
+ * the Gate, the JSON API and MCP, with Keystone's fake permissions granting
+ * no ability unless the test says so.
  */
 beforeEach(function (): void {
+    signInToApi();
+
+    FakePermissions::install();
+
     OwnerPolicyFixture::reset();
 
     Gate::policy(VirtualAgentModel::class, OwnerPolicyFixture::class);
@@ -60,10 +67,12 @@ it('refuses a guest creating or deleting an owned domain, even when the owner po
 
     expect(Gate::forUser(null)->allows('create', [RedirectDomainModel::class, $owner]))->toBeFalse()
         ->and(Gate::forUser(null)->allows('delete', $domain))->toBeFalse()
-        ->and(Gate::forUser(null)->allows('viewAny', [RedirectDomainModel::class, $owner]))->toBeTrue();
+        ->and(Gate::forUser(null)->allows('viewAny', [RedirectDomainModel::class, $owner]))->toBeFalse();
 
-    // A refused guest gets 401 over HTTP (authorization standard), a
-    // refused signed-in user 403.
+    // A guest gets 401 over HTTP (auth:api turns it away before the
+    // policy), a refused signed-in user 403.
+    signOutOfApi();
+
     $this->postJson(route('cortex.redirect-domains.store'), ['domain' => 'chatgpt.com', ...ownedPolicyOwnerInput($owner)])
         ->assertUnauthorized();
     $this->deleteJson(route('cortex.redirect-domains.destroy', $domain->id))->assertUnauthorized();
@@ -84,7 +93,7 @@ it('refuses a signed-in user the owner policy does not let update the owner', fu
 
     expect(Gate::forUser($user)->allows('create', [RedirectDomainModel::class, $owner]))->toBeFalse()
         ->and(Gate::forUser($user)->allows('delete', $domain))->toBeFalse()
-        ->and(Gate::forUser($user)->allows('viewAny', [RedirectDomainModel::class, $owner]))->toBeTrue();
+        ->and(Gate::forUser($user)->allows('viewAny', [RedirectDomainModel::class, $owner]))->toBeFalse();
 
     $this->postJson(route('cortex.redirect-domains.store'), ['domain' => 'chatgpt.com', ...ownedPolicyOwnerInput($owner)])
         ->assertForbidden();
@@ -106,7 +115,8 @@ it('allows a signed-in user the owner policy lets update the owner', function ()
     $gateDomain = ownedPolicyDomain($owner, 'gate.example.com');
 
     expect(Gate::forUser($user)->allows('create', [RedirectDomainModel::class, $owner]))->toBeTrue()
-        ->and(Gate::forUser($user)->allows('delete', $gateDomain))->toBeTrue();
+        ->and(Gate::forUser($user)->allows('delete', $gateDomain))->toBeTrue()
+        ->and(Gate::forUser($user)->allows('viewAny', [RedirectDomainModel::class, $owner]))->toBeTrue();
 
     $id = $this->postJson(route('cortex.redirect-domains.store'), ['domain' => 'chatgpt.com', ...ownedPolicyOwnerInput($owner)])
         ->assertCreated()
@@ -124,19 +134,54 @@ it('allows a signed-in user the owner policy lets update the owner', function ()
     expect(RedirectDomainModel::query()->pluck('domain')->all())->toBe(['https://gate.example.com']);
 });
 
-it('leaves domains without an owner open to guests and signed-in users alike', function (?GenericUser $user): void {
+it('lets a user granted the abilities in the owner\'s scope manage its domains without updating the owner', function (): void {
     OwnerPolicyFixture::$allowsUpdate = false;
+    $owner = ownedPolicyOwner();
+    $other = ownedPolicyOwner();
+    $user = ownedPolicyUser();
+    $this->actingAs($user);
 
-    if ($user !== null) {
-        $this->actingAs($user);
-    }
+    FakePermissions::install()->grant($user, 'cortex.redirect-domains.view', $owner)
+        ->grant($user, 'cortex.redirect-domains.create', $owner)
+        ->grant($user, 'cortex.redirect-domains.delete', $owner);
 
+    expect(Gate::forUser($user)->allows('viewAny', [RedirectDomainModel::class, $owner]))->toBeTrue()
+        ->and(Gate::forUser($user)->allows('viewAny', [RedirectDomainModel::class, $other]))->toBeFalse()
+        ->and(Gate::forUser($user)->allows('create', [RedirectDomainModel::class, $other]))->toBeFalse()
+        ->and(Gate::forUser($user)->allows('create', RedirectDomainModel::class))->toBeFalse();
+
+    $id = $this->postJson(route('cortex.redirect-domains.store'), ['domain' => 'chatgpt.com', ...ownedPolicyOwnerInput($owner)])
+        ->assertCreated()
+        ->json('data.id');
+    $this->getJson(route('cortex.redirect-domains.index', ownedPolicyOwnerInput($owner)))->assertOk();
+    $this->deleteJson(route('cortex.redirect-domains.destroy', $id))->assertNoContent();
+
+    mcpTool(CreateRedirectDomainTool::class, ['domain' => 'claude.ai', ...ownedPolicyOwnerInput($owner)])->assertOk();
+    mcpTool(CreateRedirectDomainTool::class, ['domain' => 'gemini.google.com', ...ownedPolicyOwnerInput($other)])
+        ->assertHasErrors(['Unauthorized.']);
+
+    expect(RedirectDomainModel::query()->pluck('domain')->all())->toBe(['https://claude.ai']);
+});
+
+it('lets only users granted the abilities globally manage domains without an owner', function (): void {
+    $user = ownedPolicyUser();
+    $this->actingAs($user);
     $gateDomain = ownedPolicyDomain(null, 'gate.example.com');
 
-    expect(Gate::forUser($user)->allows('create', [RedirectDomainModel::class, null]))->toBeTrue()
-        ->and(Gate::forUser($user)->allows('create', RedirectDomainModel::class))->toBeTrue()
-        ->and(Gate::forUser($user)->allows('delete', $gateDomain))->toBeTrue();
+    expect(Gate::forUser(null)->allows('viewAny', RedirectDomainModel::class))->toBeFalse()
+        ->and(Gate::forUser(null)->allows('create', RedirectDomainModel::class))->toBeFalse()
+        ->and(Gate::forUser(null)->allows('delete', $gateDomain))->toBeFalse()
+        ->and(Gate::forUser($user)->allows('create', RedirectDomainModel::class))->toBeFalse()
+        ->and(Gate::forUser($user)->allows('delete', $gateDomain))->toBeFalse();
 
+    $this->postJson(route('cortex.redirect-domains.store'), ['domain' => 'chatgpt.com'])->assertForbidden();
+    mcpTool(CreateRedirectDomainTool::class, ['domain' => 'claude.ai'])->assertHasErrors(['Unauthorized.']);
+
+    FakePermissions::install()->grant($user, 'cortex.redirect-domains.view')
+        ->grant($user, 'cortex.redirect-domains.create')
+        ->grant($user, 'cortex.redirect-domains.delete');
+
+    $this->getJson(route('cortex.redirect-domains.index'))->assertOk();
     $id = $this->postJson(route('cortex.redirect-domains.store'), ['domain' => 'chatgpt.com'])
         ->assertCreated()
         ->assertJsonPath('data.owner_type', null)
@@ -149,10 +194,7 @@ it('leaves domains without an owner open to guests and signed-in users alike', f
 
     expect(RedirectDomainModel::query()->pluck('domain')->all())->toBe(['https://gate.example.com'])
         ->and(OwnerPolicyFixture::$asked)->toBe(0);
-})->with([
-    'a guest' => [null],
-    'a signed-in user' => [fn (): GenericUser => ownedPolicyUser()],
-]);
+});
 
 it('refuses deleting a domain whose owner row no longer exists', function (): void {
     $owner = ownedPolicyOwner();

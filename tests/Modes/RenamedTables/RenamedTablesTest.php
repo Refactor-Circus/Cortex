@@ -21,6 +21,10 @@ use RefactorCircus\Cortex\Tests\Fixtures\EchoTool;
 use RefactorCircus\Cortex\Tests\Fixtures\GroupedToolsServer;
 use RefactorCircus\Cortex\Tests\Support\ServerContextTools;
 
+beforeEach(function (): void {
+    signInToApi();
+});
+
 it('migrates every table under its configured name', function (): void {
     foreach (array_keys(Tables::DEFAULTS) as $key) {
         expect(Schema::hasTable('crm_'.$key))->toBeTrue()

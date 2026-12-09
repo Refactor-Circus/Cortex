@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Cortex\Tests;
 
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Ai\AiServiceProvider;
 use Laravel\Mcp\Server\McpServiceProvider;
+use Laravel\Passport\PassportServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
 use RefactorCircus\Cortex\CortexServiceProvider;
+use RuntimeException;
 use Workbench\App\Models\Organization;
 use Workbench\App\Models\User;
 use Workbench\App\Policies\OrganizationPolicy;
@@ -16,6 +20,20 @@ use Workbench\App\Policies\UserPolicy;
 
 abstract class TestCase extends Orchestra
 {
+    /**
+     * The RSA key pair Passport signs and checks access tokens with, made
+     * once per process (`passport:keys` writes one to storage/).
+     *
+     * @var array{private: string, public: string}|null
+     */
+    private static ?array $passportKeys = null;
+
+    /**
+     * Whether the Gate grants signed-in users every `cortex.*` ability, as a
+     * host without a role store that trusts them all.
+     */
+    public static bool $hostGrantsCortexAbilities = true;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -24,12 +42,18 @@ abstract class TestCase extends Orchestra
         // RedirectDomainPolicy asks `update` of for owned domains.
         Gate::policy(Organization::class, OrganizationPolicy::class);
         Gate::policy(User::class, UserPolicy::class);
+
+        // A host without a role store, granting every signed-in user every
+        // Cortex ability on its Gate. Tests of who may do what install
+        // Keystone's FakePermissions instead, which never asks the Gate.
+        Gate::before(fn (Authenticatable $user, string $ability): ?bool => self::$hostGrantsCortexAbilities && str_starts_with($ability, 'cortex.') ? true : null);
     }
 
     protected function tearDown(): void
     {
         OrganizationPolicy::$deniesUpdate = false;
         UserPolicy::$deniesUpdate = false;
+        self::$hostGrantsCortexAbilities = true;
 
         parent::tearDown();
     }
@@ -39,13 +63,41 @@ abstract class TestCase extends Orchestra
         return [
             AiServiceProvider::class,
             McpServiceProvider::class,
+            PassportServiceProvider::class,
             CortexServiceProvider::class,
         ];
+    }
+
+    /**
+     * Sign the user in as a host's client is: to the API's `api` guard
+     * (`auth:api`, Passport's), which the routes authenticate with, besides
+     * the default guard the Gate and MCP tools read. A named guard signs in
+     * to that guard alone.
+     *
+     * @param  string|null  $guard
+     */
+    public function be(Authenticatable $user, $guard = null): static
+    {
+        parent::be($user, $guard);
+
+        if ($guard === null) {
+            $this->app?->make(AuthFactory::class)->guard('api')->setUser($user);
+        }
+
+        return $this;
     }
 
     protected function defineEnvironment($app): void
     {
         $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('a', 32)));
+
+        // Passport's install: the routes' `auth:api` guard on the `passport`
+        // driver, and the keys `passport:keys` would write.
+        $keys = self::passportKeys();
+
+        $app['config']->set('auth.guards.api', ['driver' => 'passport', 'provider' => 'users']);
+        $app['config']->set('passport.private_key', $keys['private']);
+        $app['config']->set('passport.public_key', $keys['public']);
         $app['config']->set('database.default', 'testing');
         $app['config']->set('database.connections.testing.foreign_key_constraints', true);
         $app['config']->set('cache.default', 'array');
@@ -62,5 +114,24 @@ abstract class TestCase extends Orchestra
         $this->loadLaravelMigrations();
         $this->loadMigrationsFrom(dirname(__DIR__).'/database/migrations');
         $this->loadMigrationsFrom(dirname(__DIR__).'/workbench/database/migrations');
+    }
+
+    /**
+     * @return array{private: string, public: string}
+     */
+    private static function passportKeys(): array
+    {
+        if (self::$passportKeys !== null) {
+            return self::$passportKeys;
+        }
+
+        $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+        $details = $key === false ? false : openssl_pkey_get_details($key);
+
+        if ($key === false || $details === false || ! openssl_pkey_export($key, $private) || ! is_string($private) || ! is_string($details['key'] ?? null)) {
+            throw new RuntimeException('Could not make an RSA key pair for Passport: '.openssl_error_string());
+        }
+
+        return self::$passportKeys = ['private' => $private, 'public' => $details['key']];
     }
 }

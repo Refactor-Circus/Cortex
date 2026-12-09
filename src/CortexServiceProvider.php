@@ -4,11 +4,18 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Cortex;
 
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 use Laravel\Mcp\Request as McpRequest;
 use RefactorCircus\Cortex\Domains\DomainServiceProvider;
 use RefactorCircus\Cortex\Mcp\CortexServer;
+use RefactorCircus\Cortex\Support\Authorization\CortexAbilities;
+use RefactorCircus\Keystone\Authorization\Abilities;
+use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
 use RefactorCircus\Keystone\Packages\Package;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
 use RefactorCircus\Keystone\Support\PackageServiceProvider;
 
 class CortexServiceProvider extends PackageServiceProvider
@@ -19,12 +26,32 @@ class CortexServiceProvider extends PackageServiceProvider
      * Cortex does not connect its own server to itself through
      * `registerCortex()`: it registers its server with its own registry, and
      * its management tools are not offered to agents.
+     *
+     * Its history follows its policies: one record's history needs `view`
+     * on it (`viewAny` on its class once it is gone), the whole history the
+     * `cortex.audit.view` ability. Guests are refused. With
+     * `cortex.authorization.enabled` off every signed-in user may read it.
      */
     protected function definition(): Package
     {
         return Package::make('cortex', __NAMESPACE__)
             ->label('Cortex')
-            ->server(CortexServer::class);
+            ->server(CortexServer::class)
+            ->authorizeHistory(static function (?Authenticatable $user, Model|string|null $subject): bool {
+                if ($user === null) {
+                    return false;
+                }
+
+                if (! app(PackageRegistry::class)->get('cortex')->authorizes()) {
+                    return true;
+                }
+
+                if ($subject === null) {
+                    return app(Permissions::class)->allows($user, 'cortex.audit.view');
+                }
+
+                return Gate::forUser($user)->allows($subject instanceof Model ? 'view' : 'viewAny', $subject);
+            });
     }
 
     /**
@@ -34,8 +61,6 @@ class CortexServiceProvider extends PackageServiceProvider
     {
         $this->mergeConfigFrom(__DIR__.'/../config/cortex.php', 'cortex');
 
-        $this->keepRoutesEnabled();
-
         $this->registerPackage();
 
         $this->app->register(DomainServiceProvider::class);
@@ -43,20 +68,6 @@ class CortexServiceProvider extends PackageServiceProvider
         $this->app->singleton(Cortex::class);
 
         $this->fillMcpRequestsForAgents();
-    }
-
-    /**
-     * The shared runtime loads the JSON API only while `cortex.routes.enabled`
-     * is true. A config file published before that key existed replaces the
-     * whole `routes` array, so default it to on rather than drop the API.
-     */
-    private function keepRoutesEnabled(): void
-    {
-        $config = $this->config();
-
-        if ($config->get('cortex.routes.enabled') === null) {
-            $config->set('cortex.routes.enabled', true);
-        }
     }
 
     /**
@@ -95,6 +106,9 @@ class CortexServiceProvider extends PackageServiceProvider
         // ConcreteServerServiceProvider::register(), which runs before any
         // provider boots.
         $this->registerPolicies();
+
+        // The abilities the bundled policies check, for a role store to list and grant.
+        CortexAbilities::define($this->app->make(Abilities::class));
 
         // Missing records on Cortex's routes answer a plain "Not found.", as its MCP tools do.
         $this->registerNotFoundResponses();

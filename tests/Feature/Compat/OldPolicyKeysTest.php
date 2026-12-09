@@ -84,6 +84,8 @@ function namesPolicyKeys(string $message, mixed $context, string $old, string $n
 }
 
 beforeEach(function (): void {
+    signInToApi();
+
     app(McpServerRegistry::class)->register('echo', EchoServer::class);
 });
 
@@ -105,9 +107,9 @@ it('applies a denying host policy keyed by the old model name over HTTP and MCP'
     mcpTool(ShowServerInstructionsTool::class, ['server' => 'echo'])->assertOk();
 
     // Changing is refused, not left to the bundled allow-all policy.
-    $this->postJson(route('cortex.servers.instructions.versions.store', 'echo'), ['content' => 'Guest.'])
-        ->assertUnauthorized();
-    $this->deleteJson(route('cortex.servers.instructions.destroy', 'echo'))->assertUnauthorized();
+    $this->postJson(route('cortex.servers.instructions.versions.store', 'echo'), ['content' => 'Member.'])
+        ->assertForbidden();
+    $this->deleteJson(route('cortex.servers.instructions.destroy', 'echo'))->assertForbidden();
 
     mcpTool(CreateServerInstructionVersionTool::class, ['server' => 'echo', 'content' => 'Guest.'])
         ->assertHasErrors(['Unauthorized.']);

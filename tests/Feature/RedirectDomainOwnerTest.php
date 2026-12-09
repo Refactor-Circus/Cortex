@@ -19,6 +19,8 @@ use Workbench\App\Models\Organization;
  */
 
 beforeEach(function (): void {
+    signInToApi();
+
     $this->organization = Organization::query()->create(['name' => 'Acme', 'slug' => 'w78504']);
     $this->actingAs(new GenericUser(['id' => 1]));
 });

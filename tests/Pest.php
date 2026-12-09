@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+use Illuminate\Contracts\Auth\Authenticatable;
 use Laravel\Mcp\Server\Testing\TestResponse;
 use Laravel\Mcp\Server\Tool;
 use RefactorCircus\Cortex\Mcp\CortexServer;
 use RefactorCircus\Cortex\Tests\RenamedTablesTestCase;
 use RefactorCircus\Cortex\Tests\TestCase;
 use RefactorCircus\Keystone\Testing\McpTools;
+use Workbench\Database\Factories\UserFactory;
 
 // TestCase registers the workbench owner policies.
 uses(TestCase::class)->in('ArchTest.php', 'Feature', 'Unit');
@@ -41,4 +43,27 @@ function manifestWithoutAtriumModule(): string
     }
 
     return (string) json_encode($manifest, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+}
+
+/**
+ * Sign a user in to the `api` guard, as a Passport client is: the JSON API
+ * routes carry `auth:api` by default, so a guest gets 401 before any policy
+ * is asked. Makes a workbench user when none is given.
+ */
+function signInToApi(?Authenticatable $user = null): Authenticatable
+{
+    $user ??= UserFactory::new()->create();
+
+    test()->actingAs($user, 'api');
+
+    return $user;
+}
+
+/**
+ * Sign out of the `api` guard: the next request arrives as a guest, which
+ * `auth:api` answers with 401, and MCP tools run as a guest.
+ */
+function signOutOfApi(): void
+{
+    auth()->guard('api')->forgetUser();
 }

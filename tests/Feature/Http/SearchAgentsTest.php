@@ -12,6 +12,8 @@ use RefactorCircus\Cortex\Tests\Fixtures\Policies\GrantedConcreteAgentOverridePo
 use RefactorCircus\Cortex\Tests\Fixtures\Policies\GrantedVirtualAgentPolicy;
 
 beforeEach(function (): void {
+    signInToApi();
+
     VirtualAgentModel::factory()->create(['name' => 'Helper', 'slug' => 'helper']);
     app(AgentRegistry::class)->register('helper-agent', EchoAgent::class);
 });
@@ -41,7 +43,7 @@ it('refuses callers who may list neither kind of agent', function () {
     Gate::policy(VirtualAgentModel::class, GrantedVirtualAgentPolicy::class);
     Gate::policy(ConcreteAgentOverrideModel::class, GrantedConcreteAgentOverridePolicy::class);
 
-    $this->getJson(route('cortex.search.index', ['q' => 'help']))->assertUnauthorized();
+    $this->getJson(route('cortex.search.index', ['q' => 'help']))->assertForbidden();
 
     $this->actingAs(new GenericUser(['id' => 1, 'abilities' => ['virtual-agents.view', 'concrete-agents.view']]));
 

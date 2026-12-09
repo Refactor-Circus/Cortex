@@ -5,6 +5,10 @@ declare(strict_types=1);
 use RefactorCircus\Cortex\Mcp\CortexServer;
 use RefactorCircus\Cortex\Mcp\Tools\ListCortexHistoryTool;
 
+beforeEach(function (): void {
+    signInToApi();
+});
+
 it('serves the history route inside the json api group', function (): void {
     expect(route('cortex.history.index', absolute: false))->toBe('/cortex/history');
 });

@@ -10,8 +10,8 @@ Cortex registers a policy for each of its models from `cortex.policies`, and the
     ConcreteAgentOverrideVersionModel::class => \RefactorCircus\Cortex\Domains\ConcreteAgent\Policies\ConcreteAgentOverrideVersionPolicy::class,
     ToolDescriptionModel::class => \RefactorCircus\Cortex\Domains\Tool\Policies\ToolDescriptionPolicy::class,
     ToolDescriptionVersionModel::class => \RefactorCircus\Cortex\Domains\Tool\Policies\ToolDescriptionVersionPolicy::class,
-    McpInstructionModel::class => \RefactorCircus\Cortex\Domains\McpServer\Policies\McpInstructionPolicy::class,
-    McpInstructionVersionModel::class => \RefactorCircus\Cortex\Domains\McpServer\Policies\McpInstructionVersionPolicy::class,
+    McpInstructionModel::class => \RefactorCircus\Cortex\Domains\ConcreteServer\Policies\McpInstructionPolicy::class,
+    McpInstructionVersionModel::class => \RefactorCircus\Cortex\Domains\ConcreteServer\Policies\McpInstructionVersionPolicy::class,
 ],
 ```
 
@@ -19,14 +19,23 @@ Cortex registers a policy for each of its models from `cortex.policies`, and the
 
 Cortex records have no owner. Agents and overrides are shared configuration, so there is no "owner may do anything" rule to apply. Instead:
 
-- **`VirtualAgentPolicy`, `ConcreteAgentOverridePolicy`, `ToolDescriptionPolicy`, `McpInstructionPolicy`** allow every ability, for signed-in users and guests alike. Your route and MCP middleware stay the only gate, exactly as before policies existed. Nothing that worked without them is refused.
+- **`VirtualAgentPolicy`, `ConcreteAgentOverridePolicy`, `ToolDescriptionPolicy`, `McpInstructionPolicy`** ask a named ability globally through Keystone's `Permissions`: the role store when one is installed (Guardian), otherwise your Gate, so an ability you never define is refused. Guests are refused. The [README's Permissions table](../README.md#permissions) lists the abilities and the default roles they go to.
+
+| Policy | `viewAny`, `view` | `create` | `update` | `delete` | Other |
+| --- | --- | --- | --- | --- | --- |
+| `VirtualAgentPolicy` | `cortex.virtual-agents.view` | `cortex.virtual-agents.create` | `cortex.virtual-agents.update` | `cortex.virtual-agents.delete` | `run`: `cortex.virtual-agents.run` |
+| `ConcreteAgentOverridePolicy` | `cortex.concrete-agents.view` | `cortex.concrete-agents.update` | `cortex.concrete-agents.update` | `cortex.concrete-agents.delete` | `run`: `cortex.concrete-agents.run` |
+| `ToolDescriptionPolicy` | `cortex.tools.view` | `cortex.tools.update` | `cortex.tools.update` | `cortex.tools.delete` | |
+| `McpInstructionPolicy` | `cortex.servers.view` | `cortex.servers.update` | `cortex.servers.update` | `cortex.servers.delete` | `updateTools`: `cortex.servers.manage-tools` |
+| `RedirectDomainPolicy` | `cortex.redirect-domains.view` | `cortex.redirect-domains.create` | | `cortex.redirect-domains.delete` | in the owner's scope for an owned domain, or whoever may `update` the owner |
+
 - **`VirtualAgentVersionPolicy`, `ConcreteAgentOverrideVersionPolicy`, `ToolDescriptionVersionPolicy`, `McpInstructionVersionPolicy`** ask the Gate about the parent virtual agent or override. Listing or reading versions needs `view` on the parent. Adding or publishing a version needs `update` on the parent. Versions are immutable, so no ability changes or deletes one.
 
 Because version policies go through the Gate, replacing the virtual agent policy also governs its prompt versions.
 
 ## What each endpoint checks
 
-Calls are checked as the authenticated user, or as a guest when nobody is signed in.
+Calls are checked as the authenticated user, or as a guest when nobody is signed in (whom the bundled policies refuse). Every check here applies while `cortex.authorization.enabled` is on (the default); off, every signed-in caller passes them all, and guests are still refused.
 
 | Endpoint | MCP tool | Ability | Subject |
 | --- | --- | --- | --- |
@@ -61,7 +70,7 @@ Calls are checked as the authenticated user, or as a guest when nobody is signed
 
 Creating the first version of a tool description, server instruction or concrete agent override also creates the override. That call is checked against an unsaved override for that tool, server or agent, so your policy sees `$description->tool`, `$instruction->server` or `$override->agent` either way. Showing, running or setting the tools of a concrete agent with no override row is checked the same way.
 
-`GET /tools`, `GET /servers`, `GET /providers` and `GET /settings-summary` and their MCP tools read the tool and server registries and the provider config. No model is involved, so they check no policy.
+`GET /tools` (`list-tools-tool`) checks `viewAny` on `ToolDescriptionModel::class`, `GET /servers` (`list-servers-tool`) `viewAny` on `McpInstructionModel::class`, and `GET /providers` `viewAny` on `VirtualAgentModel::class`. `GET /settings-summary` (`show-settings-summary-tool`) involves no model, so it asks the `cortex.settings.view` ability directly. The audit history (`GET /history`, `list-cortex-history-tool`) needs `view` on the record it is asked about (`viewAny` on its class once the record is gone), or `cortex.audit.view` for the whole history.
 
 An HTTP call that is refused returns `403`, or `401` when nobody is signed in. An MCP call that is refused returns the error `Unauthorized.`.
 
@@ -74,7 +83,7 @@ An HTTP call that is refused returns `403`, or `401` when nobody is signed in. A
 | `GET /search?q=` | `search-agents-tool` | `viewAny` on `VirtualAgentModel::class` or on `ConcreteAgentOverrideModel::class` | `view` on it; each kind is searched only under its own `viewAny` |
 | `GET /runnable-agents` | `list-runnable-agents-tool` | `viewAny` on `VirtualAgentModel::class` or on `ConcreteAgentOverrideModel::class` | `run` on it |
 
-A concrete agent is checked against its saved override, or an unsaved one for its name when it has none. `GET /settings-summary` (`show-settings-summary-tool`) reads the registries and config only and checks no policy. A UI such as Atrium v2 asks these endpoints, so it offers only what the policies allow.
+A concrete agent is checked against its saved override, or an unsaved one for its name when it has none. A UI such as Atrium v2 asks these endpoints, so it offers only what the policies allow.
 
 ## Replacing a policy
 
@@ -89,10 +98,10 @@ A concrete agent is checked against its saved override, or an unsaved one for it
 
   class VirtualAgentPolicy extends CortexVirtualAgentPolicy
   {
-      // Only prompt editors may change agents, or add and publish prompt versions.
+      // Locked agents stay as they are, whoever asks.
       public function update(?Authenticatable $user, VirtualAgentModel $agent): bool
       {
-          return $user?->can('edit-prompts') ?? false;
+          return $agent->slug !== 'support' && parent::update($user, $agent);
       }
   }
   ```
@@ -105,6 +114,5 @@ A concrete agent is checked against its saved override, or an unsaved one for it
   ```
 
 - **Whole policy:** point the model at your own class. It does not have to extend the bundled one.
-- **Signed-in users only:** type the user parameter as non-nullable (`Authenticatable $user`). The Gate then refuses guests without calling the method.
 
 Your application's own `$user->can('run', $agent)` checks use the same policies.

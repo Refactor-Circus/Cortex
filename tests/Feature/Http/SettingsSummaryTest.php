@@ -10,6 +10,10 @@ use RefactorCircus\Cortex\Tests\Fixtures\EchoAgent;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoServer;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoTool;
 
+beforeEach(function (): void {
+    signInToApi();
+});
+
 it('answers the settings summary', function () {
     config()->set('cortex.providers', ['anthropic' => ['claude-sonnet-5-5', 'claude-opus-5-5']]);
     config()->set('cortex.cache.enabled', false);
@@ -46,13 +50,18 @@ it('answers an empty provider list when none are configured', function () {
         ->assertJsonPath('data.providers', []);
 });
 
-it('is reachable by guests and signed-in users alike, as providers are', function () {
+it('asks no policy, as providers do: any signed-in user reaches it and auth:api turns guests away', function () {
     $this->getJson(route('cortex.providers.index'))->assertOk();
     $this->getJson(route('cortex.settings-summary.show'))->assertOk();
 
     $this->actingAs(new GenericUser(['id' => 1]));
 
     $this->getJson(route('cortex.settings-summary.show'))->assertOk();
+
+    signOutOfApi();
+
+    $this->getJson(route('cortex.providers.index'))->assertUnauthorized();
+    $this->getJson(route('cortex.settings-summary.show'))->assertUnauthorized();
 });
 
 it('is served at settings-summary under the route prefix', function () {

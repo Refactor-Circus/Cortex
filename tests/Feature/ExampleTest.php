@@ -14,9 +14,12 @@ it('returns the same instance from the container', function () {
 
 it('merges the package config', function () {
     expect(config('cortex.routes.prefix'))->toBe('cortex')
-        ->and(config('cortex.routes.middleware'))->toBe(['api'])
-        ->and(config('cortex.mcp.web.enabled'))->toBeFalse()
+        ->and(config('cortex.routes.middleware'))->toBe(['api', 'auth:api'])
+        ->and(config('cortex.routes.enabled'))->toBeTrue()
+        ->and(config('cortex.mcp.web.enabled'))->toBeTrue()
+        ->and(config('cortex.mcp.web.middleware'))->toBe(['api', 'auth:api'])
         ->and(config('cortex.mcp.local.enabled'))->toBeFalse()
+        ->and(config('cortex.authorization.enabled'))->toBeTrue()
         ->and(config('cortex.tools'))->toBe([])
         ->and(config('cortex.agents'))->toBe([]);
 });

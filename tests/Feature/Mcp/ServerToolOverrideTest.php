@@ -31,6 +31,8 @@ use RefactorCircus\Cortex\Tests\Fixtures\NamedMcpTool;
 use RefactorCircus\Cortex\Tests\Support\ServerContextTools;
 
 beforeEach(function (): void {
+    signInToApi();
+
     Cache::store('array')->flush();
     GatedAiTool::reset();
 
@@ -197,6 +199,8 @@ describe('tool visibility (AC 10e)', function (): void {
         $gated = new AiToolAsMcpTool(new GatedAiTool);
 
         // A guest: the tool's own check refuses it.
+        signOutOfApi();
+
         expect(ServerContextTools::listed(GroupedToolsServer::tools()))->toBe(['echo-mcp-tool'])
             ->and(GatedAiTool::$asked)->toBeTrue()
             ->and(GatedAiTool::$seenUser)->toBeNull();

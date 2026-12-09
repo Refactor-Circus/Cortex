@@ -8,6 +8,10 @@ use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoAgent;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoTool;
 
+beforeEach(function (): void {
+    signInToApi();
+});
+
 it('lists virtual agents', function () {
     VirtualAgentModel::factory()->published()->create(['slug' => 'helper']);
 

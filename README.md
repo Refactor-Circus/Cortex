@@ -28,6 +28,30 @@ composer require refactor-circus/cortex
 
 Cortex stands on [refactor-circus/keystone](https://github.com/Refactor-Circus/Keystone), the shared runtime of the Refactor Circus suite, which Composer installs with it. Its event contracts, base requests and MCP bases are shared by every package of the suite.
 
+Cortex's JSON API and MCP web transport authenticate with [Laravel Passport](https://laravel.com/docs/passport), which Composer installs with it. If the application does not run Passport yet, install it, put the `api` guard on the `passport` driver in `config/auth.php`, and give your user model Passport's tokens:
+
+```bash
+php artisan passport:install
+```
+
+```php
+// config/auth.php
+'guards' => [
+    // ...
+    'api' => ['driver' => 'passport', 'provider' => 'users'],
+],
+```
+
+```php
+use Laravel\Passport\Contracts\OAuthenticatable;
+use Laravel\Passport\HasApiTokens;
+
+class User extends Authenticatable implements OAuthenticatable
+{
+    use HasApiTokens;
+}
+```
+
 Publish and run the migrations:
 
 ```bash
@@ -47,24 +71,12 @@ Cortex's PHP ships no UI. For screens, install [Atrium v2](#a-ui-with-atrium-v2)
 
 ```php
 return [
-    'routes' => [
-        'enabled' => true, // load the JSON API (and GET {prefix}/history)
-        'prefix' => 'cortex',
-        'middleware' => ['api'],
+    // ...Cortex's own sections: tables, redirect_domains, cache, providers,
+    // tools, tool_tags, agents...
+    'tables' => [
+        // 'virtual_agents' => 'cortex_virtual_agents', ... one entry per Cortex table, pivots included
     ],
-    'mcp' => [
-        'web' => ['enabled' => false, 'route' => 'mcp/cortex', 'middleware' => []],
-        'local' => ['enabled' => false, 'handle' => 'cortex'],
-        'servers' => [
-            // 'support' => \App\Mcp\SupportServer::class,
-        ],
-    ],
-    'cache' => [
-        'enabled' => true,
-        'store' => null,
-        'fresh' => 300,
-        'stale' => 86400,
-    ],
+    'cache' => ['enabled' => true, 'store' => null, 'fresh' => 300, 'stale' => 86400],
     'providers' => [
         // 'anthropic' => ['claude-sonnet-5-5', 'claude-opus-5-5'],
     ],
@@ -75,27 +87,92 @@ return [
     'agents' => [
         // 'triage' => \App\Ai\Agents\TriageAgent::class,
     ],
+
+    // The sections every suite package shares, in this order:
+    'routes' => [
+        'enabled' => filter_var(env('CORTEX_ROUTES_ENABLED', true), FILTER_VALIDATE_BOOLEAN), // the JSON API and GET {prefix}/history
+        'prefix' => 'cortex',
+        'middleware' => ['api', 'auth:api'],
+    ],
+    'mcp' => [
+        'web' => [
+            'enabled' => filter_var(env('CORTEX_MCP_WEB_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+            'route' => 'mcp/cortex',
+            'middleware' => ['api', 'auth:api'],
+        ],
+        'local' => [
+            'enabled' => filter_var(env('CORTEX_MCP_LOCAL_ENABLED', env('APP_ENV') === 'local'), FILTER_VALIDATE_BOOLEAN),
+            'handle' => 'cortex',
+        ],
+        'servers' => [
+            // 'support' => \App\Mcp\SupportServer::class,
+        ],
+        'warning_ttl' => 3600,
+    ],
+    'authorization' => [
+        'enabled' => filter_var(env('CORTEX_AUTHORIZATION_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+    ],
     'policies' => [
         // VirtualAgentModel::class => VirtualAgentPolicy::class, ... one entry per Cortex model
     ],
-    'tables' => [
-        // 'virtual_agents' => 'cortex_virtual_agents', ... one entry per Cortex table, pivots included
+    'audit' => [
+        'enabled' => filter_var(env('CORTEX_AUDIT_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
     ],
 ];
 ```
 
+The JSON API, the web MCP transport, authorization and auditing are on by default; the local MCP transport (`php artisan mcp:start cortex`) is on only while `APP_ENV` is `local`. Every switch reads `"false"`, `"0"` and the like from `.env` as off, and a published config that leaves a switch out keeps its default (routes, web MCP, authorization and audit on, local MCP off). Cortex is the suite's Cortex integration target itself, so it has no `cortex` section of its own.
+
 `tables` names the table each Cortex record lives in. Rename them before running the migrations: the migrations, models, validation rules and queries all read them through `RefactorCircus\Cortex\Support\Tables`. A published config that lists only some tables keeps the defaults for the rest.
 
 > [!WARNING]
-> The API routes and MCP server manage **and execute** agents. The MCP transports are disabled by default and the API carries only the `api` middleware group. Before exposing them in production, add authentication — e.g. `'middleware' => ['api', 'auth:sanctum']` for the routes and `'middleware' => ['auth:sanctum']` for the MCP web transport. Atrium v2 calls the same routes, so its users pass the same middleware.
+> The API routes and MCP server manage **and execute** agents, so they authenticate by default with Passport's `auth:api` guard: `['api', 'auth:api']` on the routes (the audit history route included) and on the MCP web transport, both on by default. Keep an authentication middleware on both. A request without a Passport token or Passport's `laravel_token` cookie gets 401 before any policy is asked. To keep another guard, replace the entry in your published config, e.g. `'middleware' => ['api', 'auth:sanctum']`. Atrium 2.1 calls the same routes, so its users pass the same middleware.
 
 ## Authorization
 
-Every API endpoint and MCP tool that touches a model checks it through the Gate, using the policies in `cortex.policies`. It checks as the signed-in user, or as a guest when nobody is signed in. Listing or creating checks `viewAny` or `create` against the model class. Reading, changing, deleting, publishing or running checks `view`, `update`, `delete`, `publish` or `run` against the record.
+`cortex.authorization.enabled` (`CORTEX_AUTHORIZATION_ENABLED`) switches every check below, and means the same as in every suite package. On (the default), the JSON API, the MCP tools and the history ask the policies and abilities as described here. Off, every signed-in caller passes every Cortex check and can do everything (run agents, change prompts, server tool lists and redirect domains); the route and MCP middleware still authenticate them, and guests are still refused. Turn it off only for an operator-only install or a trusted server-to-server integration. A config published before v2.1 that holds a plain `'authorization' => false` is still read.
 
-Cortex records have no owner, so the bundled policies allow everything and your middleware stays the gate, as before. Redirect domains are the exception: adding or removing one that belongs to an owner, such as an organization, asks `update` on that owner (see [who may manage an owner's domains](#who-may-manage-an-owners-domains)). Version policies defer to their virtual agent or override through the Gate: reading a version needs `view` on it, adding or publishing one needs `update`. Point a model at your own policy class in `cortex.policies` to restrict it.
+With authorization on, every API endpoint and MCP tool that touches a model checks it through the Gate, using the policies in `cortex.policies`. It checks as the signed-in user, or as a guest when nobody is signed in. Listing or creating checks `viewAny` or `create` against the model class. Reading, changing, deleting, publishing or running checks `view`, `update`, `delete`, `publish` or `run` against the record.
 
-Changing a concrete MCP server's tool list checks its own ability, `updateTools`, which the bundled policy allows for guests too. Read [who may change a server's tools](#who-may-change-a-servers-tools) before exposing the routes.
+Cortex records have no owner, so the bundled policies ask a named ability for each check, globally, through the suite's permissions (Keystone's `Permissions`): `view` asks `cortex.virtual-agents.view`, `run` asks `cortex.virtual-agents.run`, and so on (see [Permissions](#permissions)). A role store such as Guardian answers them; without one your Gate does, so an ability you never define is refused. Guests are refused. Redirect domains are asked in their owner's scope when they have one, and a user who may update the owner may also manage its domains (see [who may manage an owner's domains](#who-may-manage-an-owners-domains)). Version policies defer to their virtual agent or override through the Gate: reading a version needs `view` on it, adding or publishing one needs `update`. Point a model at your own policy class in `cortex.policies` to decide differently.
+
+Changing a concrete MCP server's tool list checks its own ability, `updateTools`, which asks `cortex.servers.manage-tools`. Read [who may change a server's tools](#who-may-change-a-servers-tools) before granting it.
+
+### Permissions
+
+Cortex declares these abilities in Keystone's ability registry when it boots, so a role store lists them and seeds its default roles with them (`php artisan guardian:sync-permissions` with Guardian). The default `admin` role gets every ability but the install-wide trust settings: changing an MCP server's tool list, and adding or removing redirect domains, which decide where OAuth clients may send their codes. The default `member` role may browse the agents. Grant the rest yourself.
+
+| Ability | Allows | Granted to |
+| --- | --- | --- |
+| `cortex.virtual-agents.view` | View virtual agents and their prompt versions; the provider list | admin, member |
+| `cortex.virtual-agents.create` | Create virtual agents | admin |
+| `cortex.virtual-agents.update` | Edit virtual agents, and add and publish their prompt versions | admin |
+| `cortex.virtual-agents.delete` | Delete virtual agents | admin |
+| `cortex.virtual-agents.run` | Run virtual agents (calls their provider and tools) | admin |
+| `cortex.concrete-agents.view` | View concrete agents, their overrides and prompt versions | admin, member |
+| `cortex.concrete-agents.update` | Override a concrete agent's prompt and toolset, and add and publish its prompt versions | admin |
+| `cortex.concrete-agents.delete` | Remove a concrete agent's override | admin |
+| `cortex.concrete-agents.run` | Run concrete agents | admin |
+| `cortex.tools.view` | View registered tools and their description overrides | admin |
+| `cortex.tools.update` | Override a tool's description, and add and publish its versions | admin |
+| `cortex.tools.delete` | Remove a tool's description override | admin |
+| `cortex.servers.view` | View registered MCP servers and their instruction overrides | admin |
+| `cortex.servers.update` | Override an MCP server's instructions, and add and publish their versions | admin |
+| `cortex.servers.delete` | Remove an MCP server's instruction override | admin |
+| `cortex.servers.manage-tools` | Override or clear an MCP server's tool list (`updateTools`) | nobody |
+| `cortex.redirect-domains.view` | List redirect domains (in the owner's scope for an owner's) | admin |
+| `cortex.redirect-domains.create` | Add redirect domains (in the owner's scope for an owner's) | nobody |
+| `cortex.redirect-domains.delete` | Remove redirect domains (in the owner's scope for an owner's) | nobody |
+| `cortex.settings.view` | Read the settings summary (`GET /cortex/settings-summary`, `show-settings-summary-tool`) | admin |
+| `cortex.audit.view` | Read Cortex's whole audit history (`GET /cortex/history` without a subject); one record's history needs `view` on it | admin |
+
+Without a role store, grant them on your Gate, for instance to everyone you let into Cortex:
+
+```php
+use Illuminate\Support\Facades\Gate;
+
+Gate::before(fn (User $user, string $ability) => str_starts_with($ability, 'cortex.') && $user->is_staff ? true : null);
+```
 
 **Full guide:** [Policies](docs/policies.md). It covers what each endpoint and MCP tool checks, and how to replace a policy.
 
@@ -110,7 +187,7 @@ Cortex maintainers rebuild the module after changing `atrium/` (needs Node and p
 Because Atrium v2 calls the same routes as any other client:
 
 - keep `cortex.routes.enabled` on (the default);
-- `cortex.routes.middleware` decides who gets through, so authenticate Atrium's users there (e.g. `auth:sanctum`);
+- `cortex.routes.middleware` decides who gets through. Its default `['api', 'auth:api']` already lets Atrium 2.1's users in: Atrium's page runs Passport's `CreateFreshApiToken`, and the module's calls send the `laravel_token` cookie with the CSRF header to the page's origin. If you replace the guard, make sure Atrium's users still pass it;
 - every call is checked against the same [policies](#authorization) as any other API call.
 
 ## Registering Tools
@@ -245,7 +322,7 @@ Three reads serve a UI's search box, run form and settings panel. Each has an MC
 
 - **Search:** `GET /cortex/search?q=triage` (route `cortex.search.index`, MCP tool `search-agents-tool`). `q` is required, at most 255 characters. It answers up to 5 virtual agents whose name or slug contains `q` (`%` and `_` match themselves), ordered by name, then up to 5 registered concrete agents whose name contains it, case-insensitively, ordered by name. The caller needs `viewAny` on `VirtualAgentModel` or on `ConcreteAgentOverrideModel`; each half is searched only under its own `viewAny`, and each result is kept only when the caller may `view` it.
 - **Runnable agents:** `GET /cortex/runnable-agents` (route `cortex.runnable-agents.index`, MCP tool `list-runnable-agents-tool`). Every virtual agent, then every registered concrete agent, each ordered by name, kept only when the caller may `run` it. Unpaginated. The caller needs `viewAny` on either agent model.
-- **Settings summary:** `GET /cortex/settings-summary` (route `cortex.settings-summary.show`, MCP tool `show-settings-summary-tool`). It answers the providers curated in `cortex.providers` (`[]` when none are) and the counts of registered tools, concrete agents and MCP servers, and says whether the [publication cache](#publication-cache) is on. Like `GET /cortex/providers` it asks no policy: your route middleware is its gate.
+- **Settings summary:** `GET /cortex/settings-summary` (route `cortex.settings-summary.show`, MCP tool `show-settings-summary-tool`). It answers the providers curated in `cortex.providers` (`[]` when none are) and the counts of registered tools, concrete agents and MCP servers, and says whether the [publication cache](#publication-cache) is on. It needs the `cortex.settings.view` ability.
 
 Search and runnable agents answer the same item shape, where `key` is a virtual agent's slug or a concrete agent's registered name, the name that `virtual-agents.run` or `concrete-agents.run` takes:
 
@@ -268,7 +345,7 @@ Search and runnable agents answer the same item shape, where `key` is a virtual 
 
 ### OpenAPI
 
-`openapi.json`, at the package root, describes every `cortex.*` route: its method, its path relative to `cortex.routes.prefix` (the document's server is `/cortex`) and the request and response shapes Scramble infers. Its `info.version` is `2.0.0`. It is exported from the package's workbench, so it describes Cortex's routes with the default prefix, whatever your application adds.
+`openapi.json`, at the package root, describes every `cortex.*` route: its method, its path relative to `cortex.routes.prefix` (the document's server is `/cortex`) and the request and response shapes Scramble infers. Its `info.version` is `2.1.0`. It is exported from the package's workbench, so it describes Cortex's routes with the default prefix, whatever your application adds.
 
 Maintainers regenerate it with `composer openapi:export` after changing a route; a test fails while the committed file is stale. `dedoc/scramble` is a dev dependency of Cortex only, so your application does not install it.
 
@@ -326,22 +403,29 @@ On Redis, a publish clears the cached key, but a read or a `flexible()` backgrou
 
 ## MCP Server
 
-The `CortexServer` exposes the virtual agent, concrete agent, tool, and server operations as MCP tools (34 tools: virtual agent CRUD + run + prompt versions + publish, concrete agent list/show/run + prompt versions + publish + tools + remove overrides, list tools, server instructions + versions + publish, server tool override set/clear, OAuth redirect domains list/add/remove, `search-agents-tool`, `list-runnable-agents-tool`, `show-settings-summary-tool`, and `list-cortex-history-tool` for the audit history). The provider and tool-description endpoints are HTTP-only. Enable a transport in the config:
+The `CortexServer` exposes the virtual agent, concrete agent, tool, and server operations as MCP tools (34 tools: virtual agent CRUD + run + prompt versions + publish, concrete agent list/show/run + prompt versions + publish + tools + remove overrides, list tools, server instructions + versions + publish, server tool override set/clear, OAuth redirect domains list/add/remove, `search-agents-tool`, `list-runnable-agents-tool`, `show-settings-summary-tool`, and `list-cortex-history-tool` for the audit history). The provider and tool-description endpoints are HTTP-only. Cortex registers the server on two transports:
 
 ```php
 'mcp' => [
-    'web' => ['enabled' => true, 'route' => 'mcp/cortex', 'middleware' => ['auth:sanctum']],
-    'local' => ['enabled' => true, 'handle' => 'cortex'],
+    'web' => [
+        'enabled' => filter_var(env('CORTEX_MCP_WEB_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'route' => 'mcp/cortex',
+        'middleware' => ['api', 'auth:api'],
+    ],
+    'local' => [
+        'enabled' => filter_var(env('CORTEX_MCP_LOCAL_ENABLED', env('APP_ENV') === 'local'), FILTER_VALIDATE_BOOLEAN),
+        'handle' => 'cortex',
+    ],
 ],
 ```
 
-The web transport serves streamable HTTP at `/mcp/cortex`; the local transport is started with `php artisan mcp:start cortex` and inspectable with `php artisan mcp:inspector cortex`. Alternatively, keep both disabled and register the server yourself in `routes/ai.php`:
+The web transport serves streamable HTTP at `/mcp/cortex`, on by default behind Passport's `auth:api`; keep an authentication middleware on it. The local transport, on only while `APP_ENV` is `local`, is started with `php artisan mcp:start cortex` and inspectable with `php artisan mcp:inspector cortex`; it has no signed-in user, so while authorization is on its tools refuse what the bundled policies decide. Alternatively, set both to `false` and register the server yourself in `routes/ai.php`:
 
 ```php
 use RefactorCircus\Cortex\Mcp\CortexServer;
 use Laravel\Mcp\Facades\Mcp;
 
-Mcp::web('/mcp/cortex', CortexServer::class)->middleware(['auth:sanctum']);
+Mcp::web('/mcp/cortex', CortexServer::class)->middleware(['api', 'auth:api']);
 ```
 
 ### Server Instruction Overrides
@@ -386,9 +470,9 @@ The server list and the instructions show report four fields: `tools` (the effec
 
 #### Who may change a server's tools
 
-Setting and clearing the override checks `updateTools` on the server's override, through the `McpInstructionModel` policy in `cortex.policies`. **The bundled policy allows it, for guests too**, like every other bundled ability. Whoever passes it can put any registered Cortex tool on the server, `Laravel\Ai` tools included, in front of every MCP client of that server, whatever that server's own transport auth. No per-tool ability is checked: `updateTools` is the trust boundary, so any role you grant it can expose any registered tool, including tools you restrict elsewhere. While guests are allowed, Cortex logs a warning when it boots outside the `local` environment (once per worker process, never in the console) naming the servers concerned.
+Setting and clearing the override checks `updateTools` on the server's override, through the `McpInstructionModel` policy in `cortex.policies`. The bundled policy asks `cortex.servers.manage-tools`, which no default role is given, and refuses guests. Whoever holds it can put any registered Cortex tool on the server, `Laravel\Ai` tools included, in front of every MCP client of that server, whatever that server's own transport auth. No per-tool ability is checked: `updateTools` is the trust boundary, so anyone you grant it can expose any registered tool, including tools you restrict elsewhere. If a policy of yours lets guests in, Cortex logs a warning when it boots outside the `local` environment (once per worker process, never in the console) naming the servers concerned.
 
-Deny it by default with your own policy:
+To narrow it further, extend the bundled policy:
 
 ```php
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -399,11 +483,11 @@ class InstructionPolicy extends McpInstructionPolicy
 {
     public function updateTools(?Authenticatable $user, McpInstructionModel $instruction): bool
     {
-        if ($user === null) {
+        if ($instruction->server === 'billing') {
             return false;
         }
 
-        return $user->can('manage-mcp-tools');
+        return parent::updateTools($user, $instruction);
     }
 }
 
@@ -457,7 +541,7 @@ Registration is anonymous, so every client may register on every allowed origin,
 
 #### Who may manage an owner's domains
 
-For a domain with an owner, the bundled `RedirectDomainPolicy` allows `create` and `delete` only to a signed-in user who may update the owner, `$user->can('update', $owner)`, so the owner's own policy decides. This applies over the JSON API and over MCP, and so in Atrium v2. Guests are refused. So is a domain whose owner row is gone, and an owner model with no policy and no `update` ability. Domains without an owner are unchanged, and everyone may still add and remove them. To decide otherwise, point `RedirectDomainModel` at your own policy class in `cortex.policies`.
+For a domain with an owner, the bundled `RedirectDomainPolicy` lets a signed-in user list, add and remove it when they hold `cortex.redirect-domains.view`, `.create` or `.delete` in the owner's scope (an organization role, say), or when they may update the owner, `$user->can('update', $owner)`, so the owner's own policy decides too. This applies over the JSON API and over MCP, and so in Atrium v2. Guests are refused. So is a domain whose owner row is gone. Domains without an owner need the abilities globally. To decide otherwise, point `RedirectDomainModel` at your own policy class in `cortex.policies`.
 
 ## Events
 

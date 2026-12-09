@@ -10,6 +10,8 @@ use RefactorCircus\Cortex\Exceptions\ImmutableVersionException;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoServer;
 
 beforeEach(function () {
+    signInToApi();
+
     app(McpServerRegistry::class)->register('echo', EchoServer::class);
 });
 

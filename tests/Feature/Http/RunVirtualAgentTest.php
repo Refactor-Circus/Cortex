@@ -5,6 +5,10 @@ declare(strict_types=1);
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Support\DbAgent;
 
+beforeEach(function (): void {
+    signInToApi();
+});
+
 it('runs an agent and returns text with usage', function () {
     DbAgent::fake(['Hello from the agent.']);
     VirtualAgentModel::factory()->published()->create(['slug' => 'helper']);

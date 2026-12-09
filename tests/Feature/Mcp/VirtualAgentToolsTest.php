@@ -15,6 +15,10 @@ use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoAgent;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoTool;
 
+beforeEach(function (): void {
+    signInToApi();
+});
+
 it('creates a virtual agent with parity to the http payload', function () {
     app(ToolRegistry::class)->register('echo', EchoTool::class);
     app(AgentRegistry::class)->register('echo-agent', EchoAgent::class);

@@ -100,11 +100,11 @@ it('declares its Atrium integration in a built manifest for the cortex key', fun
         ->and($manifest['version'])->toBe(1);
 });
 
-it('was built for the cortex key and shared API 1.0 from the atrium folder', function (): void {
+it('was built for the cortex key and shared API 2.0 (Atrium 2.1) from the atrium folder', function (): void {
     $info = atriumBuildInfo();
 
     expect($info['key'])->toBe('cortex')
-        ->and($info['shared_api'])->toBe('1.0')
+        ->and($info['shared_api'])->toBe('2.0')
         ->and(realpath(atriumModulePath('dist/atrium').'/'.$info['root']))->toBe(realpath(atriumModulePath('atrium')));
 });
 

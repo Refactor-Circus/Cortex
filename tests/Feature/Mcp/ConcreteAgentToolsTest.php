@@ -17,6 +17,8 @@ use RefactorCircus\Cortex\Domains\ConcreteAgent\Services\AgentRegistry;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoAgent;
 
 beforeEach(function () {
+    signInToApi();
+
     app(AgentRegistry::class)->register('echo-agent', EchoAgent::class);
 });
 

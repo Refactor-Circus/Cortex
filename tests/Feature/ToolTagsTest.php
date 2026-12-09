@@ -9,6 +9,8 @@ use RefactorCircus\Cortex\Tests\Fixtures\EchoMcpTool;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoTool;
 
 beforeEach(function (): void {
+    signInToApi();
+
     config()->set('cortex.tool_tags.namespaces', []);
 });
 
