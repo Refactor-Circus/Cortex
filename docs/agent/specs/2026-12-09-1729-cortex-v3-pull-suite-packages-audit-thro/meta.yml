@@ -4,7 +4,7 @@ status: written
 created: '2026-12-09 17:29'
 release: v3.0.0
 ticket: { provider: github, key: "#23", url: https://github.com/Refactor-Circus/Cortex/issues/23 }
-blocked_by: [2026-12-09-1718-keystone-v3-keep-only-generic-helpers, Keen v3]
+blocked_by: [2026-12-09-1718-keystone-v3-keep-only-generic-helpers, 2026-12-09-1728-keen-v3-own-audit-and-serve-every-packag]
 standards:
   refactor-circus/standards:
     version: dev-main
