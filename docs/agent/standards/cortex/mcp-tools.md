@@ -37,7 +37,8 @@ final class CreateVirtualAgentTool extends Tool
 ## Registration
 
 - List every tool in `CortexServer::TOOLS`; the server offers them behind ToolSearch.
-- `ListCortexHistoryTool` is the shared history tool, a one-line subclass of Keystone's `ListHistoryTool`.
+- Declare no history tool: Keen adds its history tool for `cortex` to the ToolSearch group through Keystone's `McpHooks::tools()` while Cortex audits.
+- `CortexServer::TOOLS` are never offered to agents: the `Integration` domain skips Cortex's own package.
 
 ## Schema and rules in step
 

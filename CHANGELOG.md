@@ -2,6 +2,33 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Cortex/compare/v2.1.0...main)
 
+This is v3.0.0, a major release on Keystone 3.0 and Keen 3.0. Cortex now offers every suite package's MCP server and tools to its agents on its own, through Keystone's generic hooks, so no package calls Cortex any more. It requires Keen, records its agent runs and agent tool calls there beside its changes, and lets Keen serve its history. Follow [UPGRADE.md](UPGRADE.md), "Upgrading to 3.0 from 2.x".
+
+### Breaking
+
+- **Run Keen's migrations before the first agent run.** Cortex writes audit entries by default now. A write Keen cannot make (missing tables, database down) is reported through `report()` and the run or tool call completes without its entry.
+- **Requires `refactor-circus/keystone` `^3.0` and `refactor-circus/keen` `^3.0`.** Keen moved from `require-dev` to `require`; it is always installed, and nothing in Cortex checks for it any more. The branch alias is `3.0.x-dev`.
+- **Suite packages are offered to agents by default.** Cortex registers the MCP server and tools of every package in Keystone's `PackageRegistry`, including packages that never called `registerCortex()` (Troupe, for one). A package's own `{key}.cortex.enabled` set to false (`{KEY}_CORTEX_ENABLED=false`) keeps it out; `{key}.cortex.server`, `.tags` and `.tools` keep their meaning. Names you registered through `cortex.mcp.servers`, `cortex.tools` or `register()` keep their registration; a package's clashing one is skipped and logged.
+- **`Mcp\Tools\ListCortexHistoryTool` is removed** and `CortexServer` serves 33 tools. Keen's history tool for `cortex`, which Keen adds to `CortexServer`, replaces it.
+- **History is served by Keen.** `GET /cortex/history` keeps its path, name (`cortex.history.index`) and Cortex's middleware, and Cortex's history rule is unchanged (now registered with `Keen::authorizeHistory('cortex', ...)`). Its 404 while no audit log is available now reads Keen's message.
+- **New audit entries.** Every agent call to a tool registered with Cortex writes an `agent_tool_call.recorded` entry, and every run a `virtual_agent.ran` or `concrete_agent.ran` entry. Drop the tool-call entries with `keen.ignore`, or every Cortex entry with `cortex.audit.enabled`.
+- While an agent calls a tool registered with Cortex, suite packages record the call's surface as `cortex` instead of `mcp`.
+
+### Added
+
+- **`Cortex::packages()`** returns the `PackageIntegrations` singleton of the new `Integration` domain: `for(Package|string)` (an unknown key throws a `CortexException`), `all()` (the active packages, in registration order) and `skipped()` (the server and tool registrations a taken name kept out). Each `PackageIntegration` answers `active()`, `serverName()`, `tags()`, `tools()`, `instructions()` and `description($tool)`.
+- **Tools hooked onto a package's server** through Keystone's `McpHooks::tools()` (Keen's history tool, for one) are offered to agents like the server's own, even when the hook is added late.
+- **`ToolRegistry::register()` accepts a tool instance** (`Laravel\Mcp\Server\Tool` or `Laravel\Ai\Contracts\Tool`) as well as a class string; `get()` returns an AI tool as given and wraps an MCP tool for agent use.
+- **Tool-call auditing.** `agent_tool_call.recorded` entries with surface `cortex` and the tool, its package, the run's and call's ids, the agent, `failed`, `error`, `duration_ms` and the sorted `argument_keys`, never argument values. `RecordAgentToolCallAction` (Data `RecordAgentToolCallData`, events `AgentToolCallRecordingActionEvent` / `AgentToolCallRecordedActionEvent`) and the `AgentToolCalls` listener, which enters the `cortex` surface for the call.
+- **Run auditing.** `VirtualAgentRanActionEvent` and `ConcreteAgentRanActionEvent` implement Keen's `Auditable`: `virtual_agent.ran` and `concrete_agent.ran` entries carry the run's `invocation_id`, provider and model (virtual) or agent (concrete), and flat `prompt_tokens`, `completion_tokens`, plus `cache_read_tokens` and `reasoning_tokens` when reported. Never the input or the response text.
+- **Model labels in audit entries** through Keen's `AuditHooks::label()`: tool descriptions by tool, MCP instructions by server, concrete agent overrides by agent, redirect domains by domain, and versions as `"{parent label} v{version}"`.
+- Published instruction and description overrides reach every pulled package's server and tools through Keystone's `McpHooks`.
+- `UPGRADE.md`, with the steps for applications and for suite packages.
+
+### Changed
+
+- `openapi.json` is at version `3.0.0`; `/history` is documented from Keen's controller.
+
 ## [v2.1.0](https://github.com/Refactor-Circus/Cortex/compare/v2.0.0...v2.1.0) - 2026-12-09
 
 Cortex moves to Atrium 2.1, whose front end is now Nuxt 4 with shared API `2.0` and whose JSON API signs its users in with Laravel Passport. Cortex's Atrium module is rebuilt against the 2.1 SDK, and Cortex's own JSON API and MCP web transport now authenticate with Passport's `auth:api` guard by default, so Atrium 2.1's page reaches them with the same cookie it uses for its own API.

@@ -54,6 +54,35 @@ it('follows the suite config pattern', function (): void {
     ConfigShape::assertFollowsSuitePattern('cortex', dirname(__DIR__, 2).'/config/cortex.php');
 });
 
+it('keeps the 2.x keys in v3, with no new ones', function (): void {
+    $config = cortexConfigUnder('production');
+
+    expect(array_keys($config))->toBe([
+        'tables', 'redirect_domains', 'cache', 'providers', 'tools', 'tool_tags', 'agents',
+        'routes', 'mcp', 'authorization', 'policies', 'audit',
+    ])
+        ->and(array_keys($config['tables']))->toBe([
+            'virtual_agents', 'virtual_agent_versions', 'virtual_agent_sub_agents',
+            'tool_descriptions', 'tool_description_versions',
+            'mcp_instructions', 'mcp_instruction_versions',
+            'concrete_agent_overrides', 'concrete_agent_override_versions',
+            'redirect_domains',
+        ])
+        ->and(array_keys($config['redirect_domains']))->toBe(['enabled'])
+        ->and(array_keys($config['cache']))->toBe(['enabled', 'store', 'fresh', 'stale'])
+        ->and($config['providers'])->toBe([])
+        ->and($config['tools'])->toBe([])
+        ->and(array_keys($config['tool_tags']))->toBe(['namespaces'])
+        ->and($config['agents'])->toBe([])
+        ->and(array_keys($config['routes']))->toBe(['enabled', 'prefix', 'middleware'])
+        ->and(array_keys($config['mcp']))->toBe(['web', 'local', 'servers', 'warning_ttl'])
+        ->and(array_keys($config['mcp']['web']))->toBe(['enabled', 'route', 'middleware'])
+        ->and(array_keys($config['mcp']['local']))->toBe(['enabled', 'handle'])
+        ->and(array_keys($config['authorization']))->toBe(['enabled'])
+        ->and($config['policies'])->toHaveCount(9)
+        ->and($config['audit'])->toBe(['enabled' => true]);
+});
+
 it('loads the JSON API routes and the web MCP transport by default', function (): void {
     expect(config('cortex.routes.enabled'))->toBeTrue()
         ->and(config('cortex.mcp.web.enabled'))->toBeTrue()

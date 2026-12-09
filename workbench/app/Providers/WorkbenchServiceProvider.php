@@ -2,6 +2,7 @@
 
 namespace Workbench\App\Providers;
 
+use Dedoc\Scramble\Infer\Configuration\DefinitionMatcher;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\Server;
@@ -139,11 +140,27 @@ class WorkbenchServiceProvider extends ServiceProvider
     {
         $prefix = trim((string) config('cortex.routes.prefix'), '/');
 
+        // Scramble reads vendor classes by reflection and every other class
+        // from its source. A suite package installed from a path repository
+        // is a symlink out of vendor/, so read the suite packages by
+        // reflection always: the export is then the same however they are
+        // installed.
+        Scramble::infer()->configure()->buildDefinitionsUsingReflectionFor([
+            new class implements DefinitionMatcher
+            {
+                public function matches(string $class): bool
+                {
+                    return str_starts_with($class, 'RefactorCircus\\Keystone\\')
+                        || str_starts_with($class, 'RefactorCircus\\Keen\\');
+                }
+            },
+        ]);
+
         Scramble::configure()
             ->useConfig(array_replace_recursive((array) config('scramble'), [
                 'api_path' => $prefix,
                 'info' => [
-                    'version' => '2.1.0',
+                    'version' => '3.0.0',
                     'description' => 'The Cortex JSON API: virtual and concrete agents, tools, MCP servers, redirect domains and the agent directory. Paths are relative to the `cortex.routes.prefix` of the host application.',
                 ],
                 'ui' => ['title' => 'Cortex API'],

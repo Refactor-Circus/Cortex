@@ -1,4 +1,4 @@
-// openapi.json sha256: b243b11b6438540ceaecb72e6d4832c5998a9baa6589b4a1ea8e381a333ecea1; generated, do not edit. Regenerate with: composer client:generate
+// openapi.json sha256: a9cf80a863e9971b19a3a9e1181b5965c46816329c11eb2baf4e158792596570; generated, do not edit. Regenerate with: composer client:generate
 export interface paths {
     "/search": {
         parameters: {
@@ -994,7 +994,7 @@ export interface operations {
                         message: "Auditing is turned off for this package.";
                     } | {
                         /** @constant */
-                        message: "No audit log is installed. Install refactor-circus/keen to record history.";
+                        message: "No audit log is available.";
                     };
                 };
             };

@@ -356,15 +356,23 @@ return [
     | Auditing
     |--------------------------------------------------------------------------
     |
-    | Cortex keeps no audit log of its own. With the suite's audit package
-    | installed, every change Cortex makes is recorded, and Cortex shows the
-    | history on its `GET /cortex/history` route and its history MCP tool.
-    | Without it none of that exists.
+    | Cortex keeps no audit log of its own: it records through Keen
+    | (refactor-circus/keen). Cortex requires it, so Keen is always installed;
+    | run Keen's migrations before the first agent run. Keen
+    | records every change Cortex makes, every agent run (`virtual_agent.ran`,
+    | `concrete_agent.ran`) and every agent tool call to a tool registered
+    | with Cortex (`agent_tool_call.recorded`: the tool, its package, the
+    | argument names, the duration and whether it failed). It never records
+    | agent inputs, responses or tool argument values. Keen serves the
+    | history: `GET /cortex/history` and Keen's history tool on Cortex's MCP
+    | server. To drop only the tool-call entries, list
+    | AgentToolCallRecordedActionEvent in `keen.ignore`.
     |
-    | enabled: true (the default) or false, from CORTEX_AUDIT_ENABLED. Set
-    |          it to false to keep Cortex out of the audit log even while
-    |          the audit package is installed: nothing of Cortex's is
-    |          recorded, and Cortex offers no history.
+    | enabled: true (the default) or false, from CORTEX_AUDIT_ENABLED. Off,
+    |          Keen writes no entries for Cortex (changes, agent runs and
+    |          agent tool calls alike) and serves no history for it: the
+    |          route answers 404 and the history tool is not offered.
+    |          Agents and their tools work the same either way.
     |
     */
 

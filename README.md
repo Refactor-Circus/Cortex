@@ -17,8 +17,9 @@ AI orchestration for Laravel. Cortex manages **virtual agents, concrete agents, 
 - **Concrete agents** are classes in your code. Register them with Cortex to list, run and attach them as sub-agents, and override their prompt (versioned, publishable) and toolset without a deploy.
 - **Tools** are PHP classes implementing `Laravel\Ai\Contracts\Tool` or extending `Laravel\Mcp\Server\Tool` (wrapped automatically), registered by name in the Cortex tool registry. Their descriptions can be overridden at runtime with versioned, publishable content.
 - **MCP servers** registered with Cortex (concrete servers: classes in your code) get the same treatment for their instructions: versioned, publishable overrides that replace the code-declared instructions served to MCP clients, manageable over HTTP and MCP. Their tool list can be overridden too, picked from the server's own tools and the registered Cortex tools.
+- **Suite packages** are offered to agents on their own: every Refactor Circus package with an MCP server has its server and tools registered with Cortex, unless it is switched off (see [Suite packages](#suite-packages)).
 
-Run either kind via the API, the MCP server, or the `Cortex` facade.
+Run either kind via the API, the MCP server, or the `Cortex` facade. Every change, agent run and agent tool call is recorded in the suite's audit log, [Keen](#auditing).
 
 ## Installation
 
@@ -27,6 +28,8 @@ composer require refactor-circus/cortex
 ```
 
 Cortex stands on [refactor-circus/keystone](https://github.com/Refactor-Circus/Keystone), the shared runtime of the Refactor Circus suite, which Composer installs with it. Its event contracts, base requests and MCP bases are shared by every package of the suite.
+
+Cortex requires [refactor-circus/keen](https://github.com/Refactor-Circus/Keen), the suite's audit log, which Composer installs with it too. Cortex records its changes, agent runs and agent tool calls through Keen, and Keen serves Cortex's history (see [Auditing](#auditing)). Run Keen's migrations before the first agent run: the `php artisan migrate` below runs them with Cortex's.
 
 Cortex's JSON API and MCP web transport authenticate with [Laravel Passport](https://laravel.com/docs/passport), which Composer installs with it. If the application does not run Passport yet, install it, put the `api` guard on the `passport` driver in `config/auth.php`, and give your user model Passport's tokens:
 
@@ -90,7 +93,7 @@ return [
 
     // The sections every suite package shares, in this order:
     'routes' => [
-        'enabled' => filter_var(env('CORTEX_ROUTES_ENABLED', true), FILTER_VALIDATE_BOOLEAN), // the JSON API and GET {prefix}/history
+        'enabled' => filter_var(env('CORTEX_ROUTES_ENABLED', true), FILTER_VALIDATE_BOOLEAN), // the JSON API, and the GET {prefix}/history Keen serves
         'prefix' => 'cortex',
         'middleware' => ['api', 'auth:api'],
     ],
@@ -116,12 +119,12 @@ return [
         // VirtualAgentModel::class => VirtualAgentPolicy::class, ... one entry per Cortex model
     ],
     'audit' => [
-        'enabled' => filter_var(env('CORTEX_AUDIT_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'enabled' => filter_var(env('CORTEX_AUDIT_ENABLED', true), FILTER_VALIDATE_BOOLEAN), // see Auditing
     ],
 ];
 ```
 
-The JSON API, the web MCP transport, authorization and auditing are on by default; the local MCP transport (`php artisan mcp:start cortex`) is on only while `APP_ENV` is `local`. Every switch reads `"false"`, `"0"` and the like from `.env` as off, and a published config that leaves a switch out keeps its default (routes, web MCP, authorization and audit on, local MCP off). Cortex is the suite's Cortex integration target itself, so it has no `cortex` section of its own.
+The JSON API, the web MCP transport, authorization and auditing are on by default; the local MCP transport (`php artisan mcp:start cortex`) is on only while `APP_ENV` is `local`. Every switch reads `"false"`, `"0"` and the like from `.env` as off, and a published config that leaves a switch out keeps its default (routes, web MCP, authorization and audit on, local MCP off). Cortex has no `cortex` section of its own: the `{key}.cortex.*` sections are other packages', which Cortex reads to [offer them to agents](#suite-packages).
 
 `tables` names the table each Cortex record lives in. Rename them before running the migrations: the migrations, models, validation rules and queries all read them through `RefactorCircus\Cortex\Support\Tables`. A published config that lists only some tables keeps the defaults for the rest.
 
@@ -225,6 +228,45 @@ Tags are kebab-cased. `GET /cortex/tools?tag=catalog` and the `list-tools-tool` 
 
 A tool's code-declared description can be overridden without a deploy: each tool has an optional, immutably versioned description with a published pointer — same model as agent prompts. Manage overrides through the API (`/cortex/tools/{tool}/description`). Extend `RefactorCircus\Cortex\Domains\Tool\Support\Tool` (or use the `RefactorCircus\Cortex\Domains\Tool\Concerns\HasVersionedDescription` trait on an existing MCP tool) so the tool also serves its published override when used directly outside Cortex.
 
+## Suite packages
+
+Cortex offers every Refactor Circus suite package's MCP server and tools to its agents, and the package calls nothing. Cortex walks Keystone's `PackageRegistry` with `PackageRegistry::each()`, so a package registered after Cortex boots is taken too, and for each package with an MCP server it registers the server in `Cortex::servers()` and the server's tools in `Cortex::tools()`. Tools another package adds to that server through Keystone's `McpHooks::tools()` (Keen's history tool, for one) are offered the same way, even when the hook is added after the registries were built. A package without an MCP server is ignored.
+
+Each package's own config decides, under its `cortex` section. A package whose config has no such section is on by default, with these defaults:
+
+| Key | Default | Does |
+| --- | --- | --- |
+| `{key}.cortex.enabled` | `true` | Off (`false`, or `"false"` from `.env`, as with `{KEY}_CORTEX_ENABLED=false`), the package's server and tools are not registered, its tools' agent calls are neither in the `cortex` surface nor audited, and its declared instructions and descriptions are served instead of published overrides. |
+| `{key}.cortex.server` | the package key | The name the server is registered under. |
+| `{key}.cortex.tags` | `[server name]` | The tags of the package's tools. |
+| `{key}.cortex.tools` | `null` (every tool) | A list of tool names to offer. Unknown names are ignored, `[]` offers no tool (the server is still registered), and a value that is not a list of strings counts as `null`. |
+
+The registries read these keys when they are first resolved. A server or tool name already taken through `cortex.mcp.servers`, `cortex.tools` or `register()` keeps its registration: the package's is skipped, logged with `Log::warning` and listed by `Cortex::packages()->skipped()`. Cortex's own package is the exception: its server is always `cortex` and its management tools are never offered to agents.
+
+Published instruction overrides for a package's server and description overrides for its tools are served the way Cortex's own are, through Keystone's `McpHooks`, on the server's MCP transports and to agents alike.
+
+**The `cortex` surface.** While an agent calls a tool registered with Cortex, between laravel/ai's `InvokingTool` and its `ToolInvoked` (or `ToolFailed`), Cortex enters the `cortex` surface: `Surface::entered()` is `cortex`, so a suite package's MCP request run by the tool records `cortex` where an MCP client's records `mcp`. The surface is restored when the call ends, even when recording it fails. Calls to tools Cortex does not hold leave the surface alone. A pulled tool keeps its own policy and ability checks: through an agent it refuses a guest or a user without the ability as it does over MCP.
+
+**`Cortex::packages()`** answers what Cortex made of each package:
+
+```php
+use RefactorCircus\Cortex\Facades\Cortex;
+
+$billing = Cortex::packages()->for('billing'); // a Package or its key; an unknown key throws a CortexException
+
+$billing->active();                          // it has a server and billing.cortex.enabled is on
+$billing->serverName();                      // 'billing', or billing.cortex.server
+$billing->tags();                            // ['billing'], or billing.cortex.tags
+$billing->tools();                           // the tool classes (or instances) offered to agents
+$billing->instructions();                    // the published instructions override, or null
+$billing->description('list-invoices-tool'); // the published description override of one of its tools, or null
+
+Cortex::packages()->all();     // the active packages, in registration order
+Cortex::packages()->skipped(); // [['kind' => 'tool', 'name' => 'list-invoices-tool', 'package' => 'billing'], ...]
+```
+
+`Cortex::tools()->register()` takes a tool instance as well as a class string, as the pull does for hooked tools: `get()` returns a `Laravel\Ai\Contracts\Tool` instance as given and wraps a `Laravel\Mcp\Server\Tool` instance for agent use.
+
 ## Concrete Agents
 
 A concrete agent is a `Laravel\Ai\Contracts\Agent` class. Extend `RefactorCircus\Cortex\Domains\ConcreteAgent\Support\Agent` and declare the prompt and toolset in `defaultInstructions()` and `defaultTools()`:
@@ -298,7 +340,7 @@ Everything is available over the REST API (prefix `cortex` by default):
 | POST | `/cortex/servers/{server}/instructions/versions/{version}/publish` | Publish an override version |
 | GET/POST | `/cortex/redirect-domains` | List (optionally one owner's, with `owner_type` and `owner_id`) / add OAuth redirect domains |
 | DELETE | `/cortex/redirect-domains/{id}` | Remove a redirect domain |
-| GET | `/cortex/history` | Cortex's audit history, newest first; 404 until an audit log such as refactor-circus/keen is installed |
+| GET | `/cortex/history` | Cortex's audit history, newest first, served by Keen (see [Auditing](#auditing)); 404 while `cortex.audit.enabled` is off |
 
 Virtual agent create/update payloads accept `instructions` (the prompt; required on create), `tools` (registered tool names), `sub_agents` (virtual agent slugs) and `concrete_sub_agents` (registered concrete agent names). Updating with changed `instructions` saves them as a new published version; unchanged instructions leave the history alone. The lists use sync semantics — send the desired end state. Circular sub-agent references are rejected. Sub-agents are offered to the parent under their slug or registered class name.
 
@@ -345,7 +387,7 @@ Search and runnable agents answer the same item shape, where `key` is a virtual 
 
 ### OpenAPI
 
-`openapi.json`, at the package root, describes every `cortex.*` route: its method, its path relative to `cortex.routes.prefix` (the document's server is `/cortex`) and the request and response shapes Scramble infers. Its `info.version` is `2.1.0`. It is exported from the package's workbench, so it describes Cortex's routes with the default prefix, whatever your application adds.
+`openapi.json`, at the package root, describes every `cortex.*` route: its method, its path relative to `cortex.routes.prefix` (the document's server is `/cortex`) and the request and response shapes Scramble infers. Its `info.version` is `3.0.0`. `GET /history` in it is the route Keen serves for Cortex. It is exported from the package's workbench, so it describes Cortex's routes with the default prefix, whatever your application adds.
 
 Maintainers regenerate it with `composer openapi:export` after changing a route; a test fails while the committed file is stale. `dedoc/scramble` is a dev dependency of Cortex only, so your application does not install it.
 
@@ -403,7 +445,7 @@ On Redis, a publish clears the cached key, but a read or a `flexible()` backgrou
 
 ## MCP Server
 
-The `CortexServer` exposes the virtual agent, concrete agent, tool, and server operations as MCP tools (34 tools: virtual agent CRUD + run + prompt versions + publish, concrete agent list/show/run + prompt versions + publish + tools + remove overrides, list tools, server instructions + versions + publish, server tool override set/clear, OAuth redirect domains list/add/remove, `search-agents-tool`, `list-runnable-agents-tool`, `show-settings-summary-tool`, and `list-cortex-history-tool` for the audit history). The provider and tool-description endpoints are HTTP-only. Cortex registers the server on two transports:
+The `CortexServer` exposes the virtual agent, concrete agent, tool, and server operations as MCP tools (33 tools: virtual agent CRUD + run + prompt versions + publish, concrete agent list/show/run + prompt versions + publish + tools + remove overrides, list tools, server instructions + versions + publish, server tool override set/clear, OAuth redirect domains list/add/remove, `search-agents-tool`, `list-runnable-agents-tool` and `show-settings-summary-tool`). Keen adds its history tool for Cortex beside them while Cortex audits (see [Auditing](#auditing)). The provider and tool-description endpoints are HTTP-only. Cortex registers the server on two transports:
 
 ```php
 'mcp' => [
@@ -509,7 +551,7 @@ A policy of your own that has no `updateTools` method denies it (the Gate's defa
 
 Before this release the delete always removed the whole override row.
 
-The versions are deleted one model at a time, so each fires its own `McpInstructionVersionDeletingEvent` / `McpInstructionVersionDeletedEvent`, and a long history means as many deletes inside one transaction. With refactor-circus/keen installed the delete writes one `mcp_instruction.deleted` audit entry for the whole delete; the per-version deletes show only as model events. Model events fire inside the transaction, so when it rolls back (a listener throws on a later version) the events of the versions already deleted have fired though the rows come back: treat those delete events as at-least-once.
+The versions are deleted one model at a time, so each fires its own `McpInstructionVersionDeletingEvent` / `McpInstructionVersionDeletedEvent`, and a long history means as many deletes inside one transaction. Keen records one `mcp_instruction.deleted` audit entry for the whole delete; the per-version deletes show only as model events. Model events fire inside the transaction, so when it rolls back (a listener throws on a later version) the events of the versions already deleted have fired though the rows come back: treat those delete events as at-least-once.
 
 #### Caching and revocation
 
@@ -542,6 +584,29 @@ Registration is anonymous, so every client may register on every allowed origin,
 #### Who may manage an owner's domains
 
 For a domain with an owner, the bundled `RedirectDomainPolicy` lets a signed-in user list, add and remove it when they hold `cortex.redirect-domains.view`, `.create` or `.delete` in the owner's scope (an organization role, say), or when they may update the owner, `$user->can('update', $owner)`, so the owner's own policy decides too. This applies over the JSON API and over MCP, and so in Atrium v2. Guests are refused. So is a domain whose owner row is gone. Domains without an owner need the abilities globally. To decide otherwise, point `RedirectDomainModel` at your own policy class in `cortex.policies`.
+
+## Auditing
+
+Cortex keeps no audit log of its own: it requires refactor-circus/keen and records through it. Keen writes these entries with source `cortex`:
+
+- **Changes.** Every action that changes a Cortex record (agents and their versions, overrides and their versions, redirect domains) writes one entry. Records are named by what identifies them: a tool description by its `tool`, server instructions by their `server`, a concrete agent override by its `agent`, a redirect domain by its `domain`, and each version as `"{parent label} v{version}"`, such as `list-x-tool v3`.
+- **Agent runs.** Each run writes one `virtual_agent.ran` entry, about the virtual agent, or one `concrete_agent.ran` entry. The context holds the run's `invocation_id`, the `provider` and `model` of a virtual agent's run (`null` when the response lacks them) or the registered `agent` of a concrete one, and the token usage as flat `prompt_tokens` and `completion_tokens`, plus `cache_read_tokens` and `reasoning_tokens` when the provider reports them. A failed run writes no entry.
+- **Agent tool calls.** Each agent call to a tool registered with Cortex writes one `agent_tool_call.recorded` entry, with surface `cortex`. The context holds the `tool` (its registered name), the owning `package` (null for a tool of your own), the run's `invocation_id`, the call's `tool_invocation_id`, the `agent` class, `failed`, the exception class as `error` (failures only), `duration_ms` and `argument_keys`, the sorted argument names. Calls to tools Cortex does not hold are not recorded.
+
+No entry holds an agent's input, its response text or tool argument values.
+
+If Keen cannot write an entry (its tables are missing, its database is down), the failure is reported through Laravel's `report()` and the run or tool call completes as if nothing happened; that entry is lost. Run Keen's migrations before the first agent run.
+
+Long agent loops write one entry per tool call. To drop the tool-call entries only, list `RefactorCircus\Cortex\Domains\Tool\Events\AgentToolCallRecordedActionEvent` in `keen.ignore`. Set `cortex.audit.enabled` (`CORTEX_AUDIT_ENABLED`) to false to record nothing of Cortex's: agents and their tools work the same, and no history is served.
+
+### History
+
+Cortex's history is served by Keen, not by Cortex:
+
+- `GET /cortex/history` (route `cortex.history.index`), under Cortex's `routes.prefix` and behind its `routes.middleware`;
+- Keen's history tool for `cortex`, which Keen adds to `CortexServer` and which tool search finds beside Cortex's own tools.
+
+Both answer Cortex's entries, newest first, with Keen's filters (see Keen's README, "Package history"). With `cortex.audit.enabled` off the route answers 404 and the tool is not offered. Cortex decides who may read it with `Keen::authorizeHistory('cortex', ...)`: guests are refused; with `cortex.authorization.enabled` off every signed-in user may read it; otherwise the whole history needs `cortex.audit.view`, and one record's history needs `view` on the record, or `viewAny` on its class once it is gone.
 
 ## Events
 

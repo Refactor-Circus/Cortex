@@ -135,3 +135,65 @@ Retry that finishes task 3.5. The salvaged group 3 work above is kept unchanged.
 
 - Edited `tests/Feature/EventsTest.php`, which is not in the group's file list. The group adds a new action, so the action count has to change.
 - Criterion 13(c) says the exception "propagates". The spec's 2026-12-09 review addendum (D-009) says audit write failures are `report()`ed and swallowed. The code and tests follow the addendum, as recorded in the salvaged section above.
+
+## Group 4 (salvaged)
+
+Config banner, docs, OpenAPI and release gate (criteria 23-28).
+
+### What I found
+
+No index lock and no merge or rebase in progress. The first build agent had finished every file of the group but committed nothing. The uncommitted work was:
+
+- tests
+- the config banner
+- the docs and local standards
+- a new `UPGRADE.md`
+- the Scramble change
+- the regenerated `openapi.json` and `client/src/schema.d.ts`
+
+I reviewed it against tasks 4.1-4.4 and kept it as it was. Running `composer test:unit` gave 997 of 998 passing. The one failure was `AtriumModuleTest` "was built from the sources as they are now". The Atrium build hashes `../client/src`, so the regenerated `schema.d.ts` made `dist/atrium/build.json` stale.
+
+### Files
+
+- `tests/Feature/DocsTest.php`: new v3 cases. Required phrases in:
+  - the README "Suite packages", "Installation" and "Auditing" sections
+  - the Boost skill
+  - the AGENTS.md "Keystone" section
+  - `domains.md` (`Integration`), `mcp-tools.md` and `optional-surfaces.md`
+  - the `config/cortex.php` `audit` banner
+  - UPGRADE.md: the applications steps, including D-009 and D-012, and the suite-packages table
+  - the CHANGELOG `[Unreleased]` section: v3.0.0, `### Breaking`, `### Added` and the UPGRADE.md pointer
+
+  It also checks that removed names are absent. The legacy calls are built with `legacyCall()` so the file does not trip `NoLegacyReferencesTest`.
+- `tests/Feature/SuiteConfigTest.php`: `config/cortex.php` keeps exactly its 2.x keys (criterion 23). `ConfigShape::assertFollowsSuitePattern()` still passes against Keystone v3.
+- `tests/Feature/OpenApiTest.php`: `info.version` is `3.0.0`, and `/history` is still documented (D-008).
+- `config/cortex.php`: rewrote the `audit` banner. It says Keen is always installed, what is recorded and never recorded, and that off means no entries and no history. No new keys.
+- `README.md`: a "Suite packages" section, Keen in Installation, and a new "Auditing" section with its "History" subsection. The 33-tool count is updated, and the old history wording is removed.
+- `AGENTS.md`: the Keystone section covers Keen, the `Integration` domain, `AgentToolCalls` and the audit labels, and the `CortexServer` bullet has 33 tools. The OpenAPI bullet says `3.0.0`.
+- `resources/boost/skills/cortex-development/SKILL.md`: a new section 10, "Suite packages and auditing". The tool count is 33, and the history now comes from Keen.
+- `docs/agent/standards/cortex/domains.md`: adds the `Integration` domain and updates the `Tool` domain. `ListCortexHistoryTool` and `loadHistoryRoutes()` are removed.
+- `docs/agent/standards/cortex/mcp-tools.md` and `optional-surfaces.md`: the history tool and route now come from Keen.
+- `UPGRADE.md` (new): "Upgrading to 3.0 from 2.x", with the steps for applications and the table for suite packages.
+- `CHANGELOG.md`: the `[Unreleased]` v3.0.0 entry, with `### Breaking`, `### Added` and `### Changed`.
+- `workbench/app/Providers/WorkbenchServiceProvider.php`:
+  - The Scramble version is `3.0.0`.
+  - Keystone and Keen classes are now read by reflection, so the export does not depend on whether they are symlinked path repositories. This fixes the degraded collection schemas that group 1 noted, and the `openapi.json` diff is now only the version and Keen's 404 message.
+- `openapi.json` and `client/src/schema.d.ts`: regenerated.
+- `dist/atrium/build.json` (outside the group's list): rebuilt with `pnpm -C atrium build`, using the pinned pnpm 10.18.0 through npx because pnpm is not on PATH. Only the source hash changed, and the built JS is identical. `pnpm typecheck` passed.
+
+### Tests
+
+- `composer test` passed, built against the Keystone and Keen v3 worktrees from `composer.local.json` (both symlinked):
+  - PHPStan: 0 errors
+  - Pint: passed
+  - type coverage: 100%
+  - Pest: 998 of 998
+- `composer test:unit`: 998 of 998 passed.
+
+### Deviations
+
+- Committed `dist/atrium/build.json`, which is not in the group's list. Regenerating the client changes the Atrium module's input hash, and `AtriumModuleTest` fails until the module is rebuilt.
+
+### Left
+
+Nothing for this group.

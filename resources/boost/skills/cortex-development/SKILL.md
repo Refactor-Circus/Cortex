@@ -7,7 +7,9 @@ description: >
   versioned description overrides, and an MCP server registry with versioned
   instruction overrides and tool list overrides, exposed through a JSON API
   (described by openapi.json and a typed TypeScript client) and an MCP
-  server, with Atrium v2 as the optional UI.
+  server, with Atrium v2 as the optional UI. Offers every suite package's
+  MCP server and tools to agents, and audits changes, agent runs and agent
+  tool calls through Keen.
 license: MIT
 metadata:
   author: Jay Fletcher
@@ -31,6 +33,8 @@ php artisan passport:install   # unless the app already runs Passport
 php artisan vendor:publish --tag="cortex-migrations"
 php artisan migrate
 ```
+
+Cortex requires `refactor-circus/keen` (the suite's audit log) and `refactor-circus/keystone`, both installed with it; `migrate` runs Keen's migrations too. Run them before the first agent run: Cortex records every run and agent tool call through Keen.
 
 The routes authenticate with Passport's `auth:api` guard: put the `api` guard on the `passport` driver in `config/auth.php` (`'api' => ['driver' => 'passport', 'provider' => 'users']`) and give the user model `Laravel\Passport\HasApiTokens` (implementing `Laravel\Passport\Contracts\OAuthenticatable`).
 
@@ -133,9 +137,9 @@ Register under `cortex.agents` config (string keys name them; unkeyed entries us
 - `GET /cortex/servers` — registered MCP servers with their effective instructions.
 - `GET|DELETE /cortex/servers/{server}/instructions`, `GET|POST .../instructions/versions`, `POST .../versions/{version}/publish` — versioned server instruction overrides (rollback = publish an older version). The delete keeps a tool override (answering 200 with the instructions resource when one is kept, 204 otherwise).
 - `PUT|DELETE /cortex/servers/{server}/tools` — set (`{tools: [...]}`) or clear a server's tool override; needs `updateTools`.
-- `GET /cortex/history` — Cortex's audit history, newest first (route `cortex.history.index`, from refactor-circus/keystone); answers 404 until an audit log such as refactor-circus/keen is installed.
+- `GET /cortex/history` — Cortex's audit history, newest first (route `cortex.history.index`), served by Keen under Cortex's prefix and middleware; 404 while `cortex.audit.enabled` is off.
 
-The MCP server (`RefactorCircus\Cortex\Mcp\CortexServer`) exposes the virtual agent, concrete agent, tool-list, server-instruction, server-tool and redirect-domain operations as 34 MCP tools, including `search-agents-tool`, `list-runnable-agents-tool`, `show-settings-summary-tool`, `update-server-tools-tool`, `clear-server-tools-tool` and `list-cortex-history-tool` (offered only while an audit log is installed and `cortex.audit.enabled` is on); the provider and tool-description endpoints are HTTP-only. Structured answers match the JSON API: the record under `data` (lists add `meta` when paginated), and every such tool declares an `outputSchema()`. A guest the policies refuse gets 401 over HTTP, a signed-in user 403; missing records answer `{"message": "Not found."}`.
+The MCP server (`RefactorCircus\Cortex\Mcp\CortexServer`) exposes the virtual agent, concrete agent, tool-list, server-instruction, server-tool and redirect-domain operations as 33 MCP tools, including `search-agents-tool`, `list-runnable-agents-tool`, `show-settings-summary-tool`, `update-server-tools-tool` and `clear-server-tools-tool`. Keen's history tool for `cortex` sits beside them (Keen adds it while `cortex.audit.enabled` is on). The provider and tool-description endpoints are HTTP-only. Structured answers match the JSON API: the record under `data` (lists add `meta` when paginated), and every such tool declares an `outputSchema()`. A guest the policies refuse gets 401 over HTTP, a signed-in user 403; missing records answer `{"message": "Not found."}`.
 
 For a JavaScript or TypeScript front end, use the committed `openapi.json` (every `cortex.*` route, paths relative to `cortex.routes.prefix`) or the typed client in the package's `client/` folder, `@refactor-circus/cortex-client` (TypeScript source, not on npm): `createCortexClient({ baseUrl: 'https://app.test/cortex', headers, fetch, credentials })` returns an openapi-fetch `Client<paths>`, e.g. `client.GET('/search', { params: { query: { q } } })`. Cortex maintainers regenerate both with `composer client:generate` (needs Node); tests fail while either is stale.
 
@@ -175,6 +179,24 @@ DbAgent::assertPrompted(fn ($prompt) => str_contains($prompt->prompt, 'tickets')
 ```
 
 Always fake — unfaked runs require a configured AI provider.
+
+### 10. Suite packages and auditing
+
+Every Refactor Circus suite package with an MCP server is offered to agents without any call from the package: Cortex walks Keystone's `PackageRegistry` and registers each package's server and tools (tools other packages hook onto the server through `McpHooks::tools()` included). Each package's own config decides, and a package with no `cortex` section is on:
+
+```php
+// config/billing.php, the package's own file
+'cortex' => [
+    'enabled' => filter_var(env('BILLING_CORTEX_ENABLED', true), FILTER_VALIDATE_BOOLEAN), // `{key}.cortex.enabled`: off hides the server and tools from agents
+    'server' => 'billing',                    // `{key}.cortex.server`: the registered name (default: the key)
+    'tags' => ['billing'],                     // `{key}.cortex.tags`: the tools' tags (default: [server name])
+    'tools' => ['list-invoices-tool'],         // `{key}.cortex.tools`: only these tools (null = all, [] = none)
+],
+```
+
+A name already registered through `cortex.mcp.servers`, `cortex.tools` or `register()` wins; the package's is skipped and listed by `Cortex::packages()->skipped()`. Ask what Cortex made of a package with `Cortex::packages()->for('billing')` (`active()`, `serverName()`, `tags()`, `tools()`, `instructions()`, `description($tool)`). While an agent calls a tool registered with Cortex, the request runs in the `cortex` surface (`Surface::entered()` is `cortex`), so suite packages record it as `cortex`, not `mcp`; the tool's own policy checks still apply.
+
+Keen records, with source `cortex`: every change, one `virtual_agent.ran` / `concrete_agent.ran` entry per run (ids, provider, model, `prompt_tokens`, `completion_tokens`) and one `agent_tool_call.recorded` entry per agent tool call (tool, package, ids, agent, `failed`, `error`, `duration_ms`, `argument_keys`). Never inputs, responses or argument values. A failed audit write is reported and the run continues. Drop tool-call entries with `keen.ignore` (`AgentToolCallRecordedActionEvent`), or everything with `cortex.audit.enabled` false. History (`GET /cortex/history` and Keen's history tool for `cortex`) is served by Keen; Cortex's rule (`Keen::authorizeHistory('cortex', ...)`) asks `cortex.audit.view` for the whole history and `view` for one record.
 
 ## Rules, References, and Templates
 
