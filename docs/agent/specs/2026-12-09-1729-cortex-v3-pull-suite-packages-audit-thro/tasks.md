@@ -19,7 +19,7 @@ criteria: 1, 2, 3, 19, 20, 21
 - [x] 1.4 `CortexServiceProvider`: `definition()` drops `->authorizeHistory()`; `boot()` drops `loadHistoryRoutes()` and calls `Keen::authorizeHistory('cortex', <the same closure>)`; update its docblock (no `registerCortex()` mention). Delete `src/Mcp/Tools/ListCortexHistoryTool.php` and its entry in `CortexServer::TOOLS` (33 left).
 - [x] 1.5 Delete `tests/Feature/Compat/KeenInCiTest.php`; drop the `->skip(! class_exists(AuditEntryModel::class), …)` guards in `Compat/MorphAliasesTest.php` and `DeleteMcpInstructionActionTest.php` so the Keen cases run unconditionally.
 - [x] 1.6 Add a `docs/agent/standards-feedback.md` row: Keen in `require` and no `class_exists()` guards depart from the current `architecture/dependencies` text, per its pending rewrite (shaping D6).
-- [ ] 1.7 Run vendor/bin/pest, composer lint:check and composer analyse; all green.
+- [x] 1.7 Run vendor/bin/pest, composer lint:check and composer analyse; all green.
 
 ## Group 2: Pull suite packages and serve their overrides
 depends on: 1
@@ -30,7 +30,7 @@ criteria: 4, 5, 6, 7, 8, 9, 10, 11, 12, 22
 - [ ] 2.2 Add the `Integration` domain: `Support\PackageIntegration` (final readonly; reads per spec Design, no `class_exists()`), `Services\PackageIntegrations` (singleton; `add()` idempotent per key, registers into already-resolved registries, `for()` throws `CortexException`, non-throwing internal `find()`, `all()`, `skipped()`, `Log::warning` on skips), `IntegrationServiceProvider` (`register()`: singleton; `boot()`: `PackageRegistry::each(fn ($p) => $integrations->add($p))`, then `McpHooks::instructions()`/`description()` through `find()`), registered in `Domains\DomainServiceProvider::$providers`. Add a `CortexException` factory for an unknown package if none fits.
 - [ ] 2.3 `McpServerRegistry` and `ToolRegistry` lazy loaders pull from `PackageIntegrations` after config entries (config and runtime names win), re-reading `McpHooks::toolsFor()` for each pulled package on access. `ToolRegistry::register(string $name, string|Tool|McpTool $tool, array $tags = [])` stores instances as given; `get()` wraps an MCP instance in `McpServerTool`.
 - [ ] 2.4 `Cortex::packages(): PackageIntegrations` and the facade `@method` line.
-- [ ] 2.5 Run vendor/bin/pest, composer lint:check and composer analyse; all green.
+- [ ] 2.5 Run vendor/bin/pest, composer lint:check and composer analyse; all green. This includes ServerBaseTest and ToolBaseTest, left failing by group 1 (D-013).
 
 ## Group 3: Agent tool calls and auditing through Keen
 depends on: 2
@@ -52,5 +52,5 @@ criteria: 23, 24, 25, 26, 27, 28
 - [ ] 4.2 Rewrite the `audit` banner in `config/cortex.php` (Keen always installed; records changes, agent runs, agent tool calls; never inputs, responses, argument values; off means no entries and no history), no new keys.
 - [ ] 4.3 Update README.md, AGENTS.md (Keystone section, `CortexServer` bullet), the Boost skill, `docs/agent/standards/cortex/domains.md` (new `Integration` domain, no `ListCortexHistoryTool`, no `loadHistoryRoutes()`), `optional-surfaces.md` and `mcp-tools.md` (history now from Keen); write UPGRADE.md and the CHANGELOG `[Unreleased]` entry.
 - [ ] 4.4 Set the Scramble `version` to `3.0.0` in `workbench/app/Providers/WorkbenchServiceProvider.php` and run `composer client:generate` to regenerate `openapi.json` and `client/src/schema.d.ts` (`/cortex/history` kept, documented from Keen's controller, D-008).
-- [ ] 4.5 Run `composer test` (PHPStan, Pint, type coverage 100%, pest with arch) against Keystone 3.0 and Keen 3.0 from `composer.local.json`.
+- [ ] 4.5 Run `composer test` (PHPStan, Pint, type coverage 100%, pest with arch) against Keystone 3.0 and Keen 3.0 from `composer.local.json`. This includes OpenApiTest, left failing by group 1 (D-013).
 - [ ] 4.6 Run vendor/bin/pest; all green.

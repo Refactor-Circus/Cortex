@@ -71,3 +71,9 @@
 - Rationale: user chose the recommended option.
 - Date: 2026-12-09
 - Raised by: spec review
+
+## D-013: Group 1 cannot be fully green alone (ServerBaseTest and ToolBaseTest need group 2's McpHooks callbacks; OpenApiTest needs group 4's regenerated openapi.json). How should the run go on?
+- Choice: Accept group 1 with those three failures; no stand-in hooks. Group 2's task 2.5 must pass ServerBaseTest and ToolBaseTest, group 4's task 4.5 must pass OpenApiTest.
+- Rationale: user chose the recommended option (same as Keen D-011).
+- Date: 2026-12-09
+- Raised by: build

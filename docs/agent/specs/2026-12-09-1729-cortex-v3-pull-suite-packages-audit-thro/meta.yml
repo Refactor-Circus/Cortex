@@ -1,6 +1,6 @@
 id: 2026-12-09-1729-cortex-v3-pull-suite-packages-audit-thro
 title: 'Cortex v3: pull suite packages, audit through Keen'
-status: building
+status: approved
 created: '2026-12-09 17:29'
 release: v3.0.0
 ticket: { provider: github, key: "#23", url: https://github.com/Refactor-Circus/Cortex/issues/23 }
@@ -10,3 +10,5 @@ standards:
     version: dev-main
     reference: a5b675396232
 review_passes: 1
+runs:
+  - { workflow: ring-master-factory, run_id: wf_184a4f07-25f, result: needs-decision, stage: build, date: 2026-12-09 }
