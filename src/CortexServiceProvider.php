@@ -9,9 +9,18 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Mcp\Request as McpRequest;
+use RefactorCircus\Cortex\Domains\ConcreteAgent\Models\ConcreteAgentOverrideModel;
+use RefactorCircus\Cortex\Domains\ConcreteAgent\Models\ConcreteAgentOverrideVersionModel;
+use RefactorCircus\Cortex\Domains\ConcreteServer\Models\McpInstructionModel;
+use RefactorCircus\Cortex\Domains\ConcreteServer\Models\McpInstructionVersionModel;
 use RefactorCircus\Cortex\Domains\DomainServiceProvider;
+use RefactorCircus\Cortex\Domains\RedirectDomain\Models\RedirectDomainModel;
+use RefactorCircus\Cortex\Domains\Tool\Models\ToolDescriptionModel;
+use RefactorCircus\Cortex\Domains\Tool\Models\ToolDescriptionVersionModel;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentVersionModel;
 use RefactorCircus\Cortex\Mcp\CortexServer;
 use RefactorCircus\Cortex\Support\Authorization\CortexAbilities;
+use RefactorCircus\Keen\Audit\AuditHooks;
 use RefactorCircus\Keen\Facades\Keen;
 use RefactorCircus\Keystone\Authorization\Abilities;
 use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
@@ -58,6 +67,31 @@ class CortexServiceProvider extends PackageServiceProvider
 
             return Gate::forUser($user)->allows($subject instanceof Model ? 'view' : 'viewAny', $subject);
         });
+    }
+
+    /**
+     * How Keen names Cortex's models in its entries: each override by what it
+     * overrides, each version as `"{parent label} v{version}"`.
+     */
+    private function registerAuditLabels(): void
+    {
+        $this->app->make(AuditHooks::class)
+            ->label(ToolDescriptionModel::class, fn (ToolDescriptionModel $description): string => $description->tool)
+            ->label(ToolDescriptionVersionModel::class, fn (ToolDescriptionVersionModel $version): ?string => self::versionLabel($version->toolDescription?->tool, $version->version))
+            ->label(McpInstructionModel::class, fn (McpInstructionModel $instruction): string => $instruction->server)
+            ->label(McpInstructionVersionModel::class, fn (McpInstructionVersionModel $version): ?string => self::versionLabel($version->mcpInstruction?->server, $version->version))
+            ->label(ConcreteAgentOverrideModel::class, fn (ConcreteAgentOverrideModel $override): string => $override->agent)
+            ->label(ConcreteAgentOverrideVersionModel::class, fn (ConcreteAgentOverrideVersionModel $version): ?string => self::versionLabel($version->concreteAgentOverride?->agent, $version->version))
+            ->label(VirtualAgentVersionModel::class, fn (VirtualAgentVersionModel $version): ?string => self::versionLabel($version->virtualAgent?->name, $version->version))
+            ->label(RedirectDomainModel::class, fn (RedirectDomainModel $domain): string => $domain->domain);
+    }
+
+    /**
+     * A version's label, or null (Keen's own naming) once its parent is gone.
+     */
+    private static function versionLabel(?string $parent, int $version): ?string
+    {
+        return $parent === null ? null : "{$parent} v{$version}";
     }
 
     /**
@@ -126,6 +160,8 @@ class CortexServiceProvider extends PackageServiceProvider
 
         // Keen serves Cortex's history route and tool; Cortex decides who reads it.
         $this->registerHistoryRule();
+
+        $this->registerAuditLabels();
 
         if (! $this->app->runningInConsole()) {
             return;
