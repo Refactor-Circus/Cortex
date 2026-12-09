@@ -47,3 +47,27 @@
 - Rationale: user chose the recommended option.
 - Date: 2026-12-09
 - Raised by: shaping
+
+## D-009: Keen fails to write a Cortex audit entry?
+- Choice: Report the exception and continue; the agent run or tool call completes and the entry is lost.
+- Rationale: user chose the recommended option.
+- Date: 2026-12-09
+- Raised by: spec review
+
+## D-010: Surface restore when no closing event arrives or recording throws?
+- Choice: Track entered frames by `tool_invocation_id`; `Surface::leave()` only for frames Cortex entered, in a `finally` around recording; a stale frame is dropped on the next `InvokingTool`.
+- Rationale: user chose the recommended option.
+- Date: 2026-12-09
+- Raised by: spec review
+
+## D-011: Token usage context keys?
+- Choice: Flat: `prompt_tokens`, `completion_tokens`, plus `cache_read_tokens` and `reasoning_tokens` when reported; each omitted when absent.
+- Rationale: user chose the recommended option.
+- Date: 2026-12-09
+- Raised by: spec review
+
+## D-012: Existing pre-3.0 history?
+- Choice: Nothing to migrate: v2 audit entries already live in Keen's tables (Keystone held only interfaces); UPGRADE.md says history is kept.
+- Rationale: user chose the recommended option.
+- Date: 2026-12-09
+- Raised by: spec review
