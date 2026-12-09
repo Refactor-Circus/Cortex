@@ -197,3 +197,14 @@ I reviewed it against tasks 4.1-4.4 and kept it as it was. Running `composer tes
 ### Left
 
 Nothing for this group.
+
+## Rework round 1
+
+### Fixes
+
+- Blocker (gate): `composer exec ringside check` reported stale or missing generated files. Ran `composer exec ringside sync`, which rewrote `docs/agent/standards.index.yml` and `docs/agent/standards.summary.md` from the installed standards (40 standards from 1 package plus local). Both files are gitignored (`.gitignore` lines 16-17, unchanged since before this job), so the regenerated files stay local and the fix leaves nothing to commit. `ringside check` now passes.
+
+### Tests
+
+- `composer exec ringside check`: passed.
+- `composer test:unit`: 998 of 998 passed, 3624 assertions.
