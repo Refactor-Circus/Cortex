@@ -41,7 +41,7 @@ criteria: 13, 14, 15, 16, 17, 18
 - [x] 3.2 Add `Data\RecordAgentToolCallData`, `Actions\RecordAgentToolCallAction` (no writes, no transaction; dispatches the event pair), `AgentToolCallRecordingActionEvent` (plain `ActionStartingEvent`) and `AgentToolCallRecordedActionEvent implements ActionFinishedEvent, Auditable` (`auditSubject()` null, `auditContext()` snake_case fields). If the arch rule "actions write inside a transaction" rejects it, record the departure in `docs/agent/standards-feedback.md`.
 - [x] 3.3 Add `Services\AgentToolCalls` (listeners for `InvokingTool`, `ToolInvoked`, `ToolFailed`; counts only `ToolRegistry` names, memoized per registry instance; frames by `tool_invocation_id`; record then `leave()` in a `finally`; a failed audit write reported and swallowed) and register it in `ToolServiceProvider`.
 - [x] 3.4 Run events implement Keen's `Auditable` with fixed context keys per D-011; wrap the run actions' audit dispatch so a Keen write failure is `report()`ed and the run completes (D-009). `CortexServiceProvider::boot()` registers the `AuditHooks::label()` callbacks of criterion 17.
-- [ ] 3.5 Run vendor/bin/pest, composer lint:check and composer analyse; all green.
+- [x] 3.5 Run vendor/bin/pest, composer lint:check and composer analyse; all green.
 
 ## Group 4: Config banner, docs, OpenAPI and release gate
 depends on: 3

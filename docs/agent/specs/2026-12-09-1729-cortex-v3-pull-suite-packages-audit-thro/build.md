@@ -117,3 +117,21 @@ No index lock and no merge or rebase in progress. The working tree was clean: th
 ### Left
 
 - Task 3.5: `EventsTest` needs the count change above. Then `composer test:unit` is green apart from `OpenApiTest` (group 4).
+
+## Group 3
+
+Retry that finishes task 3.5. The salvaged group 3 work above is kept unchanged.
+
+### Files
+
+- `tests/Feature/EventsTest.php` (outside the group's list): "gives every action exactly one start and one finish event" now expects 40 action files instead of 39, because `RecordAgentToolCallAction` was added.
+
+### Tests
+
+- `composer test:unit`: 888 of 889 passed. The one failure is `OpenApiTest` "matches a fresh export of the workbench" (`openapi.json is stale`), left for group 4's task 4.5 (D-013).
+- `composer lint:check`: passed. `composer analyse`: passed (0 errors).
+
+### Deviations
+
+- Edited `tests/Feature/EventsTest.php`, which is not in the group's file list. The group adds a new action, so the action count has to change.
+- Criterion 13(c) says the exception "propagates". The spec's 2026-12-09 review addendum (D-009) says audit write failures are `report()`ed and swallowed. The code and tests follow the addendum, as recorded in the salvaged section above.
