@@ -12,6 +12,7 @@ use Laravel\Mcp\Request as McpRequest;
 use RefactorCircus\Cortex\Domains\DomainServiceProvider;
 use RefactorCircus\Cortex\Mcp\CortexServer;
 use RefactorCircus\Cortex\Support\Authorization\CortexAbilities;
+use RefactorCircus\Keen\Facades\Keen;
 use RefactorCircus\Keystone\Authorization\Abilities;
 use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
 use RefactorCircus\Keystone\Packages\Package;
@@ -23,35 +24,40 @@ class CortexServiceProvider extends PackageServiceProvider
     /**
      * Describe Cortex to the shared runtime.
      *
-     * Cortex does not connect its own server to itself through
-     * `registerCortex()`: it registers its server with its own registry, and
-     * its management tools are not offered to agents.
-     *
-     * Its history follows its policies: one record's history needs `view`
-     * on it (`viewAny` on its class once it is gone), the whole history the
-     * `cortex.audit.view` ability. Guests are refused. With
-     * `cortex.authorization.enabled` off every signed-in user may read it.
+     * Cortex registers its own server with its own registry; its management
+     * tools are not offered to agents. Its history is Keen's to serve, under
+     * the rule `registerHistoryRule()` hands to `Keen::authorizeHistory()`.
      */
     protected function definition(): Package
     {
         return Package::make('cortex', __NAMESPACE__)
             ->label('Cortex')
-            ->server(CortexServer::class)
-            ->authorizeHistory(static function (?Authenticatable $user, Model|string|null $subject): bool {
-                if ($user === null) {
-                    return false;
-                }
+            ->server(CortexServer::class);
+    }
 
-                if (! app(PackageRegistry::class)->get('cortex')->authorizes()) {
-                    return true;
-                }
+    /**
+     * Who may read Cortex's history, which Keen serves: one record's history
+     * needs `view` on it (`viewAny` on its class once it is gone), the whole
+     * history the `cortex.audit.view` ability. Guests are refused. With
+     * `cortex.authorization.enabled` off every signed-in user may read it.
+     */
+    private function registerHistoryRule(): void
+    {
+        Keen::authorizeHistory('cortex', static function (?Authenticatable $user, Model|string|null $subject): bool {
+            if ($user === null) {
+                return false;
+            }
 
-                if ($subject === null) {
-                    return app(Permissions::class)->allows($user, 'cortex.audit.view');
-                }
+            if (! app(PackageRegistry::class)->get('cortex')->authorizes()) {
+                return true;
+            }
 
-                return Gate::forUser($user)->allows($subject instanceof Model ? 'view' : 'viewAny', $subject);
-            });
+            if ($subject === null) {
+                return app(Permissions::class)->allows($user, 'cortex.audit.view');
+            }
+
+            return Gate::forUser($user)->allows($subject instanceof Model ? 'view' : 'viewAny', $subject);
+        });
     }
 
     /**
@@ -118,7 +124,8 @@ class CortexServiceProvider extends PackageServiceProvider
 
         $this->registerMcpServer();
 
-        $this->loadHistoryRoutes();
+        // Keen serves Cortex's history route and tool; Cortex decides who reads it.
+        $this->registerHistoryRule();
 
         if (! $this->app->runningInConsole()) {
             return;

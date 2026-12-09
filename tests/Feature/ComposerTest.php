@@ -11,13 +11,31 @@ function composerManifest(): array
     return json_decode((string) file_get_contents(dirname(__DIR__, 2).'/composer.json'), true, flags: JSON_THROW_ON_ERROR);
 }
 
-it('requires Keystone and no other suite package', function (): void {
+it('requires Keen and Keystone and no other suite package', function (): void {
     $suite = array_values(array_filter(
         array_keys(composerManifest()['require']),
         fn (string $package): bool => str_starts_with($package, 'refactor-circus/'),
     ));
 
-    expect($suite)->toBe(['refactor-circus/keystone']);
+    sort($suite);
+
+    expect($suite)->toBe(['refactor-circus/keen', 'refactor-circus/keystone']);
+});
+
+it('builds on Keystone 3, Keen 3 and laravel/ai', function (): void {
+    $require = composerManifest()['require'];
+
+    expect($require['refactor-circus/keystone'] ?? null)->toBe('^3.0')
+        ->and($require['refactor-circus/keen'] ?? null)->toBe('^3.0')
+        ->and($require)->toHaveKey('laravel/ai');
+});
+
+it('keeps Keen out of require-dev', function (): void {
+    expect(composerManifest()['require-dev'])->not->toHaveKey('refactor-circus/keen');
+});
+
+it('aliases main as the 3.0 branch', function (): void {
+    expect(composerManifest()['extra']['branch-alias']['dev-main'] ?? null)->toBe('3.0.x-dev');
 });
 
 it('names neither Atrium nor PennantPlus in any package section', function (string $package): void {

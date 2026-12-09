@@ -17,7 +17,8 @@ use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentVersionModel;
 use RefactorCircus\Cortex\Support\Authorization\CortexAbilities;
 use RefactorCircus\Cortex\Tests\TestCase;
-use RefactorCircus\Keystone\Audit\History;
+use RefactorCircus\Keen\Audit\History;
+use RefactorCircus\Keen\Facades\Keen;
 use RefactorCircus\Keystone\Authorization\Abilities;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
 use RefactorCircus\Keystone\Testing\FakePermissions;
@@ -234,6 +235,50 @@ it('reads the whole history with cortex.audit.view, and one record\'s with view 
 
     expect($history->allows($cortex, $user, []))->toBeTrue()
         ->and($history->allows($cortex, null, $about))->toBeFalse();
+});
+
+it('reads a gone record\'s history with viewAny on its class', function (): void {
+    $user = signInToApi();
+    $history = app(History::class);
+    $cortex = app(PackageRegistry::class)->get('cortex');
+    $agent = VirtualAgentModel::factory()->create();
+    $gone = ['subject_type' => $agent->getMorphClass(), 'subject_id' => (string) $agent->getKey()];
+
+    $agent->delete();
+
+    $permissions = FakePermissions::install();
+
+    expect($history->allows($cortex, $user, $gone))->toBeFalse();
+
+    $permissions->grant($user, 'cortex.virtual-agents.view');
+
+    expect($history->allows($cortex, $user, $gone))->toBeTrue()
+        ->and($history->allows($cortex, $user, []))->toBeFalse();
+});
+
+it('registers its history rule with Keen, which decides Cortex\'s history by it', function (): void {
+    $user = signInToApi();
+    $agent = VirtualAgentModel::factory()->create();
+
+    $permissions = FakePermissions::install();
+
+    expect(Keen::decidesHistory('cortex'))->toBeTrue()
+        ->and(Keen::allowsHistory('cortex', null))->toBeFalse()
+        ->and(Keen::allowsHistory('cortex', null, $agent))->toBeFalse()
+        ->and(Keen::allowsHistory('cortex', $user))->toBeFalse()
+        ->and(Keen::allowsHistory('cortex', $user, $agent))->toBeFalse()
+        ->and(Keen::allowsHistory('cortex', $user, VirtualAgentModel::class))->toBeFalse();
+
+    $permissions->grant($user, 'cortex.virtual-agents.view');
+
+    expect(Keen::allowsHistory('cortex', $user, $agent))->toBeTrue()
+        ->and(Keen::allowsHistory('cortex', $user, VirtualAgentModel::class))->toBeTrue()
+        ->and(Keen::allowsHistory('cortex', $user))->toBeFalse();
+
+    $permissions->grant($user, 'cortex.audit.view');
+
+    expect(Keen::allowsHistory('cortex', $user))->toBeTrue()
+        ->and(Keen::allowsHistory('cortex', null))->toBeFalse();
 });
 
 it('lets the host Gate answer the abilities without a role store, and denies one it never defines', function (): void {

@@ -19,7 +19,6 @@ use RefactorCircus\Cortex\Domains\ConcreteServer\Policies\McpInstructionPolicy;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Models\RedirectDomainModel;
 use RefactorCircus\Cortex\Support\Tables;
 use RefactorCircus\Keen\Domains\Audit\Models\AuditEntryModel;
-use RefactorCircus\Keen\KeenServiceProvider;
 
 const MORPH_ALIAS_OLD_INSTRUCTION = 'RefactorCircus\Cortex\Domains\McpServer\Models\McpInstructionModel';
 const MORPH_ALIAS_OLD_VERSION = 'RefactorCircus\Cortex\Domains\McpServer\Models\McpInstructionVersionModel';
@@ -90,17 +89,6 @@ function morphAliasProvider(): ConcreteServerServiceProvider
 
     /** @var ConcreteServerServiceProvider $provider */
     return $provider;
-}
-
-/**
- * Boot Keen inside the running app and create its tables, so the audit
- * log records Cortex's actions.
- */
-function morphAliasBootKeen(): void
-{
-    app()->register(KeenServiceProvider::class);
-
-    test()->loadMigrationsFrom(dirname(__DIR__, 3).'/vendor/refactor-circus/keen/database/migrations');
 }
 
 beforeEach(function () {
@@ -262,8 +250,6 @@ it('gives a row loaded from an old morph string the new policy', function () {
 })->throws(AuthorizationException::class);
 
 it('resolves a stored audit entry holding the old class string to the new model', function () {
-    morphAliasBootKeen();
-
     $instruction = morphAliasInstruction();
 
     DB::table((new AuditEntryModel)->getTable())->insert([
@@ -280,11 +266,9 @@ it('resolves a stored audit entry holding the old class string to the new model'
 
     expect($entry->subject)->toBeInstanceOf(McpInstructionModel::class)
         ->and($entry->subject?->getKey())->toBe($instruction->getKey());
-})->skip(! class_exists(AuditEntryModel::class), 'refactor-circus/keen is not installed.');
+});
 
 it('writes the old class string on audit entries for new saves', function () {
-    morphAliasBootKeen();
-
     $instruction = morphAliasInstruction();
 
     app(PublishMcpInstructionVersionAction::class)->execute($instruction, 1);
@@ -297,4 +281,4 @@ it('writes the old class string on audit entries for new saves', function () {
     expect($entry->subject_type)->toBe(MORPH_ALIAS_OLD_INSTRUCTION)
         ->and($entry->subject)->toBeInstanceOf(McpInstructionModel::class)
         ->and($entry->subject?->getKey())->toBe($instruction->getKey());
-})->skip(! class_exists(AuditEntryModel::class), 'refactor-circus/keen is not installed.');
+});

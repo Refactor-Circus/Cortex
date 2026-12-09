@@ -9,7 +9,7 @@ use RefactorCircus\Cortex\CortexServiceProvider;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\ListVirtualAgentsTool;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\ShowSettingsSummaryTool;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
-use RefactorCircus\Keystone\Audit\History;
+use RefactorCircus\Keen\Audit\History;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
 use RefactorCircus\Keystone\Testing\ConfigShape;
 use RefactorCircus\Keystone\Testing\FakePermissions;

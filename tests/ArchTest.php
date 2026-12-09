@@ -27,6 +27,12 @@ arch('the package uses no Atrium, PennantPlus or Scramble class')
     ->expect('RefactorCircus\Cortex')
     ->not->toUse(['RefactorCircus\Atrium', 'RefactorCircus\PennantPlus', 'Dedoc']);
 
+// Keystone v3 keeps only generic helpers: the audit seams are Keen's, and
+// Cortex pulls every suite package itself instead of Keystone's integration.
+arch('the package uses neither Keystone\'s removed audit nor its Cortex integration')
+    ->expect('RefactorCircus\Cortex')
+    ->not->toUse(['RefactorCircus\Keystone\Audit', 'RefactorCircus\Keystone\Cortex']);
+
 arch('actions are final classes')
     ->expect(Arch::domainNamespaces('RefactorCircus\Cortex', CORTEX_DOMAINS, 'Actions'))
     ->classes()
