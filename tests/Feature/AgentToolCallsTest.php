@@ -110,7 +110,7 @@ function enteredSurface(): ?string
 
 describe('criterion 13: the cortex surface', function () {
     it('enters cortex between InvokingTool and ToolInvoked, and restores the surface after', function () {
-        $tool = agentToolFor('echo-acme-tool');
+        $tool = agentToolFor('acme__echo-acme-tool');
 
         expect(enteredSurface())->toBeNull();
 
@@ -124,7 +124,7 @@ describe('criterion 13: the cortex surface', function () {
     });
 
     it('enters cortex until ToolFailed too', function () {
-        $tool = agentToolFor('echo-acme-tool');
+        $tool = agentToolFor('acme__echo-acme-tool');
 
         invokingAgentTool($tool, 'call-1');
 
@@ -136,7 +136,7 @@ describe('criterion 13: the cortex surface', function () {
     });
 
     it('answers cortex to a pulled tool reached through its MCP request inside the window, and mcp outside it', function () {
-        $probe = agentToolFor('probe-acme-tool');
+        $probe = agentToolFor('acme__probe-acme-tool');
 
         expect((string) $probe->handle(new AiRequest([])))->toBe('mcp');
 
@@ -151,14 +151,14 @@ describe('criterion 13: the cortex surface', function () {
     it('restores the surface it found, not just the outermost one', function () {
         app(Surface::class)->enter('web');
 
-        callAgentTool('echo-acme-tool', ['message' => 'hi']);
+        callAgentTool('acme__echo-acme-tool', ['message' => 'hi']);
 
         expect(enteredSurface())->toBe('web');
     });
 
     it('keeps cortex entered across a nested call until the parent closes', function () {
-        $parent = agentToolFor('echo-acme-tool');
-        $child = agentToolFor('probe-acme-tool');
+        $parent = agentToolFor('acme__echo-acme-tool');
+        $child = agentToolFor('acme__probe-acme-tool');
 
         invokingAgentTool($parent, 'parent', 'run-parent');
         expect(enteredSurface())->toBe('cortex');
@@ -174,7 +174,7 @@ describe('criterion 13: the cortex surface', function () {
     });
 
     it('leaves the surface untouched for a closing event it saw no InvokingTool for', function () {
-        $tool = agentToolFor('echo-acme-tool');
+        $tool = agentToolFor('acme__echo-acme-tool');
 
         app(Surface::class)->enter('web');
 
@@ -199,7 +199,7 @@ describe('criterion 13: the cortex surface', function () {
     });
 
     it('drops a frame whose closing event never came on the run\'s next InvokingTool', function () {
-        $tool = agentToolFor('echo-acme-tool');
+        $tool = agentToolFor('acme__echo-acme-tool');
 
         invokingAgentTool($tool, 'lost');
         invokingAgentTool($tool, 'next');
@@ -219,7 +219,7 @@ describe('criterion 13: the cortex surface', function () {
     });
 
     it('leaves a frame entered after the one that closes', function () {
-        $tool = agentToolFor('echo-acme-tool');
+        $tool = agentToolFor('acme__echo-acme-tool');
 
         invokingAgentTool($tool, 'outer', 'run-outer');
         invokingAgentTool($tool, 'inner', 'run-inner');
@@ -234,7 +234,7 @@ describe('criterion 13: the cortex surface', function () {
             throw new RuntimeException('Recording failed.');
         });
 
-        expect(callAgentTool('echo-acme-tool', ['message' => 'hi']))->toBe('acme: hi')
+        expect(callAgentTool('acme__echo-acme-tool', ['message' => 'hi']))->toBe('acme: hi')
             ->and(enteredSurface())->toBeNull();
 
         Exceptions::assertReported(fn (RuntimeException $exception): bool => $exception->getMessage() === 'Recording failed.');
@@ -244,7 +244,7 @@ describe('criterion 13: the cortex surface', function () {
         Exceptions::fake();
         app()->instance(AuditTrail::class, new ThrowingAuditTrail);
 
-        expect(callAgentTool('echo-acme-tool', ['message' => 'hi']))->toBe('acme: hi')
+        expect(callAgentTool('acme__echo-acme-tool', ['message' => 'hi']))->toBe('acme: hi')
             ->and(enteredSurface())->toBeNull()
             ->and(agentToolCallEntries())->toHaveCount(0);
 
@@ -267,17 +267,17 @@ describe('criterion 14: which calls count', function () {
     it('denies a pulled tool to a guest and to a user without the ability, as over MCP', function () {
         $overMcp = fn () => McpTools::call(AcmeServer::class, GatedAcmeTool::class, ['message' => 'hi'], checkSchema: false);
 
-        expect(callAgentTool('gated-acme-tool', ['message' => 'hi']))->toContain('Unauthorized.');
+        expect(callAgentTool('acme__gated-acme-tool', ['message' => 'hi']))->toContain('Unauthorized.');
         $overMcp()->assertHasErrors(['Unauthorized.']);
 
         $this->actingAs(UserFactory::new()->create());
 
-        expect(callAgentTool('gated-acme-tool', ['message' => 'hi'], 'call-2'))->toContain('Unauthorized.');
+        expect(callAgentTool('acme__gated-acme-tool', ['message' => 'hi'], 'call-2'))->toContain('Unauthorized.');
         $overMcp()->assertHasErrors(['Unauthorized.']);
 
         Gate::define(GatedAcmeTool::ABILITY, fn (): bool => true);
 
-        expect(callAgentTool('gated-acme-tool', ['message' => 'hi'], 'call-3'))->toBe('gated: hi');
+        expect(callAgentTool('acme__gated-acme-tool', ['message' => 'hi'], 'call-3'))->toBe('gated: hi');
         $overMcp()->assertHasNoErrors()->assertSee('gated: hi');
     });
 
@@ -307,7 +307,7 @@ describe('criterion 14: which calls count', function () {
 
 describe('criterion 15: tool calls audited', function () {
     it('writes one entry per call with the call\'s context', function () {
-        callAgentTool('echo-acme-tool', ['message' => 'hi', 'alpha' => 1], 'call-1', 'run-1');
+        callAgentTool('acme__echo-acme-tool', ['message' => 'hi', 'alpha' => 1], 'call-1', 'run-1');
 
         $entries = agentToolCallEntries();
 
@@ -318,7 +318,7 @@ describe('criterion 15: tool calls audited', function () {
         expect($entry->surface)->toBe('cortex')
             ->and($entry->subject_type)->toBeNull()
             ->and($entry->context)->toMatchArray([
-                'tool' => 'echo-acme-tool',
+                'tool' => 'acme__echo-acme-tool',
                 'package' => 'acme',
                 'invocation_id' => 'run-1',
                 'tool_invocation_id' => 'call-1',
@@ -331,7 +331,7 @@ describe('criterion 15: tool calls audited', function () {
     });
 
     it('records a failed call with its exception class', function () {
-        $tool = agentToolFor('echo-acme-tool');
+        $tool = agentToolFor('acme__echo-acme-tool');
 
         invokingAgentTool($tool, 'call-1', arguments: ['message' => 'hi']);
         event(new ToolFailed('run-1', 'call-1', new PlainAgent, $tool, ['message' => 'hi'], new LogicException('Nope.'), -3.0));
@@ -355,7 +355,7 @@ describe('criterion 15: tool calls audited', function () {
     it('never records an argument value', function () {
         $sentinel = 'sentinel-'.bin2hex(random_bytes(8));
 
-        callAgentTool('echo-acme-tool', ['message' => $sentinel]);
+        callAgentTool('acme__echo-acme-tool', ['message' => $sentinel]);
 
         $entry = agentToolCallEntries()->sole();
 
@@ -391,14 +391,14 @@ describe('criterion 18: the off switch', function () {
     it('records no tool call with cortex.audit.enabled off, and the call still works', function () {
         config(['cortex.audit.enabled' => false]);
 
-        expect(callAgentTool('echo-acme-tool', ['message' => 'hi']))->toBe('acme: hi')
+        expect(callAgentTool('acme__echo-acme-tool', ['message' => 'hi']))->toBe('acme: hi')
             ->and(AuditEntryModel::query()->where('source', 'cortex')->count())->toBe(0);
     });
 
     it('drops only the tool-call entries when keen.ignore lists them', function () {
         config(['keen.ignore' => [AgentToolCallRecordedActionEvent::class]]);
 
-        callAgentTool('echo-acme-tool', ['message' => 'hi']);
+        callAgentTool('acme__echo-acme-tool', ['message' => 'hi']);
         app(CreateToolDescriptionVersionAction::class)->execute('echo-acme-tool', new CreateToolDescriptionVersionData(content: 'Echo.'));
 
         expect(agentToolCallEntries())->toHaveCount(0)

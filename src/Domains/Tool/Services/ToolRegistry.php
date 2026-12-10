@@ -15,12 +15,14 @@ use RefactorCircus\Cortex\Domains\Integration\Services\PackageIntegrations;
 use RefactorCircus\Cortex\Domains\Tool\Exceptions\InvalidToolClassException;
 use RefactorCircus\Cortex\Domains\Tool\Exceptions\ToolNotFoundException;
 use RefactorCircus\Cortex\Domains\Tool\Support\DescribedTool;
+use RefactorCircus\Cortex\Domains\Tool\Support\RenamedTool;
 
 /**
  * The tools Cortex's agents may use, by registration name: those in the
  * `cortex.tools` config, those registered at runtime, and every suite
- * package's MCP tools, pulled through PackageIntegrations after the config
- * entries on each read (so a configured or runtime name wins).
+ * package's MCP tools as `{key}__{tool}`, pulled through PackageIntegrations
+ * after the config entries on each read (so a configured or runtime name
+ * wins).
  */
 final class ToolRegistry
 {
@@ -95,7 +97,9 @@ final class ToolRegistry
     /**
      * The tool for an agent: an AI tool as registered (an instance as
      * given), an MCP tool wrapped in McpServerTool, and either one carrying
-     * its published description override.
+     * its published description override. A suite package's tool is named
+     * as registered (`{key}__{tool}`) and served the override published
+     * under its bare name.
      */
     public function get(string $name): Tool
     {
@@ -110,7 +114,15 @@ final class ToolRegistry
             $tool = new McpServerTool($tool);
         }
 
-        $override = $this->container->make(ToolDescriptionOverrides::class)->for($name);
+        $integrations = $this->container->make(PackageIntegrations::class);
+        $pulled = $integrations->registered($name);
+
+        if ($pulled === null) {
+            $override = $this->container->make(ToolDescriptionOverrides::class)->for($name);
+        } else {
+            $tool = new RenamedTool($tool, $name);
+            $override = $integrations->find($pulled['package'])?->description($pulled['tool']);
+        }
 
         return $override === null ? $tool : new DescribedTool($tool, $override);
     }

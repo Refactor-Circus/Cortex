@@ -111,11 +111,13 @@ final readonly class PackageIntegration
     }
 
     /**
-     * The published description override for one of the package's tools, or
-     * null to keep its declared description. Null too for a tool the package
-     * does not own, or whose name another registration took for agents:
-     * overrides are keyed by tool name, and only the registration that won
-     * the name is served one.
+     * The published description override for one of the package's tools, by
+     * its bare name (agents see it as `{key}__{tool}`), or null to keep its
+     * declared description. Null too for a tool the package does not own, or
+     * one that lost its override's name to another registration: its agent
+     * name was taken, or a tool registered directly holds the bare name.
+     * Overrides are keyed by bare tool name, so packages offering a tool of
+     * the same name share the one published under it.
      */
     public function description(string $tool): ?string
     {

@@ -208,3 +208,32 @@ Nothing for this group.
 
 - `composer exec ringside check`: passed.
 - `composer test:unit`: 998 of 998 passed, 3624 assertions.
+
+## Group 5
+
+Rework: namespace package tools per package (D-014, criterion 34). Stopped at a safe point on one open question (below); tasks 5.1 and 5.2 stay unticked until it is decided.
+
+### Files
+
+- `src/Domains/Integration/Services/PackageIntegrations.php`: package tools are registered as `{key}__{tool}`, with the key from the package and not from the server name. It keeps a map from registered name to package and bare tool name for each registry instance (`registered()`, internal). `skipped()` and the log now name the taken `{key}__{tool}`. `lost(package, bareTool)` is true when the namespaced name was skipped, or when a directly registered tool holds the bare name, because that tool owns the overrides published under it. `overrideName()` (internal) maps a route tool name to the key its override is stored under.
+- `src/Domains/Integration/Support/PackageIntegration.php`: docblock only. `tools()`, `description()` and the `{key}.cortex.tools` filter keep using bare names.
+- `src/Domains/Tool/Services/ToolRegistry.php`: `get()` wraps a package tool in `RenamedTool`, so agents see `{key}__{tool}`, and serves it the override through `PackageIntegration::description(bare)`. Direct registrations are unchanged.
+- `src/Domains/Tool/Support/RenamedTool.php` (new): a decorator that presents a laravel/ai tool under another name.
+- `src/Domains/Tool/Services/AgentToolCalls.php`: the owning package comes from `PackageIntegrations::registered()`. The audit `tool` is the registered `{key}__{tool}`.
+- `src/Domains/Tool/Http/Requests/ToolDescriptionRequest.php`: `/cortex/tools/{tool}/description*` accepts a registered name, a package tool's bare name, or its `{key}__{tool}`, and stores a package tool's override under the bare name.
+- `tests/Fixtures/Alpha/*` (new `alpha` package with `list-things-tool`), `tests/Fixtures/Beta/Mcp/Tools/ListThingsTool.php` (new), `tests/Fixtures/Beta/Mcp/BetaServer.php`, `tests/Fixtures/Beta/BetaServiceProvider.php`.
+- `tests/Feature/Integration/NamespacedToolsTest.php` (new), `tests/Feature/Integration/PullPackagesTest.php`, `tests/Feature/Integration/IntegrationOverridesTest.php`, `tests/Feature/AgentToolCallsTest.php`, `tests/Feature/DocsTest.php`.
+- `README.md` ("Suite packages": agent-facing names and override keying), `UPGRADE.md` (new application step 4 and a suite-packages row), `CHANGELOG.md` (Breaking entry), `resources/boost/skills/cortex-development/SKILL.md`.
+
+### Tests
+
+- Not run in full, as instructed; the gate runs the suite. Spot checks: `vendor/bin/pest tests/Feature/Integration` (71 passed), and `AgentToolCallsTest`, `DocsTest` and `Http/ToolDescriptionsTest` (233 passed). Pint (`--test`) passed on the changed paths, and PHPStan found 0 errors in `src/Domains/Integration`, `src/Domains/Tool` and the new fixtures.
+
+### Deviations and readings
+
+- Overrides stay keyed by the bare tool name (D-014), so two packages offering the same tool name share the override published under it. Criterion 8's sentence "one package's published description never reaches the other package's tool" now holds only against direct registrations, through `lost()`. The tests and README say so.
+- Touched `ToolDescriptionRequest`, inside the group's `src/` scope. Without that change, a package tool's override could not be published over HTTP under its bare name, and one addressed by `{key}__{tool}` would be stored under a key that is never read.
+
+### Left
+
+- Handling a `{key}__{tool}` name longer than 64 characters or containing characters other than letters, digits, `_` and `-` (part of tasks 5.1 and 5.2) is returned as a decision. Such names are registered as they are for now.

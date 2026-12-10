@@ -102,7 +102,7 @@ describe('criterion 12: descriptions', function () {
 
         expect($tool->description())->toBe('Published echo description.')
             ->and($tool->toArray()['description'])->toBe('Published echo description.')
-            ->and((string) app(ToolRegistry::class)->get('echo-acme-tool')->description())->toBe('Published echo description.');
+            ->and((string) app(ToolRegistry::class)->get('acme__echo-acme-tool')->description())->toBe('Published echo description.');
     });
 
     it('overrides Cortex\'s own tools the same way', function () {

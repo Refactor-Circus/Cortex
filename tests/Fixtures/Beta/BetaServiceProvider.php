@@ -10,7 +10,7 @@ use RefactorCircus\Keystone\Support\PackageServiceProvider;
 
 /**
  * A second suite package whose server exposes a tool named like one of
- * Acme's, so the two collide in Cortex's registry.
+ * Acme's and one named like Alpha's, so Cortex has to keep them apart.
  */
 final class BetaServiceProvider extends PackageServiceProvider
 {

@@ -17,6 +17,11 @@ use RefactorCircus\Keystone\Packages\Package;
  * Every suite package Cortex pulls from Keystone's package registry, in
  * registration order, and what became of their registrations.
  *
+ * Each package tool is registered for agents as `{key}__{tool}` (D-014), so
+ * packages offering a tool of the same name never collide; the package's own
+ * MCP server keeps the bare name, and `{key}.cortex.tools` and published
+ * description overrides use it too.
+ *
  * Both registries pull from here when they are read, after their config
  * entries, so a name taken through `cortex.mcp.servers`, `cortex.tools` or a
  * runtime `register()` keeps its registration: the package's is skipped,
@@ -30,6 +35,12 @@ final class PackageIntegrations
      * Cortex's own package, whose server the registry has built in.
      */
     private const string CORTEX = 'cortex';
+
+    /**
+     * What joins the package key and the tool name in the name agents see:
+     * model tool names allow only letters, digits, `_` and `-`.
+     */
+    private const string SEPARATOR = '__';
 
     /**
      * @var array<string, Package>
@@ -69,6 +80,13 @@ final class PackageIntegrations
      * @var array<string, true>
      */
     private array $toolsPulled = [];
+
+    /**
+     * The package tools registered in that registry, by the name agents see.
+     *
+     * @var array<string, array{package: string, tool: string}>
+     */
+    private array $registeredTools = [];
 
     private ?ToolRegistry $tools = null;
 
@@ -182,7 +200,7 @@ final class PackageIntegrations
     }
 
     /**
-     * Register each active package's tools under their names and the
+     * Register each active package's tools as `{key}__{tool}` under the
      * package's tags, unless the name is taken. Called by the registry on
      * every read, so hooked tools added since are registered too; each tool
      * of a package is offered once per registry.
@@ -194,6 +212,7 @@ final class PackageIntegrations
         if ($tools !== $this->tools) {
             $this->tools = $tools;
             $this->toolsPulled = [];
+            $this->registeredTools = [];
             $this->forgetSkipped('tool');
         }
 
@@ -201,14 +220,15 @@ final class PackageIntegrations
             $tags = null;
 
             foreach ($integration->tools() as $tool) {
-                $name = $this->toolName($tool);
-                $offered = $key."\0".$name;
+                $bare = $this->toolName($tool);
+                $offered = $key."\0".$bare;
 
                 if (isset($this->toolsPulled[$offered])) {
                     continue;
                 }
 
                 $this->toolsPulled[$offered] = true;
+                $name = self::agentName($key, $bare);
 
                 if ($tools->has($name)) {
                     $this->skip('tool', $name, $key);
@@ -217,32 +237,75 @@ final class PackageIntegrations
                 }
 
                 $tools->register($name, $tool, $tags ??= $integration->tags());
+                $this->registeredTools[$name] = ['package' => $key, 'tool' => $bare];
             }
         }
     }
 
     /**
-     * Whether the package's tool lost its name to another registration in
-     * the tool registry, so overrides published for the name are not its.
+     * The package and bare tool name a tool registration stands for, or
+     * null for a tool registered through `cortex.tools` or `register()`.
+     *
+     * @return array{package: string, tool: string}|null
+     *
+     * @internal
+     */
+    public function registered(string $name): ?array
+    {
+        $this->pullInto($this->container->make(ToolRegistry::class));
+
+        return $this->registeredTools[$name] ?? null;
+    }
+
+    /**
+     * The name a published description override for the tool is stored
+     * under: a package tool's bare name, whether given bare or as agents see
+     * it, or a directly registered tool's own name; null for a name neither
+     * a registration nor an active package's tool has.
+     *
+     * @internal
+     */
+    public function overrideName(string $tool): ?string
+    {
+        $registered = $this->registered($tool);
+
+        if ($registered !== null) {
+            return $registered['tool'];
+        }
+
+        if ($this->container->make(ToolRegistry::class)->has($tool)) {
+            return $tool;
+        }
+
+        foreach ($this->registeredTools as $entry) {
+            if ($entry['tool'] === $tool) {
+                return $tool;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether the package's tool cannot be served the overrides published
+     * under its bare name: its namespaced name went to another registration,
+     * or a tool registered directly holds the bare name, whose overrides
+     * are that tool's.
      *
      * @internal
      */
     public function lost(string $package, string $tool): bool
     {
         $tools = $this->container->make(ToolRegistry::class);
-
-        if ($tools !== $this->tools) {
-            // Not pulled into this registry yet: a read pulls.
-            $tools->names();
-        }
+        $this->pullInto($tools);
 
         foreach ($this->skipped as $skipped) {
-            if ($skipped['kind'] === 'tool' && $skipped['name'] === $tool && $skipped['package'] === $package) {
+            if ($skipped['kind'] === 'tool' && $skipped['name'] === self::agentName($package, $tool) && $skipped['package'] === $package) {
                 return true;
             }
         }
 
-        return false;
+        return $tools->has($tool) && ! isset($this->registeredTools[$tool]);
     }
 
     /**
@@ -259,6 +322,26 @@ final class PackageIntegrations
         }
 
         return $this->toolNames[$tool] ??= $this->container->make($tool)->name();
+    }
+
+    /**
+     * The name agents see for a package's tool.
+     */
+    private static function agentName(string $package, string $tool): string
+    {
+        return $package.self::SEPARATOR.$tool;
+    }
+
+    /**
+     * Make sure the registry has pulled the packages in, so the lookups
+     * above read its registrations.
+     */
+    private function pullInto(ToolRegistry $tools): void
+    {
+        if ($tools !== $this->tools) {
+            // Not pulled into this registry yet: a read pulls.
+            $tools->names();
+        }
     }
 
     /**

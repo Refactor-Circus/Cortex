@@ -37,6 +37,18 @@ function pulledToolNames(array $classes): array
 }
 
 /**
+ * The names agents see for a package's tools: each one prefixed with the
+ * package key (D-014).
+ *
+ * @param  list<class-string<McpTool>>  $classes
+ * @return list<string>
+ */
+function agentToolNames(string $package, array $classes): array
+{
+    return array_map(fn (string $name): string => $package.'__'.$name, pulledToolNames($classes));
+}
+
+/**
  * Rebuild both registries, as a new process would, so they read the
  * packages' config again.
  */
@@ -62,9 +74,13 @@ describe('criterion 4: pulled by default', function () {
     it('registers every declared tool for agents, tagged with the server name', function () {
         $tools = app(ToolRegistry::class);
 
-        foreach (pulledToolNames(AcmeServer::TOOLS) as $name) {
+        foreach (agentToolNames('acme', AcmeServer::TOOLS) as $name) {
             expect($tools->has($name))->toBeTrue()
                 ->and($tools->tagsFor($name))->toBe(['acme']);
+        }
+
+        foreach (pulledToolNames(AcmeServer::TOOLS) as $name) {
+            expect($tools->has($name))->toBeFalse();
         }
     });
 });
@@ -75,23 +91,24 @@ describe('criterion 5: the package\'s cortex keys', function () {
 
         expect(app(McpServerRegistry::class)->get('widgets'))->toBe(AcmeServer::class)
             ->and(app(McpServerRegistry::class)->has('acme'))->toBeFalse()
-            ->and(app(ToolRegistry::class)->tagsFor('echo-acme-tool'))->toBe(['widgets']);
+            ->and(app(ToolRegistry::class)->tagsFor('acme__echo-acme-tool'))->toBe(['widgets']);
     });
 
     it('replaces the tags', function () {
         config(['acme.cortex.tags' => ['shop', 'demo']]);
 
-        expect(app(ToolRegistry::class)->tagsFor('echo-acme-tool'))->toBe(['demo', 'shop']);
+        expect(app(ToolRegistry::class)->tagsFor('acme__echo-acme-tool'))->toBe(['demo', 'shop']);
     });
 
-    it('registers only the listed tools, ignoring unknown names', function () {
+    it('registers only the listed tools, by their bare names, ignoring unknown names', function () {
         config(['acme.cortex.tools' => ['echo-acme-tool', 'no-such-tool']]);
 
         $tools = app(ToolRegistry::class);
 
-        expect($tools->has('echo-acme-tool'))->toBeTrue()
-            ->and($tools->has('probe-acme-tool'))->toBeFalse()
-            ->and($tools->has('gated-acme-tool'))->toBeFalse()
+        expect($tools->has('acme__echo-acme-tool'))->toBeTrue()
+            ->and($tools->has('acme__probe-acme-tool'))->toBeFalse()
+            ->and($tools->has('acme__gated-acme-tool'))->toBeFalse()
+            ->and($tools->has('acme__no-such-tool'))->toBeFalse()
             ->and($tools->has('no-such-tool'))->toBeFalse();
     });
 
@@ -100,7 +117,7 @@ describe('criterion 5: the package\'s cortex keys', function () {
 
         $tools = app(ToolRegistry::class);
 
-        foreach (pulledToolNames(AcmeServer::TOOLS) as $name) {
+        foreach (agentToolNames('acme', AcmeServer::TOOLS) as $name) {
             expect($tools->has($name))->toBeTrue();
         }
     });
@@ -108,7 +125,7 @@ describe('criterion 5: the package\'s cortex keys', function () {
     it('registers no tool for an empty list, and still registers the server', function () {
         config(['acme.cortex.tools' => []]);
 
-        expect(array_intersect(app(ToolRegistry::class)->names(), pulledToolNames(AcmeServer::TOOLS)))->toBe([])
+        expect(array_intersect(app(ToolRegistry::class)->names(), agentToolNames('acme', AcmeServer::TOOLS)))->toBe([])
             ->and(app(McpServerRegistry::class)->get('acme'))->toBe(AcmeServer::class);
     });
 
@@ -117,7 +134,7 @@ describe('criterion 5: the package\'s cortex keys', function () {
 
         $tools = app(ToolRegistry::class);
 
-        foreach (pulledToolNames(AcmeServer::TOOLS) as $name) {
+        foreach (agentToolNames('acme', AcmeServer::TOOLS) as $name) {
             expect($tools->has($name))->toBeTrue();
         }
     })->with([
@@ -129,21 +146,22 @@ describe('criterion 5: the package\'s cortex keys', function () {
 
     it('reads the config when the registries are first resolved', function () {
         expect(app(McpServerRegistry::class)->has('acme'))->toBeTrue()
-            ->and(app(ToolRegistry::class)->has('probe-acme-tool'))->toBeTrue();
+            ->and(app(ToolRegistry::class)->has('acme__probe-acme-tool'))->toBeTrue();
 
         config(['acme.cortex.server' => 'widgets', 'acme.cortex.tools' => ['echo-acme-tool']]);
 
         // The resolved registries keep what they read.
         expect(app(McpServerRegistry::class)->has('acme'))->toBeTrue()
             ->and(app(McpServerRegistry::class)->has('widgets'))->toBeFalse()
-            ->and(app(ToolRegistry::class)->has('probe-acme-tool'))->toBeTrue();
+            ->and(app(ToolRegistry::class)->has('acme__probe-acme-tool'))->toBeTrue();
 
         forgetPullRegistries();
 
         expect(app(McpServerRegistry::class)->has('acme'))->toBeFalse()
             ->and(app(McpServerRegistry::class)->get('widgets'))->toBe(AcmeServer::class)
-            ->and(app(ToolRegistry::class)->has('probe-acme-tool'))->toBeFalse()
-            ->and(app(ToolRegistry::class)->has('echo-acme-tool'))->toBeTrue();
+            ->and(app(ToolRegistry::class)->has('acme__probe-acme-tool'))->toBeFalse()
+            // The prefix is the package key, not the renamed server.
+            ->and(app(ToolRegistry::class)->has('acme__echo-acme-tool'))->toBeTrue();
     });
 });
 
@@ -153,7 +171,7 @@ describe('criterion 6: switched off', function () {
 
         expect(app(McpServerRegistry::class)->has('acme'))->toBeFalse();
 
-        foreach (pulledToolNames(AcmeServer::TOOLS) as $name) {
+        foreach (agentToolNames('acme', AcmeServer::TOOLS) as $name) {
             expect(app(ToolRegistry::class)->has($name))->toBeFalse();
         }
 
@@ -188,8 +206,9 @@ describe('criterion 7: packages registered later', function () {
 
         expect($servers->get('beta'))->toBe(BetaServer::class)
             ->and(Cortex::packages()->for('beta')->active())->toBeTrue()
-            // Acme registered first, so its tool keeps the shared name.
-            ->and($tools->has('echo-acme-tool'))->toBeTrue();
+            ->and($tools->has('acme__echo-acme-tool'))->toBeTrue()
+            ->and($tools->has('beta__echo-acme-tool'))->toBeTrue()
+            ->and($tools->has('beta__list-things-tool'))->toBeTrue();
     });
 
     it('adds a package once however often it is added', function () {
@@ -205,7 +224,7 @@ describe('criterion 7: packages registered later', function () {
         $integrations->add($acme);
 
         expect(array_count_values($servers->names())['acme'])->toBe(1)
-            ->and(array_count_values($tools->names())['echo-acme-tool'])->toBe(1)
+            ->and(array_count_values($tools->names())['acme__echo-acme-tool'])->toBe(1)
             ->and(array_filter($integrations->all(), fn (PackageIntegration $integration): bool => $integration->serverName() === 'acme'))->toHaveCount(1)
             ->and($integrations->skipped())->toBe([]);
     });
@@ -224,39 +243,39 @@ describe('criterion 8: names already taken', function () {
             && ($context['package'] ?? null) === 'acme')->once();
     });
 
-    it('keeps a tool registered through cortex.tools', function () {
+    it('keeps a tool registered through cortex.tools under the package tool\'s name', function () {
         Log::spy();
-        config(['cortex.tools' => ['echo-acme-tool' => EchoTool::class]]);
+        config(['cortex.tools' => ['acme__echo-acme-tool' => EchoTool::class]]);
 
         expect(app(ToolRegistry::class)->summaries()[0]['class'] ?? null)->toBe(EchoTool::class)
-            ->and(Cortex::packages()->skipped())->toBe([['kind' => 'tool', 'name' => 'echo-acme-tool', 'package' => 'acme']]);
+            ->and(Cortex::packages()->skipped())->toBe([['kind' => 'tool', 'name' => 'acme__echo-acme-tool', 'package' => 'acme']]);
 
-        Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context = []): bool => str_contains($message, '[echo-acme-tool]')
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context = []): bool => str_contains($message, '[acme__echo-acme-tool]')
             && ($context['kind'] ?? null) === 'tool'
             && ($context['package'] ?? null) === 'acme')->once();
     });
 
     it('keeps a server and a tool registered at runtime', function () {
         app(McpServerRegistry::class)->register('acme', EchoServer::class);
-        app(ToolRegistry::class)->register('echo-acme-tool', EchoTool::class);
+        app(ToolRegistry::class)->register('acme__echo-acme-tool', EchoTool::class);
 
-        $summary = collect(app(ToolRegistry::class)->summaries())->firstWhere('name', 'echo-acme-tool');
+        $summary = collect(app(ToolRegistry::class)->summaries())->firstWhere('name', 'acme__echo-acme-tool');
 
         expect(app(McpServerRegistry::class)->get('acme'))->toBe(EchoServer::class)
             ->and($summary['class'] ?? null)->toBe(EchoTool::class)
             ->and(Cortex::packages()->skipped())->toEqualCanonicalizing([
                 ['kind' => 'server', 'name' => 'acme', 'package' => 'acme'],
-                ['kind' => 'tool', 'name' => 'echo-acme-tool', 'package' => 'acme'],
+                ['kind' => 'tool', 'name' => 'acme__echo-acme-tool', 'package' => 'acme'],
             ]);
     });
 
     it('reports each skipped registration once', function () {
         Log::spy();
-        config(['cortex.tools' => ['echo-acme-tool' => EchoTool::class]]);
+        config(['cortex.tools' => ['acme__echo-acme-tool' => EchoTool::class]]);
 
         $tools = app(ToolRegistry::class);
         $tools->names();
-        $tools->has('echo-acme-tool');
+        $tools->has('acme__echo-acme-tool');
         $tools->summaries();
 
         expect(Cortex::packages()->skipped())->toHaveCount(1);
@@ -264,22 +283,33 @@ describe('criterion 8: names already taken', function () {
         Log::shouldHaveReceived('warning')->once();
     });
 
-    it('serves a published description only to the registration that won', function () {
-        $this->app->register(BetaServiceProvider::class);
+    it('serves no description to a package tool that lost its name', function () {
+        config(['cortex.tools' => ['acme__echo-acme-tool' => EchoTool::class]]);
 
-        app(CreateToolDescriptionVersionAction::class)->execute('echo-acme-tool', new CreateToolDescriptionVersionData(content: 'Published for Acme.', publish: true));
+        app(CreateToolDescriptionVersionAction::class)->execute('echo-acme-tool', new CreateToolDescriptionVersionData(content: 'Published for echo.', publish: true));
         app()->forgetScopedInstances();
 
-        $summary = collect(app(ToolRegistry::class)->summaries())->firstWhere('name', 'echo-acme-tool');
+        expect(Cortex::packages()->for('acme')->description('echo-acme-tool'))->toBeNull()
+            ->and(app(EchoAcmeTool::class)->description())->toBe('Echoes back the given message for Acme.');
+    });
 
-        expect($summary['class'] ?? null)->toBe(EchoAcmeTool::class)
-            ->and(Cortex::packages()->skipped())->toBe([['kind' => 'tool', 'name' => 'echo-acme-tool', 'package' => 'beta']])
-            ->and((string) app(ToolRegistry::class)->get('echo-acme-tool')->description())->toBe('Published for Acme.')
-            ->and(app(EchoAcmeTool::class)->description())->toBe('Published for Acme.')
-            ->and(app(BetaEchoAcmeTool::class)->description())->toBe('Echoes back the given message for Beta.')
-            ->and(app(BetaEchoAcmeTool::class)->toArray()['description'])->toBe('Echoes back the given message for Beta.')
-            ->and(Cortex::packages()->for('beta')->description('echo-acme-tool'))->toBeNull()
-            ->and(Cortex::packages()->for('acme')->description('echo-acme-tool'))->toBe('Published for Acme.');
+    it('registers two packages\' tools sharing a name side by side (D-014)', function () {
+        $this->app->register(BetaServiceProvider::class);
+
+        app(CreateToolDescriptionVersionAction::class)->execute('echo-acme-tool', new CreateToolDescriptionVersionData(content: 'Published for echo-acme-tool.', publish: true));
+        app()->forgetScopedInstances();
+
+        $classes = array_column(app(ToolRegistry::class)->summaries(), 'class', 'name');
+
+        // Overrides stay keyed by the bare tool name, so each package's tool
+        // of that name is served the one published under it.
+        expect($classes['acme__echo-acme-tool'] ?? null)->toBe(EchoAcmeTool::class)
+            ->and($classes['beta__echo-acme-tool'] ?? null)->toBe(BetaEchoAcmeTool::class)
+            ->and(Cortex::packages()->skipped())->toBe([])
+            ->and((string) app(ToolRegistry::class)->get('acme__echo-acme-tool')->description())->toBe('Published for echo-acme-tool.')
+            ->and((string) app(ToolRegistry::class)->get('beta__echo-acme-tool')->description())->toBe('Published for echo-acme-tool.')
+            ->and(Cortex::packages()->for('acme')->description('echo-acme-tool'))->toBe('Published for echo-acme-tool.')
+            ->and(Cortex::packages()->for('beta')->description('echo-acme-tool'))->toBe('Published for echo-acme-tool.');
     });
 });
 
@@ -291,7 +321,7 @@ describe('criterion 9: Cortex\'s own package', function () {
             ->and(Cortex::packages()->for('cortex')->tools())->toBe([])
             ->and(Cortex::packages()->skipped())->toBe([]);
 
-        foreach (pulledToolNames(CortexServer::TOOLS) as $name) {
+        foreach ([...pulledToolNames(CortexServer::TOOLS), ...agentToolNames('cortex', CortexServer::TOOLS)] as $name) {
             expect($tools->has($name))->toBeFalse();
         }
     });
@@ -305,10 +335,10 @@ describe('criterion 10: tools hooked onto the server', function () {
 
         $tools = app(ToolRegistry::class);
 
-        expect($tools->has('hooked-acme-tool'))->toBeTrue()
-            ->and($tools->has('hooked-instance-tool'))->toBeTrue()
-            ->and($tools->tagsFor('hooked-instance-tool'))->toBe(['acme'])
-            ->and((string) $tools->get('hooked-instance-tool')->description())->toBe('A tool hooked onto another package\'s server.');
+        expect($tools->has('acme__hooked-acme-tool'))->toBeTrue()
+            ->and($tools->has('acme__hooked-instance-tool'))->toBeTrue()
+            ->and($tools->tagsFor('acme__hooked-instance-tool'))->toBe(['acme'])
+            ->and((string) $tools->get('acme__hooked-instance-tool')->description())->toBe('A tool hooked onto another package\'s server.');
     });
 
     it('applies the package\'s tool list to hooked tools', function () {
@@ -320,27 +350,28 @@ describe('criterion 10: tools hooked onto the server', function () {
 
         $tools = app(ToolRegistry::class);
 
-        expect($tools->has('hooked-instance-tool'))->toBeTrue()
-            ->and($tools->has('hooked-acme-tool'))->toBeFalse()
-            ->and($tools->has('echo-acme-tool'))->toBeFalse();
+        expect($tools->has('acme__hooked-instance-tool'))->toBeTrue()
+            ->and($tools->has('acme__hooked-acme-tool'))->toBeFalse()
+            ->and($tools->has('acme__echo-acme-tool'))->toBeFalse();
     });
 
     it('registers a tool hooked on after both registries were resolved', function () {
         $tools = app(ToolRegistry::class);
         app(McpServerRegistry::class)->names();
 
-        expect($tools->has('hooked-acme-tool'))->toBeFalse();
+        expect($tools->has('acme__hooked-acme-tool'))->toBeFalse();
 
         app(McpHooks::class)->tools(fn (Package $package): array => $package->key === 'acme' ? [HookedAcmeTool::class] : []);
 
-        expect($tools->has('hooked-acme-tool'))->toBeTrue()
-            ->and($tools->tagsFor('hooked-acme-tool'))->toBe(['acme']);
+        expect($tools->has('acme__hooked-acme-tool'))->toBeTrue()
+            ->and($tools->tagsFor('acme__hooked-acme-tool'))->toBe(['acme']);
     });
 
     it('offers Keen\'s history tool for the package when Keen serves it', function () {
         config(['keen.history.mcp' => true]);
 
-        expect(app(ToolRegistry::class)->has('list-acme-history-tool'))->toBeTrue()
-            ->and(app(ToolRegistry::class)->has('list-cortex-history-tool'))->toBeFalse();
+        expect(app(ToolRegistry::class)->has('acme__list-acme-history-tool'))->toBeTrue()
+            ->and(app(ToolRegistry::class)->has('list-cortex-history-tool'))->toBeFalse()
+            ->and(app(ToolRegistry::class)->has('cortex__list-cortex-history-tool'))->toBeFalse();
     });
 });

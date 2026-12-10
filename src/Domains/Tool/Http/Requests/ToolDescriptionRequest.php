@@ -4,25 +4,28 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Cortex\Domains\Tool\Http\Requests;
 
+use RefactorCircus\Cortex\Domains\Integration\Services\PackageIntegrations;
 use RefactorCircus\Cortex\Domains\Tool\Models\ToolDescriptionModel;
 use RefactorCircus\Cortex\Domains\Tool\Models\ToolDescriptionVersionModel;
-use RefactorCircus\Cortex\Domains\Tool\Services\ToolRegistry;
 use RefactorCircus\Cortex\Http\Request;
 
 abstract class ToolDescriptionRequest extends Request
 {
     /**
-     * The registered tool name from the route, verified against the registry.
+     * The name the route's tool keeps its override under, verified against
+     * the registry: a registered tool's own name, or for a suite package's
+     * tool its bare name, given bare or as agents see it (`{key}__{tool}`).
      */
     protected function tool(): string
     {
         $tool = $this->route('tool');
+        $name = is_string($tool) ? app(PackageIntegrations::class)->overrideName($tool) : null;
 
-        if (! is_string($tool) || ! app(ToolRegistry::class)->has($tool)) {
+        if ($name === null) {
             abort(404);
         }
 
-        return $tool;
+        return $name;
     }
 
     protected function description(): ToolDescriptionModel

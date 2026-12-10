@@ -13,7 +13,6 @@ use Laravel\Ai\Tools\ToolNameResolver;
 use RefactorCircus\Cortex\Domains\Integration\Services\PackageIntegrations;
 use RefactorCircus\Cortex\Domains\Tool\Actions\RecordAgentToolCallAction;
 use RefactorCircus\Cortex\Domains\Tool\Data\RecordAgentToolCallData;
-use RefactorCircus\Keystone\Packages\PackageRegistry;
 use RefactorCircus\Keystone\Support\Surface;
 use Throwable;
 
@@ -211,7 +210,7 @@ final class AgentToolCalls
      */
     private function resolve(ToolRegistry $registry): void
     {
-        $classes = null;
+        $integrations = $this->container->make(PackageIntegrations::class);
 
         foreach ($registry->names() as $name) {
             if (array_key_exists($name, $this->resolved)) {
@@ -227,28 +226,9 @@ final class AgentToolCalls
                 continue;
             }
 
-            $classes ??= array_column($registry->summaries(), 'class', 'name');
-
-            $this->registered[$this->resolved[$name]] ??= ['tool' => $name, 'package' => $this->owner($name, $classes[$name] ?? null)];
+            // A suite package's tool names its package; a tool registered
+            // through config or at runtime names none.
+            $this->registered[$this->resolved[$name]] ??= ['tool' => $name, 'package' => $integrations->registered($name)['package'] ?? null];
         }
-    }
-
-    /**
-     * The key of the suite package whose tool the registration is, or null
-     * for a tool registered through config or at runtime.
-     */
-    private function owner(string $name, ?string $class): ?string
-    {
-        $integrations = $this->container->make(PackageIntegrations::class);
-
-        foreach ($this->container->make(PackageRegistry::class)->all() as $package) {
-            foreach ($integrations->find($package)?->tools() ?? [] as $tool) {
-                if ((is_string($tool) ? $tool : $tool::class) === $class && $integrations->toolName($tool) === $name) {
-                    return $package->key;
-                }
-            }
-        }
-
-        return null;
     }
 }

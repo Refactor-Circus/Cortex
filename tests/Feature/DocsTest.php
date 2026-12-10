@@ -530,6 +530,36 @@ describe('UPGRADE.md', function (): void {
         'WithoutCortexTest' => ['`WithoutCortexTest`'],
         'ConfigShape' => ['`ConfigShape`'],
     ]);
+
+    it('names the agent-facing package tool names (D-014)', function (string $phrase): void {
+        expect(markdownSection(packageDocument('UPGRADE.md'), 'Upgrading to 3.0 from 2.x'))->toContain($phrase);
+    })->with([
+        'the pattern' => ['`{key}__{tool}`'],
+        'an example' => ['billing__list-invoices-tool'],
+        'stored agent tool lists' => ['virtual agent'],
+        'bare names kept' => ['bare'],
+    ]);
+});
+
+describe('Namespaced package tools (D-014)', function (): void {
+    it('the README documents the agent-facing names', function (string $phrase): void {
+        expect(markdownSection(packageDocument('README.md'), 'Suite packages'))->toContain($phrase);
+    })->with([
+        'the pattern' => ['`{key}__{tool}`'],
+        'an example' => ['billing__list-invoices-tool'],
+        'both registered' => ['neither is skipped'],
+        'bare names on the package server' => ['bare names'],
+        'direct tools keep their names' => ['keep their names'],
+        'the name rules' => ['64 characters'],
+    ]);
+
+    it('the CHANGELOG lists the namespacing as breaking', function (): void {
+        expect(changelogSubsection(unreleasedChangelog(), 'Breaking'))->toContain('`{key}__{tool}`');
+    });
+
+    it('the Boost skill names the agent-facing pattern', function (): void {
+        expect(packageDocument('resources/boost/skills/cortex-development/SKILL.md'))->toContain('`{key}__{tool}`');
+    });
 });
 
 describe('CHANGELOG v3.0.0', function (): void {

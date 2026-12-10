@@ -239,11 +239,13 @@ Each package's own config decides, under its `cortex` section. A package whose c
 | `{key}.cortex.enabled` | `true` | Off (`false`, or `"false"` from `.env`, as with `{KEY}_CORTEX_ENABLED=false`), the package's server and tools are not registered, its tools' agent calls are neither in the `cortex` surface nor audited, and its declared instructions and descriptions are served instead of published overrides. |
 | `{key}.cortex.server` | the package key | The name the server is registered under. |
 | `{key}.cortex.tags` | `[server name]` | The tags of the package's tools. |
-| `{key}.cortex.tools` | `null` (every tool) | A list of tool names to offer. Unknown names are ignored, `[]` offers no tool (the server is still registered), and a value that is not a list of strings counts as `null`. |
+| `{key}.cortex.tools` | `null` (every tool) | A list of the package's bare tool names to offer (`list-invoices-tool`, not `billing__list-invoices-tool`). Unknown names are ignored, `[]` offers no tool (the server is still registered), and a value that is not a list of strings counts as `null`. |
 
-The registries read these keys when they are first resolved. A server or tool name already taken through `cortex.mcp.servers`, `cortex.tools` or `register()` keeps its registration: the package's is skipped, logged with `Log::warning` and listed by `Cortex::packages()->skipped()`. Cortex's own package is the exception: its server is always `cortex` and its management tools are never offered to agents.
+**Agent-facing tool names.** Every tool Cortex pulls from a suite package is registered in `Cortex::tools()` as `{key}__{tool}`: the package key, two underscores, the tool's own name. Billing's `list-invoices-tool` reaches agents as `billing__list-invoices-tool`, so two packages offering a tool of the same name (`showroom__list-channels-tool`, `impex__list-channels-tool`) are both registered and neither is skipped. The prefix is always the package key, even when `{key}.cortex.server` renames the server. `__` is used because model tool names allow only letters, digits, `_` and `-`, up to 64 characters. The package's own MCP server keeps serving the bare names, and tools registered directly (`cortex.tools`, `Cortex::tools()->register()`) and Cortex's own keep their names. Use the agent-facing name wherever Cortex asks for a registered tool name: a virtual agent's `tools`, a concrete agent's or concrete server's tool list, `GET /cortex/tools`.
 
-Published instruction overrides for a package's server and description overrides for its tools are served the way Cortex's own are, through Keystone's `McpHooks`, on the server's MCP transports and to agents alike.
+The registries read these keys when they are first resolved. A server name, or a package tool's `{key}__{tool}` name, already taken through `cortex.mcp.servers`, `cortex.tools` or `register()` keeps its registration: the package's is skipped, logged with `Log::warning` and listed by `Cortex::packages()->skipped()`. Cortex's own package is the exception: its server is always `cortex` and its management tools are never offered to agents.
+
+Published instruction overrides for a package's server and description overrides for its tools are served the way Cortex's own are, through Keystone's `McpHooks`, on the server's MCP transports and to agents alike. Description overrides for a package's tools stay keyed by the bare tool name: `/cortex/tools/{tool}/description` takes either the bare name or the agent-facing `{key}__{tool}` and stores the override under the bare name, and `Cortex::packages()->for($key)->description()` takes the bare name. Packages offering a tool of the same name therefore share the override published under it. A package tool whose bare name is also a directly registered tool's name is not served that tool's override.
 
 **The `cortex` surface.** While an agent calls a tool registered with Cortex, between laravel/ai's `InvokingTool` and its `ToolInvoked` (or `ToolFailed`), Cortex enters the `cortex` surface: `Surface::entered()` is `cortex`, so a suite package's MCP request run by the tool records `cortex` where an MCP client's records `mcp`. The surface is restored when the call ends, even when recording it fails. Calls to tools Cortex does not hold leave the surface alone. A pulled tool keeps its own policy and ability checks: through an agent it refuses a guest or a user without the ability as it does over MCP.
 
@@ -257,12 +259,12 @@ $billing = Cortex::packages()->for('billing'); // a Package or its key; an unkno
 $billing->active();                          // it has a server and billing.cortex.enabled is on
 $billing->serverName();                      // 'billing', or billing.cortex.server
 $billing->tags();                            // ['billing'], or billing.cortex.tags
-$billing->tools();                           // the tool classes (or instances) offered to agents
+$billing->tools();                           // the tool classes (or instances) offered to agents, as billing__{tool}
 $billing->instructions();                    // the published instructions override, or null
-$billing->description('list-invoices-tool'); // the published description override of one of its tools, or null
+$billing->description('list-invoices-tool'); // the published description override of one of its tools (bare name), or null
 
 Cortex::packages()->all();     // the active packages, in registration order
-Cortex::packages()->skipped(); // [['kind' => 'tool', 'name' => 'list-invoices-tool', 'package' => 'billing'], ...]
+Cortex::packages()->skipped(); // [['kind' => 'tool', 'name' => 'billing__list-invoices-tool', 'package' => 'billing'], ...]
 ```
 
 `Cortex::tools()->register()` takes a tool instance as well as a class string, as the pull does for hooked tools: `get()` returns a `Laravel\Ai\Contracts\Tool` instance as given and wraps a `Laravel\Mcp\Server\Tool` instance for agent use.

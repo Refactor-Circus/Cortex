@@ -8,6 +8,7 @@ use Laravel\Mcp\Server\Attributes\Instructions;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tool;
 use RefactorCircus\Cortex\Tests\Fixtures\Beta\Mcp\Tools\EchoAcmeTool;
+use RefactorCircus\Cortex\Tests\Fixtures\Beta\Mcp\Tools\ListThingsTool;
 use RefactorCircus\Keystone\Mcp\Server;
 
 #[Name('Beta')]
@@ -19,6 +20,7 @@ final class BetaServer extends Server
      */
     public const array TOOLS = [
         EchoAcmeTool::class,
+        ListThingsTool::class,
     ];
 
     /**
