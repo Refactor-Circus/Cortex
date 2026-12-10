@@ -1,6 +1,26 @@
 # Release Notes
 
-## [Unreleased](https://github.com/Refactor-Circus/Cortex/compare/v2.1.0...main)
+## [Unreleased](https://github.com/Refactor-Circus/Cortex/compare/v3.0.1...HEAD)
+
+### Changed
+
+- Require `laravel/mcp` `^1.3`, up from its earlier minimum: past both fixed advisories (the OAuth redirect, fixed in 1.0.1, and the client redirect SSRF, fixed in 1.2.1).
+
+### Fixed
+
+- Composer could not install any `laravel/mcp` release: Packagist lists `PKSA-88pq-9bwm-q4nh` with a version range that matches every release. `composer.json` now ignores that ID; the issue it describes was fixed in `laravel/mcp` 1.1.0 and 0.9.7.
+
+## [v3.0.1](https://github.com/Refactor-Circus/Cortex/compare/v3.0.0...v3.0.1) - 2026-12-10
+
+### Changed
+
+- Require Laravel `^13.46` (`laravel/framework`), up from `^13.35`.
+
+### Fixed
+
+- Composer could not install any Laravel 13 release: Packagist lists two advisories, `PKSA-4hy6-m98j-dz9f` and `PKSA-8qx3-n5y5-vvnd`, with version ranges that match every later release. `composer.json` now ignores those two IDs; the issues they describe were fixed in Laravel 13.27.0 and 12.1.1.
+
+## [v3.0.0](https://github.com/Refactor-Circus/Cortex/compare/v2.1.0...v3.0.0) - 2026-12-09
 
 Released as v3.0.0, a major release on Keystone 3.0 and Keen 3.0. Cortex now offers every suite package's MCP server and tools to its agents on its own, through Keystone's generic hooks, so no package calls Cortex any more. It requires Keen, records its agent runs and agent tool calls there beside its changes, and lets Keen serve its history. Follow [UPGRADE.md](UPGRADE.md), "Upgrading to 3.0 from 2.x".
 
