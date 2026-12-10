@@ -1,3 +1,3 @@
 VERDICT: PASS
 
-Round 2 changes: only build.md was touched (commit 6846baa). The generated standards index and summary are gitignored and were regenerated locally. `composer exec ringside check` now prints "ringside: check passed." No findings.
+Round 1 finding (stale openapi.json) is fixed: openapi.json, client/src/schema.d.ts (hash updated) and dist/atrium/build.json were regenerated with the keen__ prefixed tool names (D-014). Round 2 gate reports composer test passing (1036 tests). No new findings.

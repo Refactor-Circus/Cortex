@@ -1,3 +1,3 @@
 VERDICT: PASS
 
-Round 2 changed only the spec folder build.md; no code changed. ringside check now passes. No standards findings.
+Round 2 changes are regenerated artifacts only (openapi.json, client/src/schema.d.ts, dist/atrium/build.json) reflecting D-014 tool namespacing. No standards breaks.
