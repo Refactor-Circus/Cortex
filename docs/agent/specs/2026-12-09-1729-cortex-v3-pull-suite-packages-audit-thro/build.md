@@ -283,3 +283,21 @@ Finishes group 5 with D-015: a pulled package tool whose `{key}__{tool}` breaks 
 
 - The check runs when the tool registry pulls (on every read), as D-015 says ("when the tool is pulled"). `PackageIntegration::description()` asks `lost()`, which reads the registry. So for a package with a badly named tool, the `McpHooks` description callback throws too, and so does the package's own MCP server listing. That is the fail-loud behaviour chosen in D-015. The callbacks still never throw for an unknown package (criterion 11).
 - The exception answers 500 rather than the default 409, like `UnexpectedResultException`: the request did nothing wrong.
+
+## Group 5 (retry)
+
+### Found
+
+- Clean tree. Tasks 5.1 to 5.3 were already done and ticked in `8df2415` (D-014 namespacing from `e0c82b4`, D-015 `InvalidPackageToolNameException`). Nothing was left to build.
+
+### Files
+
+- This note only. No code changed.
+
+### Tests
+
+- Spot checks, not the full suite (the gate runs it): `tests/Feature/Integration` 81 passed (340 assertions), and Pint `--test` passed on `src/` and `tests/`.
+
+### Deviations and readings
+
+- None beyond those in the "Group 5" section above.
