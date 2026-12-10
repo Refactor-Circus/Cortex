@@ -331,11 +331,11 @@ function legacyCall(string $method, string $arguments = ''): string
 }
 
 /**
- * The CHANGELOG's `[Unreleased]` section.
+ * The CHANGELOG's `[v3.0.0]` section.
  */
 function unreleasedChangelog(): string
 {
-    return changelogRelease('Unreleased');
+    return changelogRelease('v3.0.0');
 }
 
 /**
