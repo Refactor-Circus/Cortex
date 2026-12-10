@@ -301,3 +301,18 @@ Finishes group 5 with D-015: a pulled package tool whose `{key}__{tool}` breaks 
 ### Deviations and readings
 
 - None beyond those in the "Group 5" section above.
+
+## Rework round 1
+
+### Fixed
+
+- Blocker (gate): `openapi.json` was stale. The workbench's Keen tools are now namespaced (D-014), so the tool enum reads `keen__list-audit-entries-tool`, `keen__show-audit-entry-tool`, `keen__record-audit-event-tool` and `keen__list-audited-packages-tool`. Ran `composer client:generate`, which re-exported `openapi.json` and regenerated `client/src/schema.d.ts` (typecheck passed).
+- Follow-on: the Atrium build hashes `client/src`, so the new client made `dist/atrium` stale (`AtriumModuleTest` "was built from the sources as they are now"). Rebuilt it with `npm --prefix atrium run build` (`pnpm` is not installed here; the script is the same `vite build`). Only `dist/atrium/build.json`'s source hash changed; the bundles came out the same.
+
+### Files
+
+- `openapi.json`, `client/src/schema.d.ts`, `dist/atrium/build.json`, this note.
+
+### Tests
+
+- `composer test:unit`: 1036 passed (3788 assertions).

@@ -2465,10 +2465,10 @@
                                 "create-ticket",
                                 "check-inventory",
                                 "current-time",
-                                "list-audit-entries-tool",
-                                "show-audit-entry-tool",
-                                "record-audit-event-tool",
-                                "list-audited-packages-tool"
+                                "keen__list-audit-entries-tool",
+                                "keen__show-audit-entry-tool",
+                                "keen__record-audit-event-tool",
+                                "keen__list-audited-packages-tool"
                             ]
                         }
                     },
@@ -2666,10 +2666,10 @@
                                 "create-ticket",
                                 "check-inventory",
                                 "current-time",
-                                "list-audit-entries-tool",
-                                "show-audit-entry-tool",
-                                "record-audit-event-tool",
-                                "list-audited-packages-tool"
+                                "keen__list-audit-entries-tool",
+                                "keen__show-audit-entry-tool",
+                                "keen__record-audit-event-tool",
+                                "keen__list-audited-packages-tool"
                             ]
                         }
                     },
