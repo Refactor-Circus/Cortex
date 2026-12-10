@@ -13,4 +13,5 @@ review_passes: 1
 runs:
   - { workflow: ring-master-factory, run_id: wf_184a4f07-25f, result: needs-decision, stage: build, date: 2026-12-09 }
   - { workflow: ring-master-factory, run_id: wf_c0a1eb94-7e9, result: approved, round: 2, date: 2026-12-09 }
+  - { workflow: ring-master-factory, run_id: wf_1bc3d1ba-d45, result: needs-decision, round: 0, date: 2026-12-09 }
 pr: https://github.com/Refactor-Circus/Cortex/pull/24

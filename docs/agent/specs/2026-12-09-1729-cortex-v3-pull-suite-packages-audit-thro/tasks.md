@@ -60,6 +60,6 @@ depends on: 4
 files: src/, tests/, config/cortex.php, README.md, UPGRADE.md, CHANGELOG.md, resources/boost/, openapi.json, client/
 criteria: 34
 
-- [ ] 5.1 Write tests: two fixture packages offering `list-things-tool` both land in the ToolRegistry as `alpha__list-things-tool` and `beta__list-things-tool`, neither skipped; a name over 64 characters or with invalid characters is handled per the design; `{key}.cortex.tools` and published overrides still match bare names; directly registered tools keep their names; existing Cortex tests that expect bare package tool names are updated.
+- [ ] 5.1 Write tests: two fixture packages offering `list-things-tool` both land in the ToolRegistry as `alpha__list-things-tool` and `beta__list-things-tool`, neither skipped; a `{key}__{tool}` name over 64 characters or with characters other than letters, digits, `_` and `-` throws a `CortexException` naming the package, tool and rule (D-015); `{key}.cortex.tools` and published overrides still match bare names; directly registered tools keep their names; existing Cortex tests that expect bare package tool names are updated.
 - [ ] 5.2 Implement the namespacing in PackageIntegrations (registration, `lost()`, skipped reporting, override lookup) and document it in README, UPGRADE.md and CHANGELOG.
 - [ ] 5.3 Run vendor/bin/pest; all green.

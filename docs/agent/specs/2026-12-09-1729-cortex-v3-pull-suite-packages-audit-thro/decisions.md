@@ -83,3 +83,9 @@
 - Rationale: user chose the root fix: 8 names already collide across Impex, Showroom, Roster and Polycart (channels, start-import/export, list-members), and Cortex silently dropped the later package's tools.
 - Date: 2026-12-09
 - Raised by: build (Showroom v3, cross-package)
+
+## D-015: What does Cortex do with a pulled package tool whose `{key}__{tool}` name is over 64 characters or has characters other than letters, digits, `_` and `-`?
+- Choice: Throw a `CortexException` when the tool is pulled, naming the package, the tool and the rule, so the package author must fix the name. No sanitizing, no silent skip.
+- Rationale: user chose to fail loud rather than skip or invent a name.
+- Date: 2026-12-09
+- Raised by: build (group 5)
