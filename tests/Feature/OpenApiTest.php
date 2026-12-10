@@ -98,8 +98,16 @@ it('matches a fresh export of the workbench', function (): void {
     }
 });
 
-it('documents version 2.1.0', function (): void {
-    expect(openApiJson('openapi.json')['info']['version'])->toBe('2.1.0');
+it('documents version 3.0.0', function (): void {
+    expect(openApiJson('openapi.json')['info']['version'])->toBe('3.0.0');
+});
+
+it('documents the history route Keen serves for Cortex', function (): void {
+    /** @var array<string, array<string, mixed>> $paths */
+    $paths = openApiJson('openapi.json')['paths'];
+
+    expect($paths)->toHaveKey('/history')
+        ->and($paths['/history'])->toHaveKey('get');
 });
 
 it('documents every cortex route and no other', function (): void {

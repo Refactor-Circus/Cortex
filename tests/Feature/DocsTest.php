@@ -313,3 +313,288 @@ describe('local standards', function (): void {
             ->toContain('`AiServiceProvider`, `McpServiceProvider`, then `CortexServiceProvider`');
     });
 });
+
+/*
+ * Cortex v3 (AC 23, 24, 26, 27): Cortex pulls every suite package, requires
+ * Keen, audits agent runs and agent tool calls through it, and lets Keen serve
+ * its history. The README, the Boost skill, AGENTS.md, the local standards,
+ * the config's audit banner, UPGRADE.md and the CHANGELOG say so.
+ */
+
+/**
+ * A call the docs name, such as Keystone 2's registerCortex, built here so this file
+ * does not itself hold the calls tests/Arch/NoLegacyReferencesTest forbids.
+ */
+function legacyCall(string $method, string $arguments = ''): string
+{
+    return $method.'('.$arguments.')';
+}
+
+/**
+ * The CHANGELOG's `[Unreleased]` section.
+ */
+function unreleasedChangelog(): string
+{
+    return changelogRelease('Unreleased');
+}
+
+/**
+ * A `### Heading` subsection of a CHANGELOG release, up to the next one.
+ */
+function changelogSubsection(string $release, string $heading): string
+{
+    $found = preg_match('/^### '.preg_quote($heading, '/').'[ \t]*$.*?(?=^### |\z)/ms', $release, $matches);
+
+    expect($found)->toBe(1, "The release has no \"### {$heading}\" subsection.");
+
+    return $matches[0];
+}
+
+describe('Cortex v3 README', function (): void {
+    it('has a Suite packages section with the pull, the per-package keys, the surface and Cortex::packages()', function (string $phrase): void {
+        expect(markdownSection(packageDocument('README.md'), 'Suite packages'))->toContain($phrase);
+    })->with([
+        'the pull' => ['PackageRegistry'],
+        'enabled key' => ['`{key}.cortex.enabled`'],
+        'server key' => ['`{key}.cortex.server`'],
+        'tags key' => ['`{key}.cortex.tags`'],
+        'tools key' => ['`{key}.cortex.tools`'],
+        'enabled by default' => ['on by default'],
+        'the env switch' => ['{KEY}_CORTEX_ENABLED=false'],
+        'the cortex surface' => ['`cortex` surface'],
+        'the surface read' => ['Surface::entered()'],
+        'the public API' => ['Cortex::packages()'],
+        'one package' => ['Cortex::packages()->for('],
+        'the skipped registrations' => ['skipped()'],
+        'hooked tools' => ['McpHooks::tools()'],
+    ]);
+
+    it('says Cortex requires Keen', function (): void {
+        expect(markdownSection(packageDocument('README.md'), 'Installation'))
+            ->toContain('Cortex requires [refactor-circus/keen]')
+            ->toContain("Keen's migrations");
+    });
+
+    it('documents the audit entries of agent runs and agent tool calls', function (string $phrase): void {
+        expect(markdownSection(packageDocument('README.md'), 'Auditing'))->toContain($phrase);
+    })->with([
+        'tool call action' => ['`agent_tool_call.recorded`'],
+        'virtual run action' => ['`virtual_agent.ran`'],
+        'concrete run action' => ['`concrete_agent.ran`'],
+        'tool call context' => ['`argument_keys`'],
+        'tool call duration' => ['`duration_ms`'],
+        'tool call invocation' => ['`tool_invocation_id`'],
+        'usage' => ['`prompt_tokens`'],
+        'what is never recorded' => ['argument values'],
+        'the volume switch' => ['keen.ignore'],
+        'the off switch' => ['cortex.audit.enabled'],
+        'failed writes' => ['reported'],
+    ]);
+
+    it('says the history route and tool come from Keen', function (): void {
+        $auditing = markdownSection(packageDocument('README.md'), 'Auditing');
+
+        expect($auditing)->toContain('`GET /cortex/history`')
+            ->toContain('served by Keen')
+            ->toContain("Keen's history tool");
+    });
+
+    it('no longer names the removed integration or says history needs Keen installed', function (string $phrase): void {
+        expect(packageDocument('README.md'))->not->toContain($phrase);
+    })->with([
+        'registerCortex' => [legacyCall('registerCortex')],
+        'the old history tool' => ['list-cortex-history-tool'],
+        'loadHistoryRoutes' => [legacyCall('loadHistoryRoutes')],
+        'history until installed' => ['404 until an audit log'],
+        'keen installed' => ['refactor-circus/keen installed'],
+        'keen is installed' => ['refactor-circus/keen is installed'],
+    ]);
+});
+
+describe('Cortex v3 Boost skill, AGENTS.md and local standards', function (): void {
+    it('the Boost skill says the same as the README', function (string $phrase): void {
+        expect(packageDocument('resources/boost/skills/cortex-development/SKILL.md'))->toContain($phrase);
+    })->with([
+        'keen required' => ['refactor-circus/keen'],
+        'per-package switch' => ['`{key}.cortex.enabled`'],
+        'per-package tools' => ['`{key}.cortex.tools`'],
+        'public API' => ['Cortex::packages()'],
+        'surface' => ['`cortex` surface'],
+        'tool call entries' => ['`agent_tool_call.recorded`'],
+        'run entries' => ['`virtual_agent.ran`'],
+        'history from keen' => ["Keen's history tool"],
+    ]);
+
+    it('the Boost skill no longer names the removed integration', function (string $phrase): void {
+        expect(packageDocument('resources/boost/skills/cortex-development/SKILL.md'))->not->toContain($phrase);
+    })->with([legacyCall('registerCortex'), 'list-cortex-history-tool', legacyCall('loadHistoryRoutes'), 'ListCortexHistoryTool']);
+
+    it('AGENTS.md describes the pull and Keen in its Keystone section', function (string $phrase): void {
+        expect(markdownSection(packageDocument('AGENTS.md'), 'Keystone'))->toContain($phrase);
+    })->with([
+        'keen history rule' => ["Keen::authorizeHistory('cortex'"],
+        'the pull' => ['PackageRegistry::each()'],
+        'the hooks' => ['McpHooks'],
+        'the domain' => ['`Integration`'],
+        'the listener' => ['AgentToolCalls'],
+        'the labels' => ['AuditHooks::label()'],
+    ]);
+
+    it('AGENTS.md no longer names the removed history pieces', function (string $phrase): void {
+        expect(packageDocument('AGENTS.md'))->not->toContain($phrase);
+    })->with(['ListCortexHistoryTool', legacyCall('loadHistoryRoutes'), "Keystone's `Package::audits()`"]);
+
+    it('domains.md lists the Integration domain and no longer the history tool or route', function (): void {
+        $domains = packageDocument('docs/agent/standards/cortex/domains.md');
+
+        expect($domains)->toContain('`Integration`')
+            ->toContain('PackageIntegrations')
+            ->toContain('PackageIntegration')
+            ->not->toContain('ListCortexHistoryTool')
+            ->not->toContain(legacyCall('loadHistoryRoutes'));
+    });
+
+    it('the MCP tools and optional surfaces standards take the history from Keen', function (string $standard): void {
+        expect(packageDocument("docs/agent/standards/cortex/{$standard}.md"))
+            ->toContain('Keen')
+            ->not->toContain('ListCortexHistoryTool')
+            ->not->toContain(legacyCall('loadHistoryRoutes'));
+    })->with(['mcp-tools', 'optional-surfaces']);
+});
+
+describe('Cortex v3 config banner', function (): void {
+    it('says what the audit section records and what off means', function (string $phrase): void {
+        expect(configBanner('audit'))->toContain($phrase);
+    })->with([
+        'keen always installed' => ['Keen is always installed'],
+        'changes' => ['every change'],
+        'agent runs' => ['agent run'],
+        'agent tool calls' => ['agent tool call'],
+        'never inputs' => ['inputs'],
+        'never responses' => ['responses'],
+        'never argument values' => ['argument values'],
+        'never recorded' => ['never'],
+        'off means no entries' => ['no entries'],
+        'off means no history' => ['no history'],
+        'the env switch' => ['CORTEX_AUDIT_ENABLED'],
+    ]);
+
+    it('no longer says the audit package may be missing', function (): void {
+        expect(configBanner('audit'))->not->toContain('Without it')
+            ->not->toContain('With the suite\'s audit package installed');
+    });
+});
+
+describe('UPGRADE.md', function (): void {
+    it('has the 3.0 guide for applications and for suite packages', function (): void {
+        $guide = markdownSection(packageDocument('UPGRADE.md'), 'Upgrading to 3.0 from 2.x');
+
+        expect(markdownSection($guide, 'Applications'))->not->toBeEmpty()
+            ->and(markdownSection($guide, 'Suite packages'))->toContain('| 2.x | 3.0 |');
+    });
+
+    it('lists the application steps', function (string $phrase): void {
+        $guide = markdownSection(packageDocument('UPGRADE.md'), 'Upgrading to 3.0 from 2.x');
+
+        expect(markdownSection($guide, 'Applications'))->toContain($phrase);
+    })->with([
+        'require' => ['composer require refactor-circus/cortex:^3.0'],
+        'keen migrations' => ["Run Keen's migrations"],
+        'pulled by default' => ['{KEY}_CORTEX_ENABLED=false'],
+        'never called registerCortex' => [legacyCall('registerCortex')],
+        'new entries' => ['`agent_tool_call.recorded`'],
+        'run entries' => ['`concrete_agent.ran`'],
+        'ignore' => ['keen.ignore'],
+        'off switch' => ['cortex.audit.enabled'],
+        'old history tool' => ['list-cortex-history-tool'],
+        'route unchanged' => ['GET /cortex/history'],
+        'history kept (D-012)' => ['history is kept'],
+        'no data migration (D-012)' => ['no data migration'],
+        'failed writes reported (D-009)' => ['reported'],
+        'failed writes lost (D-009)' => ['the entry is lost'],
+    ]);
+
+    it('carries the suite packages table', function (string $phrase): void {
+        $guide = markdownSection(packageDocument('UPGRADE.md'), 'Upgrading to 3.0 from 2.x');
+
+        expect(markdownSection($guide, 'Suite packages'))->toContain($phrase);
+    })->with([
+        'registerCortex' => ['`$this->'.legacyCall('registerCortex').'`'],
+        'require' => ['`refactor-circus/cortex` in `require`'],
+        'config keys' => ['`{key}.cortex.{enabled,server,tools,tags}`'],
+        'integration lookup' => ['`CortexIntegration::for($package)`'],
+        'its replacement' => ['`Cortex::packages()->for($package)`'],
+        'withoutHistory' => ['`Server::'.legacyCall('withoutHistory', 'XServer::TOOLS').'`'],
+        'history tool assertion' => ['list-{key}-history-tool'],
+        'agent call test' => ['`InvokingTool`'],
+        'WithoutCortexTest' => ['`WithoutCortexTest`'],
+        'ConfigShape' => ['`ConfigShape`'],
+    ]);
+
+    it('names the agent-facing package tool names (D-014)', function (string $phrase): void {
+        expect(markdownSection(packageDocument('UPGRADE.md'), 'Upgrading to 3.0 from 2.x'))->toContain($phrase);
+    })->with([
+        'the pattern' => ['`{key}__{tool}`'],
+        'an example' => ['billing__list-invoices-tool'],
+        'stored agent tool lists' => ['virtual agent'],
+        'bare names kept' => ['bare'],
+    ]);
+});
+
+describe('Namespaced package tools (D-014)', function (): void {
+    it('the README documents the agent-facing names', function (string $phrase): void {
+        expect(markdownSection(packageDocument('README.md'), 'Suite packages'))->toContain($phrase);
+    })->with([
+        'the pattern' => ['`{key}__{tool}`'],
+        'an example' => ['billing__list-invoices-tool'],
+        'both registered' => ['neither is skipped'],
+        'bare names on the package server' => ['bare names'],
+        'direct tools keep their names' => ['keep their names'],
+        'the name rules' => ['64 characters'],
+        'a name breaking them throws (D-015)' => ['`InvalidPackageToolNameException`'],
+    ]);
+
+    it('UPGRADE.md says a name breaking the rules throws (D-015)', function (): void {
+        expect(markdownSection(packageDocument('UPGRADE.md'), 'Upgrading to 3.0 from 2.x'))->toContain('`InvalidPackageToolNameException`')
+            ->toContain('64 characters');
+    });
+
+    it('the CHANGELOG lists the namespacing as breaking', function (): void {
+        expect(changelogSubsection(unreleasedChangelog(), 'Breaking'))->toContain('`{key}__{tool}`')
+            ->toContain('`InvalidPackageToolNameException`');
+    });
+
+    it('the Boost skill names the agent-facing pattern', function (): void {
+        expect(packageDocument('resources/boost/skills/cortex-development/SKILL.md'))->toContain('`{key}__{tool}`');
+    });
+});
+
+describe('CHANGELOG v3.0.0', function (): void {
+    it('states the release and points to UPGRADE.md', function (): void {
+        expect(unreleasedChangelog())->toContain('v3.0.0')
+            ->toContain('UPGRADE.md');
+    });
+
+    it('lists the breaking changes', function (string $phrase): void {
+        expect(changelogSubsection(unreleasedChangelog(), 'Breaking'))->toContain($phrase);
+    })->with([
+        'keen migrations' => ["Keen's migrations"],
+        'keystone requirement' => ['`refactor-circus/keystone` `^3.0`'],
+        'keen requirement' => ['`refactor-circus/keen` `^3.0`'],
+        'pull by default' => [legacyCall('registerCortex')],
+        'per-package switch' => ['{key}.cortex.enabled'],
+        'history tool removed' => ['ListCortexHistoryTool'],
+        'history by keen' => ['served by Keen'],
+        'new entries' => ['agent_tool_call.recorded'],
+    ]);
+
+    it('lists the additions', function (string $phrase): void {
+        expect(changelogSubsection(unreleasedChangelog(), 'Added'))->toContain($phrase);
+    })->with([
+        'packages API' => ['Cortex::packages()'],
+        'instances' => ['ToolRegistry::register()'],
+        'tool-call auditing' => ['agent_tool_call.recorded'],
+        'run auditing' => ['virtual_agent.ran'],
+        'labels' => ['labels'],
+    ]);
+});

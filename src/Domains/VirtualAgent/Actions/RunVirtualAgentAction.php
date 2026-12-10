@@ -11,6 +11,7 @@ use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentRunningActionE
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Services\AgentFactory;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class RunVirtualAgentAction extends Action
 {
@@ -22,7 +23,13 @@ final class RunVirtualAgentAction extends Action
 
         $result = $this->perform($agent, $data);
 
-        VirtualAgentRanActionEvent::dispatch($agent, $data, $result);
+        // The run is done: an audit write that fails is reported, and the
+        // caller still gets the response.
+        try {
+            VirtualAgentRanActionEvent::dispatch($agent, $data, $result);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
 
         return $result;
     }

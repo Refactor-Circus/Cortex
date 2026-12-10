@@ -12,6 +12,8 @@ use Laravel\Mcp\Server\McpServiceProvider;
 use Laravel\Passport\PassportServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
 use RefactorCircus\Cortex\CortexServiceProvider;
+use RefactorCircus\Keen\KeenServiceProvider;
+use ReflectionClass;
 use RuntimeException;
 use Workbench\App\Models\Organization;
 use Workbench\App\Models\User;
@@ -64,6 +66,8 @@ abstract class TestCase extends Orchestra
             AiServiceProvider::class,
             McpServiceProvider::class,
             PassportServiceProvider::class,
+            // Cortex requires Keen, which records its actions and serves its history.
+            KeenServiceProvider::class,
             CortexServiceProvider::class,
         ];
     }
@@ -106,6 +110,11 @@ abstract class TestCase extends Orchestra
         // availability probe would otherwise find a running local Redis and
         // leak cached publications across tests.
         $app['config']->set('cortex.cache.store', 'array');
+
+        // Cortex pulls every suite package's MCP server, Keen's too. The
+        // registry tests count Cortex's own fixtures, so leave Keen's out;
+        // tests/Feature/Integration covers the pull with fixture packages.
+        $app['config']->set('keen.cortex.enabled', false);
     }
 
     protected function defineDatabaseMigrations(): void
@@ -114,6 +123,9 @@ abstract class TestCase extends Orchestra
         $this->loadLaravelMigrations();
         $this->loadMigrationsFrom(dirname(__DIR__).'/database/migrations');
         $this->loadMigrationsFrom(dirname(__DIR__).'/workbench/database/migrations');
+
+        // Keen's audit tables, from wherever Composer installed it.
+        $this->loadMigrationsFrom(dirname((string) (new ReflectionClass(KeenServiceProvider::class))->getFileName(), 2).'/database/migrations');
     }
 
     /**

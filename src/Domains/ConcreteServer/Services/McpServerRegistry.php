@@ -12,6 +12,7 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tool as McpTool;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Exceptions\InvalidMcpServerClassException;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Exceptions\McpServerNotFoundException;
+use RefactorCircus\Cortex\Domains\Integration\Services\PackageIntegrations;
 use RefactorCircus\Cortex\Mcp\CortexServer;
 use ReflectionClass;
 
@@ -20,6 +21,11 @@ use ReflectionClass;
  * Server classes are never instantiated here (their constructor requires a
  * transport) — names, default instructions and default tools are read via
  * reflection.
+ *
+ * Cortex's own server is built in; then come the `cortex.mcp.servers` config
+ * entries, servers registered at runtime, and every suite package's server,
+ * pulled through PackageIntegrations on reads after the config entries (so a
+ * configured or runtime name wins).
  */
 final class McpServerRegistry
 {
@@ -34,6 +40,12 @@ final class McpServerRegistry
     private array $servers = [];
 
     private bool $configLoaded = false;
+
+    /**
+     * Whether the suite packages' servers are being pulled in, so the reads
+     * the pull makes do not start another.
+     */
+    private bool $pulling = false;
 
     public function __construct(private readonly Container $container) {}
 
@@ -50,7 +62,7 @@ final class McpServerRegistry
 
     public function has(string $name): bool
     {
-        $this->loadConfigServers();
+        $this->load();
 
         return array_key_exists($name, $this->servers);
     }
@@ -73,7 +85,7 @@ final class McpServerRegistry
      */
     public function nameFor(string $class): ?string
     {
-        $this->loadConfigServers();
+        $this->load();
 
         $name = array_search($class, $this->servers, true);
 
@@ -85,7 +97,7 @@ final class McpServerRegistry
      */
     public function names(): array
     {
-        $this->loadConfigServers();
+        $this->load();
 
         return array_keys($this->servers);
     }
@@ -174,6 +186,28 @@ final class McpServerRegistry
             'class' => $this->servers[$name],
             'instructions' => $overrides->for($name) ?? $this->defaultInstructions($name),
         ], $this->names());
+    }
+
+    /**
+     * Load the built-in server and the config entries once, then pull the
+     * suite packages' servers: each package once per registry, so one
+     * registered later is taken on the next read.
+     */
+    private function load(): void
+    {
+        $this->loadConfigServers();
+
+        if ($this->pulling) {
+            return;
+        }
+
+        $this->pulling = true;
+
+        try {
+            $this->container->make(PackageIntegrations::class)->registerServers($this);
+        } finally {
+            $this->pulling = false;
+        }
     }
 
     private function loadConfigServers(): void

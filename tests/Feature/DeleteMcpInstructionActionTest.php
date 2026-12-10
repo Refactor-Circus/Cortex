@@ -20,7 +20,6 @@ use RefactorCircus\Cortex\Domains\ConcreteServer\Services\McpToolOverrides;
 use RefactorCircus\Cortex\Support\Tables;
 use RefactorCircus\Cortex\Tests\Fixtures\GroupedToolsServer;
 use RefactorCircus\Keen\Domains\Audit\Models\AuditEntryModel;
-use RefactorCircus\Keen\KeenServiceProvider;
 
 beforeEach(function (): void {
     app(McpServerRegistry::class)->register('grouped', GroupedToolsServer::class);
@@ -131,10 +130,7 @@ it('deletes the versions one model at a time, firing their model events', functi
     'row removed' => [false],
 ]);
 
-it('audits the delete when Keen is installed', function (): void {
-    app()->register(KeenServiceProvider::class);
-    test()->loadMigrationsFrom(dirname(__DIR__, 2).'/vendor/refactor-circus/keen/database/migrations');
-
+it('audits the delete through Keen', function (): void {
     $instruction = deletableInstruction(['echo-mcp-tool']);
 
     deleteInstructions($instruction);
@@ -148,7 +144,7 @@ it('audits the delete when Keen is installed', function (): void {
 
     expect($entries)->toHaveCount(1)
         ->and($entries->first()?->subject_id)->toBe($instruction->getKey());
-})->skip(! class_exists(AuditEntryModel::class), 'refactor-circus/keen is not installed.');
+});
 
 it('keeps the row and its tools when a tools write lands after the action started', function (): void {
     $instruction = deletableInstruction(null);

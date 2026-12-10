@@ -1,0 +1,18 @@
+id: 2026-12-09-1729-cortex-v3-pull-suite-packages-audit-thro
+title: 'Cortex v3: pull suite packages, audit through Keen'
+status: in-review
+created: '2026-12-09 17:29'
+release: v3.0.0
+ticket: { provider: github, key: "#23", url: https://github.com/Refactor-Circus/Cortex/issues/23 }
+blocked_by: [2026-12-09-1718-keystone-v3-keep-only-generic-helpers, 2026-12-09-1728-keen-v3-own-audit-and-serve-every-packag]
+standards:
+  refactor-circus/standards:
+    version: dev-main
+    reference: a5b675396232
+review_passes: 1
+runs:
+  - { workflow: ring-master-factory, run_id: wf_184a4f07-25f, result: needs-decision, stage: build, date: 2026-12-09 }
+  - { workflow: ring-master-factory, run_id: wf_c0a1eb94-7e9, result: approved, round: 2, date: 2026-12-09 }
+  - { workflow: ring-master-factory, run_id: wf_1bc3d1ba-d45, result: needs-decision, round: 0, date: 2026-12-09 }
+  - { workflow: ring-master-factory, run_id: wf_1da90f02-0d1, result: approved, round: 2, date: 2026-12-09 }
+pr: https://github.com/Refactor-Circus/Cortex/pull/24

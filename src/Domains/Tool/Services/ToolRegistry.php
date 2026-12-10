@@ -11,14 +11,25 @@ use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Tools\McpServerTool;
 use Laravel\Ai\Tools\ToolNameResolver;
 use Laravel\Mcp\Server\Tool as McpTool;
+use RefactorCircus\Cortex\Domains\Integration\Services\PackageIntegrations;
 use RefactorCircus\Cortex\Domains\Tool\Exceptions\InvalidToolClassException;
 use RefactorCircus\Cortex\Domains\Tool\Exceptions\ToolNotFoundException;
 use RefactorCircus\Cortex\Domains\Tool\Support\DescribedTool;
+use RefactorCircus\Cortex\Domains\Tool\Support\RenamedTool;
 
+/**
+ * The tools Cortex's agents may use, by registration name: those in the
+ * `cortex.tools` config, those registered at runtime, and every suite
+ * package's MCP tools as `{key}__{tool}`, pulled through PackageIntegrations
+ * after the config entries on each read (so a configured or runtime name
+ * wins).
+ */
 final class ToolRegistry
 {
     /**
-     * @var array<string, class-string<Tool>|class-string<McpTool>>
+     * Each tool as registered: a class, or an instance kept as given.
+     *
+     * @var array<string, class-string<Tool>|class-string<McpTool>|Tool|McpTool>
      */
     private array $tools = [];
 
@@ -30,6 +41,12 @@ final class ToolRegistry
     private array $tags = [];
 
     private bool $configLoaded = false;
+
+    /**
+     * Whether the suite packages' tools are being pulled in, so the reads
+     * the pull makes do not start another.
+     */
+    private bool $pulling = false;
 
     /**
      * Each tool's resolved tags, keyed by tool name; cleared on register()
@@ -49,42 +66,63 @@ final class ToolRegistry
     public function __construct(private readonly Container $container) {}
 
     /**
+     * Register a tool class, built on each `get()`, or an instance, kept as
+     * given.
+     *
+     * @param  string|Tool|McpTool  $tool  A tool class or instance.
      * @param  list<string>  $tags  Tags to group the tool under, on top of any
      *                              derived from its namespace.
      */
-    public function register(string $name, string $class, array $tags = []): void
+    public function register(string $name, string|Tool|McpTool $tool, array $tags = []): void
     {
-        if (! is_a($class, Tool::class, true) && ! is_a($class, McpTool::class, true)) {
-            throw InvalidToolClassException::forClass($class, Tool::class.' or extend '.McpTool::class);
+        if (is_string($tool) && ! is_a($tool, Tool::class, true) && ! is_a($tool, McpTool::class, true)) {
+            throw InvalidToolClassException::forClass($tool, Tool::class.' or extend '.McpTool::class);
         }
 
         $this->loadConfigTools();
 
-        $this->tools[$name] = $class;
+        /** @var class-string<Tool>|class-string<McpTool>|Tool|McpTool $tool */
+        $this->tools[$name] = $tool;
         $this->tags[$name] = $this->normalizeTags($tags);
         $this->resolvedTags = [];
     }
 
     public function has(string $name): bool
     {
-        $this->loadConfigTools();
+        $this->load();
 
         return array_key_exists($name, $this->tools);
     }
 
+    /**
+     * The tool for an agent: an AI tool as registered (an instance as
+     * given), an MCP tool wrapped in McpServerTool, and either one carrying
+     * its published description override. A suite package's tool is named
+     * as registered (`{key}__{tool}`) and served the override published
+     * under its bare name.
+     */
     public function get(string $name): Tool
     {
         if (! $this->has($name)) {
             throw ToolNotFoundException::forName($name);
         }
 
-        $tool = $this->container->make($this->tools[$name]);
+        $entry = $this->tools[$name];
+        $tool = is_string($entry) ? $this->container->make($entry) : $entry;
 
         if (! $tool instanceof Tool) {
             $tool = new McpServerTool($tool);
         }
 
-        $override = $this->container->make(ToolDescriptionOverrides::class)->for($name);
+        $integrations = $this->container->make(PackageIntegrations::class);
+        $pulled = $integrations->registered($name);
+
+        if ($pulled === null) {
+            $override = $this->container->make(ToolDescriptionOverrides::class)->for($name);
+        } else {
+            $tool = new RenamedTool($tool, $name);
+            $override = $integrations->find($pulled['package'])?->description($pulled['tool']);
+        }
 
         return $override === null ? $tool : new DescribedTool($tool, $override);
     }
@@ -94,7 +132,7 @@ final class ToolRegistry
      */
     public function names(): array
     {
-        $this->loadConfigTools();
+        $this->load();
 
         return array_keys($this->tools);
     }
@@ -125,7 +163,7 @@ final class ToolRegistry
 
         $tags = array_values(array_unique([
             ...$this->tags[$name],
-            ...$this->namespaceTags($this->tools[$name], $patterns),
+            ...$this->namespaceTags($this->classOf($name), $patterns),
         ]));
 
         sort($tags);
@@ -157,7 +195,7 @@ final class ToolRegistry
     {
         return array_map(fn (string $name): array => [
             'name' => $name,
-            'class' => $this->tools[$name],
+            'class' => $this->classOf($name),
             'tags' => $this->tagsFor($name),
         ], $this->namesTagged($tag));
     }
@@ -172,7 +210,7 @@ final class ToolRegistry
 
             return [
                 'name' => $name,
-                'class' => $this->tools[$name],
+                'class' => $this->classOf($name),
                 'description' => (string) $tool->description(),
                 'schema' => JsonSchema::object($tool->schema(...))->toArray(),
                 'tags' => $this->tagsFor($name),
@@ -190,6 +228,39 @@ final class ToolRegistry
         return $tag === null
             ? $names
             : array_values(array_filter($names, fn (string $name): bool => in_array($tag, $this->tagsFor($name), true)));
+    }
+
+    /**
+     * The registered tool's class: as registered, or an instance's own.
+     *
+     * @return class-string<Tool>|class-string<McpTool>
+     */
+    private function classOf(string $name): string
+    {
+        $entry = $this->tools[$name];
+
+        return is_string($entry) ? $entry : $entry::class;
+    }
+
+    /**
+     * Load the config entries once, then pull the suite packages' tools,
+     * which comes back on every read for tools hooked on since.
+     */
+    private function load(): void
+    {
+        $this->loadConfigTools();
+
+        if ($this->pulling) {
+            return;
+        }
+
+        $this->pulling = true;
+
+        try {
+            $this->container->make(PackageIntegrations::class)->registerTools($this);
+        } finally {
+            $this->pulling = false;
+        }
     }
 
     private function loadConfigTools(): void

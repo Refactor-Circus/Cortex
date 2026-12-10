@@ -9,9 +9,19 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Mcp\Request as McpRequest;
+use RefactorCircus\Cortex\Domains\ConcreteAgent\Models\ConcreteAgentOverrideModel;
+use RefactorCircus\Cortex\Domains\ConcreteAgent\Models\ConcreteAgentOverrideVersionModel;
+use RefactorCircus\Cortex\Domains\ConcreteServer\Models\McpInstructionModel;
+use RefactorCircus\Cortex\Domains\ConcreteServer\Models\McpInstructionVersionModel;
 use RefactorCircus\Cortex\Domains\DomainServiceProvider;
+use RefactorCircus\Cortex\Domains\RedirectDomain\Models\RedirectDomainModel;
+use RefactorCircus\Cortex\Domains\Tool\Models\ToolDescriptionModel;
+use RefactorCircus\Cortex\Domains\Tool\Models\ToolDescriptionVersionModel;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentVersionModel;
 use RefactorCircus\Cortex\Mcp\CortexServer;
 use RefactorCircus\Cortex\Support\Authorization\CortexAbilities;
+use RefactorCircus\Keen\Audit\AuditHooks;
+use RefactorCircus\Keen\Facades\Keen;
 use RefactorCircus\Keystone\Authorization\Abilities;
 use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
 use RefactorCircus\Keystone\Packages\Package;
@@ -23,35 +33,65 @@ class CortexServiceProvider extends PackageServiceProvider
     /**
      * Describe Cortex to the shared runtime.
      *
-     * Cortex does not connect its own server to itself through
-     * `registerCortex()`: it registers its server with its own registry, and
-     * its management tools are not offered to agents.
-     *
-     * Its history follows its policies: one record's history needs `view`
-     * on it (`viewAny` on its class once it is gone), the whole history the
-     * `cortex.audit.view` ability. Guests are refused. With
-     * `cortex.authorization.enabled` off every signed-in user may read it.
+     * Cortex registers its own server with its own registry; its management
+     * tools are not offered to agents. Its history is Keen's to serve, under
+     * the rule `registerHistoryRule()` hands to `Keen::authorizeHistory()`.
      */
     protected function definition(): Package
     {
         return Package::make('cortex', __NAMESPACE__)
             ->label('Cortex')
-            ->server(CortexServer::class)
-            ->authorizeHistory(static function (?Authenticatable $user, Model|string|null $subject): bool {
-                if ($user === null) {
-                    return false;
-                }
+            ->server(CortexServer::class);
+    }
 
-                if (! app(PackageRegistry::class)->get('cortex')->authorizes()) {
-                    return true;
-                }
+    /**
+     * Who may read Cortex's history, which Keen serves: one record's history
+     * needs `view` on it (`viewAny` on its class once it is gone), the whole
+     * history the `cortex.audit.view` ability. Guests are refused. With
+     * `cortex.authorization.enabled` off every signed-in user may read it.
+     */
+    private function registerHistoryRule(): void
+    {
+        Keen::authorizeHistory('cortex', static function (?Authenticatable $user, Model|string|null $subject): bool {
+            if ($user === null) {
+                return false;
+            }
 
-                if ($subject === null) {
-                    return app(Permissions::class)->allows($user, 'cortex.audit.view');
-                }
+            if (! app(PackageRegistry::class)->get('cortex')->authorizes()) {
+                return true;
+            }
 
-                return Gate::forUser($user)->allows($subject instanceof Model ? 'view' : 'viewAny', $subject);
-            });
+            if ($subject === null) {
+                return app(Permissions::class)->allows($user, 'cortex.audit.view');
+            }
+
+            return Gate::forUser($user)->allows($subject instanceof Model ? 'view' : 'viewAny', $subject);
+        });
+    }
+
+    /**
+     * How Keen names Cortex's models in its entries: each override by what it
+     * overrides, each version as `"{parent label} v{version}"`.
+     */
+    private function registerAuditLabels(): void
+    {
+        $this->app->make(AuditHooks::class)
+            ->label(ToolDescriptionModel::class, fn (ToolDescriptionModel $description): string => $description->tool)
+            ->label(ToolDescriptionVersionModel::class, fn (ToolDescriptionVersionModel $version): ?string => self::versionLabel($version->toolDescription?->tool, $version->version))
+            ->label(McpInstructionModel::class, fn (McpInstructionModel $instruction): string => $instruction->server)
+            ->label(McpInstructionVersionModel::class, fn (McpInstructionVersionModel $version): ?string => self::versionLabel($version->mcpInstruction?->server, $version->version))
+            ->label(ConcreteAgentOverrideModel::class, fn (ConcreteAgentOverrideModel $override): string => $override->agent)
+            ->label(ConcreteAgentOverrideVersionModel::class, fn (ConcreteAgentOverrideVersionModel $version): ?string => self::versionLabel($version->concreteAgentOverride?->agent, $version->version))
+            ->label(VirtualAgentVersionModel::class, fn (VirtualAgentVersionModel $version): ?string => self::versionLabel($version->virtualAgent?->name, $version->version))
+            ->label(RedirectDomainModel::class, fn (RedirectDomainModel $domain): string => $domain->domain);
+    }
+
+    /**
+     * A version's label, or null (Keen's own naming) once its parent is gone.
+     */
+    private static function versionLabel(?string $parent, int $version): ?string
+    {
+        return $parent === null ? null : "{$parent} v{$version}";
     }
 
     /**
@@ -118,7 +158,10 @@ class CortexServiceProvider extends PackageServiceProvider
 
         $this->registerMcpServer();
 
-        $this->loadHistoryRoutes();
+        // Keen serves Cortex's history route and tool; Cortex decides who reads it.
+        $this->registerHistoryRule();
+
+        $this->registerAuditLabels();
 
         if (! $this->app->runningInConsole()) {
             return;

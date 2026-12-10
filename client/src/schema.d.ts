@@ -1,4 +1,4 @@
-// openapi.json sha256: b243b11b6438540ceaecb72e6d4832c5998a9baa6589b4a1ea8e381a333ecea1; generated, do not edit. Regenerate with: composer client:generate
+// openapi.json sha256: c50b771895249bf6ca482647bcc484163e81bb072ca65d67227a977b3ff8773c; generated, do not edit. Regenerate with: composer client:generate
 export interface paths {
     "/search": {
         parameters: {
@@ -580,7 +580,7 @@ export interface components {
                 max_tokens?: number;
                 top_p?: number;
             };
-            tools?: ("lookup-order" | "refund-order" | "search-knowledge-base" | "create-ticket" | "check-inventory" | "current-time" | "list-audit-entries-tool" | "show-audit-entry-tool" | "record-audit-event-tool" | "list-audited-packages-tool")[];
+            tools?: ("lookup-order" | "refund-order" | "search-knowledge-base" | "create-ticket" | "check-inventory" | "current-time" | "keen__list-audit-entries-tool" | "keen__show-audit-entry-tool" | "keen__record-audit-event-tool" | "keen__list-audited-packages-tool")[];
             sub_agents?: string[];
             concrete_sub_agents?: ("support-triage" | "refund-agent" | "catalog-agent" | "summarizer")[];
         };
@@ -623,7 +623,7 @@ export interface components {
                 max_tokens?: number;
                 top_p?: number;
             };
-            tools?: ("lookup-order" | "refund-order" | "search-knowledge-base" | "create-ticket" | "check-inventory" | "current-time" | "list-audit-entries-tool" | "show-audit-entry-tool" | "record-audit-event-tool" | "list-audited-packages-tool")[];
+            tools?: ("lookup-order" | "refund-order" | "search-knowledge-base" | "create-ticket" | "check-inventory" | "current-time" | "keen__list-audit-entries-tool" | "keen__show-audit-entry-tool" | "keen__record-audit-event-tool" | "keen__list-audited-packages-tool")[];
             sub_agents?: string[];
             concrete_sub_agents?: ("support-triage" | "refund-agent" | "catalog-agent" | "summarizer")[];
         };
@@ -994,7 +994,7 @@ export interface operations {
                         message: "Auditing is turned off for this package.";
                     } | {
                         /** @constant */
-                        message: "No audit log is installed. Install refactor-circus/keen to record history.";
+                        message: "No audit log is available.";
                     };
                 };
             };

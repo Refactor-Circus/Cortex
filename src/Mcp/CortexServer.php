@@ -42,7 +42,6 @@ use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\ShowSettingsSummaryTool
 use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\ShowVirtualAgentTool;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\ShowVirtualAgentVersionTool;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\UpdateVirtualAgentTool;
-use RefactorCircus\Cortex\Mcp\Tools\ListCortexHistoryTool;
 use RefactorCircus\Keystone\Mcp\Server;
 
 #[Name('Cortex')]
@@ -51,7 +50,8 @@ use RefactorCircus\Keystone\Mcp\Server;
 final class CortexServer extends Server
 {
     /**
-     * Every tool the server offers, behind ToolSearch.
+     * Every tool the server declares, behind ToolSearch. Keen adds Cortex's
+     * history tool to the same group through `McpHooks::tools()`.
      *
      * @var array<int, class-string<Tool>>
      */
@@ -102,9 +102,6 @@ final class CortexServer extends Server
         ListRedirectDomainsTool::class,
         CreateRedirectDomainTool::class,
         DeleteRedirectDomainTool::class,
-
-        // History
-        ListCortexHistoryTool::class,
     ];
 
     /**

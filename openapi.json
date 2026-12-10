@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Cortex API",
-        "version": "2.1.0",
+        "version": "3.0.0",
         "description": "The Cortex JSON API: virtual and concrete agents, tools, MCP servers, redirect domains and the agent directory. Paths are relative to the `cortex.routes.prefix` of the host application."
     },
     "servers": [
@@ -542,7 +542,7 @@
                                             "properties": {
                                                 "message": {
                                                     "type": "string",
-                                                    "const": "No audit log is installed. Install refactor-circus/keen to record history."
+                                                    "const": "No audit log is available."
                                                 }
                                             },
                                             "required": [
@@ -2465,10 +2465,10 @@
                                 "create-ticket",
                                 "check-inventory",
                                 "current-time",
-                                "list-audit-entries-tool",
-                                "show-audit-entry-tool",
-                                "record-audit-event-tool",
-                                "list-audited-packages-tool"
+                                "keen__list-audit-entries-tool",
+                                "keen__show-audit-entry-tool",
+                                "keen__record-audit-event-tool",
+                                "keen__list-audited-packages-tool"
                             ]
                         }
                     },
@@ -2666,10 +2666,10 @@
                                 "create-ticket",
                                 "check-inventory",
                                 "current-time",
-                                "list-audit-entries-tool",
-                                "show-audit-entry-tool",
-                                "record-audit-event-tool",
-                                "list-audited-packages-tool"
+                                "keen__list-audit-entries-tool",
+                                "keen__show-audit-entry-tool",
+                                "keen__record-audit-event-tool",
+                                "keen__list-audited-packages-tool"
                             ]
                         }
                     },

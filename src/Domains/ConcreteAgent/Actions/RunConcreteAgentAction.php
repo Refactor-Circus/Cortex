@@ -10,6 +10,7 @@ use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentRanActionEve
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentRunningActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Services\AgentRegistry;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class RunConcreteAgentAction extends Action
 {
@@ -21,7 +22,13 @@ final class RunConcreteAgentAction extends Action
 
         $result = $this->perform($agent, $data);
 
-        ConcreteAgentRanActionEvent::dispatch($agent, $data, $result);
+        // The run is done: an audit write that fails is reported, and the
+        // caller still gets the response.
+        try {
+            ConcreteAgentRanActionEvent::dispatch($agent, $data, $result);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
 
         return $result;
     }
