@@ -1,6 +1,8 @@
 # Release Notes
 
-## [Unreleased](https://github.com/Refactor-Circus/Cortex/compare/v3.0.1...HEAD)
+## [Unreleased](https://github.com/Refactor-Circus/Cortex/compare/v3.0.2...HEAD)
+
+## [v3.0.2](https://github.com/Refactor-Circus/Cortex/compare/v3.0.1...v3.0.2) - 2026-12-10
 
 ### Changed
 
