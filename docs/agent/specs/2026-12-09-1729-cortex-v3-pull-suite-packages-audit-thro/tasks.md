@@ -54,3 +54,12 @@ criteria: 23, 24, 25, 26, 27, 28
 - [x] 4.4 Set the Scramble `version` to `3.0.0` in `workbench/app/Providers/WorkbenchServiceProvider.php` and run `composer client:generate` to regenerate `openapi.json` and `client/src/schema.d.ts` (`/cortex/history` kept, documented from Keen's controller, D-008).
 - [x] 4.5 Run `composer test` (PHPStan, Pint, type coverage 100%, pest with arch) against Keystone 3.0 and Keen 3.0 from `composer.local.json`. This includes OpenApiTest, left failing by group 1 (D-013).
 - [x] 4.6 Run vendor/bin/pest; all green.
+
+## Group 5: Rework: namespace package tools per package (D-014)
+depends on: 4
+files: src/, tests/, config/cortex.php, README.md, UPGRADE.md, CHANGELOG.md, resources/boost/, openapi.json, client/
+criteria: 34
+
+- [ ] 5.1 Write tests: two fixture packages offering `list-things-tool` both land in the ToolRegistry as `alpha__list-things-tool` and `beta__list-things-tool`, neither skipped; a name over 64 characters or with invalid characters is handled per the design; `{key}.cortex.tools` and published overrides still match bare names; directly registered tools keep their names; existing Cortex tests that expect bare package tool names are updated.
+- [ ] 5.2 Implement the namespacing in PackageIntegrations (registration, `lost()`, skipped reporting, override lookup) and document it in README, UPGRADE.md and CHANGELOG.
+- [ ] 5.3 Run vendor/bin/pest; all green.

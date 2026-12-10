@@ -77,3 +77,9 @@
 - Rationale: user chose the recommended option (same as Keen D-011).
 - Date: 2026-12-09
 - Raised by: build
+
+## D-014: Package tools with the same name collide in Cortex's ToolRegistry; how are they kept apart?
+- Choice: Cortex namespaces every pulled package tool by its package key. Agents see `{key}__{tool}` (for example `showroom__list-channels-tool`, `impex__list-channels-tool`); `__` because model tool names allow only letters, digits, `_` and `-` (max 64 characters). The packages' own MCP servers keep their bare names. Tools registered directly (`cortex.tools`, `register()`) and Cortex's own keep their names. `{key}.cortex.tools` and published instruction/description overrides keep using the package's bare tool names; Cortex maps them. A collision between two pulled packages can no longer happen; the skip-and-log path stays only for clashes with directly registered names.
+- Rationale: user chose the root fix: 8 names already collide across Impex, Showroom, Roster and Polycart (channels, start-import/export, list-members), and Cortex silently dropped the later package's tools.
+- Date: 2026-12-09
+- Raised by: build (Showroom v3, cross-package)

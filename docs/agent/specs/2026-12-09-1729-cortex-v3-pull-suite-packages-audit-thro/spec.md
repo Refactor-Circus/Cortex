@@ -187,3 +187,7 @@ Suite packages (when they move to Keystone 3.0):
 - Run entries carry flat `prompt_tokens`, `completion_tokens`, and `cache_read_tokens` / `reasoning_tokens` when the response reports them.
 - The McpHooks callbacks never throw for an unknown package: they use a non-throwing lookup and fall back to the declared instructions and description.
 - UPGRADE.md: existing history is kept (v2 entries are already in Keen's tables); no data migration.
+
+## Addendum 2026-12-09: namespaced package tools (D-014)
+
+34. Every tool Cortex pulls from a suite package is registered in the ToolRegistry as `{key}__{tool}` (at most 64 characters, only letters, digits, `_` and `-`); two packages offering the same tool name are both registered and neither is skipped. Directly registered and Cortex's own tools keep their names. `{key}.cortex.tools`, published overrides and `Cortex::packages()` accept the package's bare tool names. README and UPGRADE.md document the agent-facing names. Tested with two fixture packages sharing a tool name.
