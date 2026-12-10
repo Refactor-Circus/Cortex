@@ -253,3 +253,33 @@ Rework: namespace package tools per package (D-014, criterion 34). Stopped at a 
 ### Left
 
 - The open question is returned as a decision. Once it is settled, finish that part of 5.1 (a test) and 5.2 (code and docs), then 5.3 (full `vendor/bin/pest`). 5.1, 5.2 and 5.3 stay unticked.
+
+## Group 5
+
+Finishes group 5 with D-015: a pulled package tool whose `{key}__{tool}` breaks the model tool name rules throws. The D-014 namespacing from `e0c82b4` is kept unchanged.
+
+### Files
+
+- `src/Domains/Integration/Exceptions/InvalidPackageToolNameException.php` (new): a `CortexException` (status 500, a package's fault and not the caller's). `forTool($package, $tool, $name)` names the package, the bare tool, the `{key}__{tool}`, and the rule (at most 64 characters, only letters, digits, `_` and `-`). It also says how to fix it: rename the tool, or leave it out with `{key}.cortex.tools`.
+- `src/Domains/Integration/Services/PackageIntegrations.php`: `registerTools()` checks each `{key}__{tool}` against `/\A[A-Za-z0-9_-]{1,64}\z/` and throws before the tool counts as offered. Every registry read throws again until the package fixes the name; nothing is sanitized, registered or skipped. Tools left out by `{key}.cortex.tools`, a disabled package's tools, and directly registered tools are never checked. Docblocks updated.
+- `tests/Feature/Integration/NamespacedToolsTest.php`: new "a namespaced name outside the model tool name rules (D-015)" block, using a tool hooked onto `alpha`'s server through `McpHooks::tools()`:
+  - a 64-character name is registered
+  - a 65-character name throws an `InvalidPackageToolNameException` (a `CortexException`) whose message names `[alpha]`, the tool, the `{key}__{tool}` and the rule
+  - a dot, space, slash or accented character throws
+  - the exception repeats on every read and nothing is skipped
+  - no throw when `alpha.cortex.tools` leaves the tool out or `alpha.cortex.enabled` is false
+  - a directly registered `direct.echo` keeps its name
+- `tests/Feature/DocsTest.php`: the README "Suite packages" section, UPGRADE.md "Upgrading to 3.0 from 2.x" and the CHANGELOG `### Breaking` section name `InvalidPackageToolNameException`.
+- `README.md` ("Suite packages"), `UPGRADE.md` (applications step 4 and a new suite-packages row), `CHANGELOG.md` (the `{key}__{tool}` Breaking entry) and `resources/boost/skills/cortex-development/SKILL.md`: document the rule and the exception.
+
+### Tests
+
+- Did not run the full suite, as instructed; the gate runs it. Spot checks with the worktree's Pest and `phpunit.xml.dist`:
+  - `tests/Feature/Integration/NamespacedToolsTest.php`: 23 passed.
+  - `tests/Feature/DocsTest.php`, `tests/Feature/Integration` and `tests/ArchTest.php`: 303 passed.
+- Pint (`--test`) passed on the changed PHP files. PHPStan found 0 errors in `src/Domains/Integration`.
+
+### Deviations and readings
+
+- The check runs when the tool registry pulls (on every read), as D-015 says ("when the tool is pulled"). `PackageIntegration::description()` asks `lost()`, which reads the registry. So for a package with a badly named tool, the `McpHooks` description callback throws too, and so does the package's own MCP server listing. That is the fail-loud behaviour chosen in D-015. The callbacks still never throw for an unknown package (criterion 11).
+- The exception answers 500 rather than the default 409, like `UnexpectedResultException`: the request did nothing wrong.

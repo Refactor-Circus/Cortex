@@ -8,6 +8,7 @@ use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Facades\Log;
 use Laravel\Mcp\Server\Tool;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Services\McpServerRegistry;
+use RefactorCircus\Cortex\Domains\Integration\Exceptions\InvalidPackageToolNameException;
 use RefactorCircus\Cortex\Domains\Integration\Exceptions\PackageNotFoundException;
 use RefactorCircus\Cortex\Domains\Integration\Support\PackageIntegration;
 use RefactorCircus\Cortex\Domains\Tool\Services\ToolRegistry;
@@ -20,7 +21,9 @@ use RefactorCircus\Keystone\Packages\Package;
  * Each package tool is registered for agents as `{key}__{tool}` (D-014), so
  * packages offering a tool of the same name never collide; the package's own
  * MCP server keeps the bare name, and `{key}.cortex.tools` and published
- * description overrides use it too.
+ * description overrides use it too. A `{key}__{tool}` over 64 characters or
+ * with characters other than letters, digits, `_` and `-` throws an
+ * InvalidPackageToolNameException when the tool is pulled (D-015).
  *
  * Both registries pull from here when they are read, after their config
  * entries, so a name taken through `cortex.mcp.servers`, `cortex.tools` or a
@@ -41,6 +44,12 @@ final class PackageIntegrations
      * model tool names allow only letters, digits, `_` and `-`.
      */
     private const string SEPARATOR = '__';
+
+    /**
+     * The model tool name rules every `{key}__{tool}` must meet: at most 64
+     * characters, only letters, digits, `_` and `-`.
+     */
+    private const string AGENT_NAME_RULE = '/\A[A-Za-z0-9_-]{1,64}\z/';
 
     /**
      * @var array<string, Package>
@@ -205,6 +214,9 @@ final class PackageIntegrations
      * every read, so hooked tools added since are registered too; each tool
      * of a package is offered once per registry.
      *
+     * @throws InvalidPackageToolNameException when a `{key}__{tool}` breaks
+     *                                         the model tool name rules
+     *
      * @internal
      */
     public function registerTools(ToolRegistry $tools): void
@@ -227,8 +239,15 @@ final class PackageIntegrations
                     continue;
                 }
 
-                $this->toolsPulled[$offered] = true;
                 $name = self::agentName($key, $bare);
+
+                // Checked before the tool counts as offered, so every read
+                // throws until the package renames it (D-015).
+                if (preg_match(self::AGENT_NAME_RULE, $name) !== 1) {
+                    throw InvalidPackageToolNameException::forTool($key, $bare, $name);
+                }
+
+                $this->toolsPulled[$offered] = true;
 
                 if ($tools->has($name)) {
                     $this->skip('tool', $name, $key);

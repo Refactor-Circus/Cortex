@@ -551,10 +551,17 @@ describe('Namespaced package tools (D-014)', function (): void {
         'bare names on the package server' => ['bare names'],
         'direct tools keep their names' => ['keep their names'],
         'the name rules' => ['64 characters'],
+        'a name breaking them throws (D-015)' => ['`InvalidPackageToolNameException`'],
     ]);
 
+    it('UPGRADE.md says a name breaking the rules throws (D-015)', function (): void {
+        expect(markdownSection(packageDocument('UPGRADE.md'), 'Upgrading to 3.0 from 2.x'))->toContain('`InvalidPackageToolNameException`')
+            ->toContain('64 characters');
+    });
+
     it('the CHANGELOG lists the namespacing as breaking', function (): void {
-        expect(changelogSubsection(unreleasedChangelog(), 'Breaking'))->toContain('`{key}__{tool}`');
+        expect(changelogSubsection(unreleasedChangelog(), 'Breaking'))->toContain('`{key}__{tool}`')
+            ->toContain('`InvalidPackageToolNameException`');
     });
 
     it('the Boost skill names the agent-facing pattern', function (): void {

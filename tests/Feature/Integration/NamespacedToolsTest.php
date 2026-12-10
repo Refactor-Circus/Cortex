@@ -6,10 +6,12 @@ use Laravel\Ai\Events\InvokingTool;
 use Laravel\Ai\Events\ToolInvoked;
 use Laravel\Ai\Tools\Request as AiRequest;
 use Laravel\Ai\Tools\ToolNameResolver;
+use RefactorCircus\Cortex\Domains\Integration\Exceptions\InvalidPackageToolNameException;
 use RefactorCircus\Cortex\Domains\Tool\Actions\CreateToolDescriptionVersionAction;
 use RefactorCircus\Cortex\Domains\Tool\Data\CreateToolDescriptionVersionData;
 use RefactorCircus\Cortex\Domains\Tool\Models\ToolDescriptionModel;
 use RefactorCircus\Cortex\Domains\Tool\Services\ToolRegistry;
+use RefactorCircus\Cortex\Exceptions\CortexException;
 use RefactorCircus\Cortex\Facades\Cortex;
 use RefactorCircus\Cortex\Tests\Fixtures\Alpha\AlphaServiceProvider;
 use RefactorCircus\Cortex\Tests\Fixtures\Alpha\Mcp\Tools\ListThingsTool as AlphaListThingsTool;
@@ -17,8 +19,11 @@ use RefactorCircus\Cortex\Tests\Fixtures\Beta\BetaServiceProvider;
 use RefactorCircus\Cortex\Tests\Fixtures\Beta\Mcp\Tools\ListThingsTool as BetaListThingsTool;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoCortexTool;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoTool;
+use RefactorCircus\Cortex\Tests\Fixtures\Hooked\HookedAcmeTool;
 use RefactorCircus\Cortex\Tests\Fixtures\PlainAgent;
 use RefactorCircus\Keen\Domains\Audit\Models\AuditEntryModel;
+use RefactorCircus\Keystone\Mcp\McpHooks;
+use RefactorCircus\Keystone\Packages\Package;
 
 /**
  * Criterion 34 (D-014): every tool Cortex pulls from a suite package is
@@ -44,6 +49,29 @@ function publishNamespacedDescription(string $tool, string $content): void
     app(CreateToolDescriptionVersionAction::class)->execute($tool, new CreateToolDescriptionVersionData(content: $content, publish: true));
 
     app()->forgetScopedInstances();
+}
+
+/**
+ * Hook a tool of the given name onto Alpha's server, as another package
+ * would, so the name can break the model tool name rules.
+ */
+function hookAlphaTool(string $name): void
+{
+    app(McpHooks::class)->tools(fn (Package $package): array => $package->key === 'alpha' ? [new HookedAcmeTool($name)] : []);
+}
+
+/**
+ * The exception reading the tool registry throws, or null.
+ */
+function pullFailure(): ?Throwable
+{
+    try {
+        app(ToolRegistry::class)->names();
+    } catch (Throwable $exception) {
+        return $exception;
+    }
+
+    return null;
 }
 
 it('registers two packages\' tools of the same name under their package keys, skipping neither', function () {
@@ -83,6 +111,78 @@ it('names every namespaced tool within the model tool name rules', function () {
 
         expect($name)->toMatch('/\A[A-Za-z0-9_-]{1,64}\z/');
     }
+});
+
+describe('a namespaced name outside the model tool name rules (D-015)', function () {
+    it('registers a name of exactly 64 characters', function () {
+        $tool = str_repeat('t', 64 - strlen('alpha__'));
+        hookAlphaTool($tool);
+
+        expect(app(ToolRegistry::class)->has('alpha__'.$tool))->toBeTrue();
+    });
+
+    it('throws a CortexException naming the package, the tool and the rule for a name over 64 characters', function () {
+        $tool = str_repeat('t', 65 - strlen('alpha__'));
+        hookAlphaTool($tool);
+
+        $exception = pullFailure();
+
+        expect($exception)->toBeInstanceOf(InvalidPackageToolNameException::class)
+            ->and($exception)->toBeInstanceOf(CortexException::class)
+            ->and($exception?->getMessage())->toContain('[alpha]')
+            ->toContain("[{$tool}]")
+            ->toContain("[alpha__{$tool}]")
+            ->toContain('at most 64 characters')
+            ->toContain('letters, digits, `_` and `-`');
+    });
+
+    it('throws for a name with characters other than letters, digits, _ and -', function (string $tool) {
+        hookAlphaTool($tool);
+
+        $exception = pullFailure();
+
+        expect($exception)->toBeInstanceOf(InvalidPackageToolNameException::class)
+            ->and($exception?->getMessage())->toContain('[alpha]')
+            ->toContain("[{$tool}]")
+            ->toContain('letters, digits, `_` and `-`');
+    })->with([
+        'a dot' => 'list.things',
+        'a space' => 'list things',
+        'a slash' => 'list/things',
+        'an accent' => 'list-chosés',
+    ]);
+
+    it('keeps throwing on every read, never registering or skipping the tool', function () {
+        hookAlphaTool('list.things');
+
+        expect(pullFailure())->toBeInstanceOf(InvalidPackageToolNameException::class)
+            ->and(pullFailure())->toBeInstanceOf(InvalidPackageToolNameException::class)
+            ->and(Cortex::packages()->skipped())->toBe([]);
+    });
+
+    it('does not throw for a tool the package leaves out', function () {
+        hookAlphaTool('list.things');
+        config(['alpha.cortex.tools' => ['list-things-tool']]);
+        app()->forgetInstance(ToolRegistry::class);
+
+        expect(pullFailure())->toBeNull()
+            ->and(app(ToolRegistry::class)->has('alpha__list-things-tool'))->toBeTrue();
+    });
+
+    it('does not throw for a disabled package', function () {
+        hookAlphaTool('list.things');
+        config(['alpha.cortex.enabled' => false]);
+        app()->forgetInstance(ToolRegistry::class);
+
+        expect(pullFailure())->toBeNull()
+            ->and(app(ToolRegistry::class)->has('alpha__list-things-tool'))->toBeFalse();
+    });
+
+    it('leaves directly registered tools to their own names', function () {
+        app(ToolRegistry::class)->register('direct.echo', EchoTool::class);
+
+        expect(app(ToolRegistry::class)->has('direct.echo'))->toBeTrue();
+    });
 });
 
 it('filters a package\'s tools by their bare names in {key}.cortex.tools', function () {
