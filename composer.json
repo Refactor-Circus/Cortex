@@ -21,7 +21,7 @@
         "refactor-circus/keen": "^3.0",
         "refactor-circus/keystone": "^3.0",
         "laravel/ai": "^1.2",
-        "laravel/framework": "^13.35",
+        "laravel/framework": "^13.46",
         "laravel/mcp": "^1.0.1",
         "laravel/passport": "^13.12"
     },
