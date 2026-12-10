@@ -2,7 +2,7 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Cortex/compare/v2.1.0...main)
 
-This is v3.0.0, a major release on Keystone 3.0 and Keen 3.0. Cortex now offers every suite package's MCP server and tools to its agents on its own, through Keystone's generic hooks, so no package calls Cortex any more. It requires Keen, records its agent runs and agent tool calls there beside its changes, and lets Keen serve its history. Follow [UPGRADE.md](UPGRADE.md), "Upgrading to 3.0 from 2.x".
+Released as v3.0.0, a major release on Keystone 3.0 and Keen 3.0. Cortex now offers every suite package's MCP server and tools to its agents on its own, through Keystone's generic hooks, so no package calls Cortex any more. It requires Keen, records its agent runs and agent tool calls there beside its changes, and lets Keen serve its history. Follow [UPGRADE.md](UPGRADE.md), "Upgrading to 3.0 from 2.x".
 
 ### Breaking
 
