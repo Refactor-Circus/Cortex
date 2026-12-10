@@ -237,3 +237,19 @@ Rework: namespace package tools per package (D-014, criterion 34). Stopped at a 
 ### Left
 
 - Handling a `{key}__{tool}` name longer than 64 characters or containing characters other than letters, digits, `_` and `-` (part of tasks 5.1 and 5.2) is returned as a decision. Such names are registered as they are for now.
+
+## Group 5 (salvaged)
+
+### Found
+
+- No `index.lock`, no merge or rebase in progress, and a clean tree: nothing uncommitted under the group's paths.
+- The build agent had already committed its work as `e0c82b4` (the files and notes in "Group 5" above). The commit is consistent: `PackageIntegrations` registers package tools as `{key}__{tool}`, keeps the bare-name map for `{key}.cortex.tools` and overrides, reports skips under the namespaced name, and `lost()` covers skips and direct registrations of the bare name. Tests for two packages sharing `list-things-tool`, bare-name config and overrides, and direct registrations are in `tests/Feature/Integration/NamespacedToolsTest.php`. README, UPGRADE.md and CHANGELOG are updated.
+- The agent stopped on one open question and did not tick any task: what to do with a `{key}__{tool}` name over 64 characters or with characters other than letters, digits, `_` and `-`. Criterion 34 and D-014 require registered names to meet that rule but do not say what happens to one that does not.
+
+### Committed
+
+- Only this note. No code changed in the salvage.
+
+### Left
+
+- The open question is returned as a decision. Once it is settled, finish that part of 5.1 (a test) and 5.2 (code and docs), then 5.3 (full `vendor/bin/pest`). 5.1, 5.2 and 5.3 stay unticked.
