@@ -26,6 +26,7 @@ class DomainServiceProvider extends ServiceProvider
         RedirectDomainServiceProvider::class,
         ToolServiceProvider::class,
         VirtualAgentServiceProvider::class,
+        VirtualServerServiceProvider::class,
     ];
 
     public function register(): void

@@ -1,0 +1,36 @@
+# Build: Cortex: virtual MCP servers
+
+## Group 1
+
+Schema, models, policies and abilities (AC 1, 2, 9).
+
+### Files
+
+- `database/migrations/2026_12_11_000002_create_cortex_virtual_server_tables.php`: `virtual_servers` (owner columns, `owner_key` default `''`, json `tools` and `concrete_agents` with the expression default `('[]')`, unique (`owner_key`, `slug`), index on the owner pair), `virtual_server_versions` (FK cascade, unique (`virtual_server_id`, `version`)), `virtual_server_agents` (server FK cascade; `virtual_agent_id` indexed with no FK, unique pair named `{table}_unique`). Each `Schema::create` is guarded by `hasTable`; `down()` drops all three.
+- `src/Domains/VirtualServer/Models/VirtualServerModel.php`, `VirtualServerVersionModel.php`: `owner()`, `scopeOwnedBy()`, the `saving` hook keeping `owner_key` in step, `versions()`, `publishedVersion()`, `virtualAgents()`. Versions throw `ImmutableVersionException` on `updating` and `deleting`.
+- `src/Domains/VirtualServer/Events/*.php`: 20 `{Entity}{Hook}Event` classes (10 hooks per model, no soft deletes).
+- `src/Domains/VirtualServer/Exceptions/InvalidVirtualServerOwnerException.php` (half pair, `:` in type).
+- `src/Domains/VirtualServer/Policies/VirtualServerPolicy.php`, `VirtualServerVersionPolicy.php`.
+- `src/Domains/VirtualServer/VirtualServerServiceProvider.php`, `routes.php` (empty), `src/Domains/DomainServiceProvider.php`.
+- `src/Support/Tables.php`, `src/Support/Authorization/CortexAbilities.php`, `config/cortex.php` (tables, policies, `mcp.virtual` with banner; Tables and Policies banners updated).
+- `src/CortexServiceProvider.php`: `registerPolicies()` now registers the bundled policy for every model the configured `cortex.policies` leaves out.
+- `database/factories/VirtualServerFactory.php` (`ownedBy()`, `published()`), `VirtualServerVersionFactory.php`.
+- Tests: `tests/Feature/VirtualServerMigrationTest.php`, `VirtualServerModelTest.php`, `VirtualServerPolicyTest.php`, `CortexAbilitiesTest.php`, `SuiteConfigTest.php`, `tests/Fixtures/Policies/OwnerUnawareVirtualServerPolicy.php`, `tests/Modes/RenamedTables/VirtualServersRenamedTablesTest.php`.
+
+### Tests
+
+- Migration: columns, the json and `owner_key` defaults (schema and a raw insert), the three unique indexes, foreign keys (only the server FKs cascade, no agent FK, no published-version FK), a deleted virtual agent staying in the pivot, same slug across two owners and none, one version number per server, `down()` dropping all three tables, `up()` run again on a migrated database, and migrate, rollback, migrate on a staged connection leaving an identical schema.
+- Models: every lifecycle hook fires for both models (a version's `updated` and `deleted` are fired by hand, since the model refuses them), the event carries the model, a `creating` listener can cancel, update and delete of a version throw, cascade on server delete, relations, casts, `cortex.tables`, and the owner key rules mirrored from `OwnedVirtualAgentModelTest`.
+- Policies: unowned abilities, the per-server owner-aware abilities on an unowned server, the owner's view and update rules, scoped abilities one at a time, global superset, guests, orphaned owner and unmapped type, unowned abilities of an owned server by global grant alone, the owner-unaware host policy refused for each of the six `*Owned` abilities, version policy deferring through the Gate, creating a version refused without `update`, and a config that omits the new `policies` and `tables` keys.
+- Abilities: the five `cortex.virtual-servers.*` abilities listed and granted to `admin` only; each server and version check asks its ability.
+- RenamedTables: the three tables under `crm_` names, create, version, publish and re-publish, owners sharing a slug, a deleted agent staying in the renamed pivot.
+- The suite was not run in this group, as instructed (the gate runs it). `php -l` and Pint pass on the changed files. PHPStan could not bootstrap in this shell (Testbench could not find `Laravel\Passport\HasApiTokens` under the Herd PHP wrapper), so the gate's `composer analyse` is the first static analysis run.
+
+### Deviations
+
+- Model events are in `src/Domains/VirtualServer/Events/`, not `Events/Model/` as the task's file list says. Keystone's `DispatchesModelEvents` and `Arch::modelEventGaps()` look up `Domains\{Domain}\Events\{Entity}{Hook}Event` only, so events under `Events\Model\` would never fire and the arch test would fail. Group 2's `Events/Action/*.php` hits the same problem: `Arch::actionEventGaps()` only matches imports of `...\Events\{Class}`, so action events also belong in `Events/`.
+- Files outside the group's list: `src/Domains/VirtualServer/Exceptions/InvalidVirtualServerOwnerException.php` (the owner-key hook needs its own exception, as `VirtualAgentModel` has one), `src/CortexServiceProvider.php` (AC 9's per-key policy fallback; Keystone's `registerPolicies()` only reads the configured map, and policies are package-provider wiring per `architecture/domain-modules`), `tests/Feature/SuiteConfigTest.php` (it pins every config key and the policy count, 9 to 11).
+- The pivot's `virtual_agent_id` has no foreign key. AC 1's "both FKs cascade" conflicts with its own later sentence, which says a deleted agent stays in the pivot. Only a missing FK lets the agent be deleted and its row stay.
+- The new models do not override `getConnectionName()` and the migration has no `getConnection()` (`models/models`, `models/migrations`, `architecture/configuration`: package database connection). No Cortex model or migration does yet, and `cortex.database.connection` is not in the config. Moving only the new tables would split the package across two connections, so this group follows the existing code. The connection rollout should cover these tables too.
+- AC 1's renamed-tables flow ends with "serve", and AC 9 asks for a 404 when publishing another server's version. Both need groups 2 and 3, and neither group lists `tests/Modes/RenamedTables/VirtualServersRenamedTablesTest.php`. This group covers create, version and publish at the model level, plus the policy side of AC 9. The serve step in the renamed-tables test is still unassigned.
+- `cortex.mcp.virtual.enabled` reads `CORTEX_MCP_VIRTUAL_ENABLED` through `filter_var(..., FILTER_VALIDATE_BOOLEAN)` and defaults to `false`, as `architecture/configuration` asks of opt-in flags and as the other surfaces in this config do. It always holds a bool, so the strict `=== true` check in AC 10 still applies to a host's published value.

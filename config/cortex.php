@@ -20,6 +20,10 @@ use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentVersionModel;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Policies\VirtualAgentPolicy;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Policies\VirtualAgentVersionPolicy;
+use RefactorCircus\Cortex\Domains\VirtualServer\Models\VirtualServerModel;
+use RefactorCircus\Cortex\Domains\VirtualServer\Models\VirtualServerVersionModel;
+use RefactorCircus\Cortex\Domains\VirtualServer\Policies\VirtualServerPolicy;
+use RefactorCircus\Cortex\Domains\VirtualServer\Policies\VirtualServerVersionPolicy;
 
 return [
 
@@ -34,6 +38,9 @@ return [
     |
     | virtual_agent_sub_agents: The pivot linking a virtual agent to the
     |                           virtual agents it may call as sub-agents.
+    | virtual_server_agents:    The pivot linking a virtual MCP server to the
+    |                           virtual agents it exposes. A deleted agent's
+    |                           row stays, so the server reports it missing.
     |
     */
 
@@ -48,6 +55,9 @@ return [
         'concrete_agent_overrides' => 'cortex_concrete_agent_overrides',
         'concrete_agent_override_versions' => 'cortex_concrete_agent_override_versions',
         'redirect_domains' => 'cortex_redirect_domains',
+        'virtual_servers' => 'cortex_virtual_servers',
+        'virtual_server_versions' => 'cortex_virtual_server_versions',
+        'virtual_server_agents' => 'cortex_virtual_server_agents',
     ],
 
     /*
@@ -278,6 +288,43 @@ return [
         */
 
         'warning_ttl' => 3600,
+
+        /*
+        |----------------------------------------------------------------------
+        | Virtual MCP Servers
+        |----------------------------------------------------------------------
+        |
+        | Serves the MCP servers defined in Cortex's database (the
+        | `{prefix}/virtual-servers` API and MCP tools) to MCP clients over
+        | Streamable HTTP, one route for all of them: `{route}/{server}`,
+        | where `{server}` is the server's ULID, owned or not. The management
+        | API still addresses servers by slug and owner.
+        |
+        | enabled:    false (the default) or true, from
+        |             CORTEX_MCP_VIRTUAL_ENABLED. Only a strict true serves.
+        | route:      The path prefix, `mcp/virtual` by default; the server's
+        |             ULID is appended as `{server}`.
+        | middleware: Empty by default, and while it is empty the route is
+        |             not registered at all and a warning says why. It must
+        |             authenticate: add an authentication middleware, e.g.
+        |             ['api', 'auth:api'] (Passport) or ['api', 'auth:sanctum'].
+        |             The ULID is not a secret. Every request checks the
+        |             `connect` ability on the server for the caller.
+        |
+        | Exposed tools run as the connecting caller, each with its own
+        | authorization, and each exposed agent also checks `run`. Agents
+        | spend model tokens: there is no rate limit, cost cap or concurrency
+        | limit on them, only the agent's own timeout and a prompt length
+        | cap (AgentAsMcpTool::MAX_PROMPT_LENGTH). Grant `connect` and `run`
+        | with that cost in mind.
+        |
+        */
+
+        'virtual' => [
+            'enabled' => filter_var(env('CORTEX_MCP_VIRTUAL_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+            'route' => 'mcp/virtual',
+            'middleware' => [],
+        ],
     ],
 
     /*
@@ -309,13 +356,25 @@ return [
     |
     | The policy the Gate uses for each model. While authorization is on,
     | the JSON API and MCP tools check every call against these, as the
-    | authenticated user (or as a guest when nobody is signed in). Cortex
-    | records have no owner, so the bundled policies ask the named
-    | `cortex.*` abilities globally (README: "Permissions"), from the role
-    | store or else your Gate; guests are refused. With authorization off,
-    | the bundled policies let every signed-in user in. Versions defer to their virtual agent or override: reading
-    | one needs `view` on it, adding or publishing one needs `update`.
-    | Point a model at your own class to replace its policy.
+    | authenticated user (or as a guest when nobody is signed in). The
+    | bundled policies ask the named `cortex.*` abilities (README:
+    | "Permissions"), from the role store or else your Gate; guests are
+    | refused. Most records have no owner, so the abilities are asked
+    | globally; a redirect domain, virtual agent or virtual server with an
+    | owner is asked in the owner's scope, or by `view` / `update` on the
+    | owner (a global grant counts for every owner). With authorization off,
+    | the bundled policies let every signed-in user in. Versions defer to
+    | their virtual agent, virtual server or override: reading one needs
+    | `view` on it, adding or publishing one needs `update`.
+    | Point a model at your own class to replace its policy; a model left
+    | out keeps the bundled policy. A policy of your own without the
+    | owner-aware abilities (`viewOwned`, `connectOwned`, ...) refuses every
+    | owned record.
+    |
+    | connect:     The VirtualServerModel ability that lets an MCP client
+    |              connect to a virtual server and list and call its tools
+    |              (`cortex.virtual-servers.connect`; `connectOwned` for an
+    |              owned server).
     |
     | updateTools: The McpInstructionModel ability that overrides or clears a
     |              concrete MCP server's tool list. The bundled policy asks
@@ -349,6 +408,8 @@ return [
         McpInstructionModel::class => McpInstructionPolicy::class,
         McpInstructionVersionModel::class => McpInstructionVersionPolicy::class,
         RedirectDomainModel::class => RedirectDomainPolicy::class,
+        VirtualServerModel::class => VirtualServerPolicy::class,
+        VirtualServerVersionModel::class => VirtualServerVersionPolicy::class,
     ],
 
     /*

@@ -54,7 +54,7 @@ it('follows the suite config pattern', function (): void {
     ConfigShape::assertFollowsSuitePattern('cortex', dirname(__DIR__, 2).'/config/cortex.php');
 });
 
-it('keeps the 2.x keys in v3, with no new ones', function (): void {
+it('keeps the 2.x keys in v3, adding only the v3.2 virtual server keys', function (): void {
     $config = cortexConfigUnder('production');
 
     expect(array_keys($config))->toBe([
@@ -67,6 +67,7 @@ it('keeps the 2.x keys in v3, with no new ones', function (): void {
             'mcp_instructions', 'mcp_instruction_versions',
             'concrete_agent_overrides', 'concrete_agent_override_versions',
             'redirect_domains',
+            'virtual_servers', 'virtual_server_versions', 'virtual_server_agents',
         ])
         ->and(array_keys($config['redirect_domains']))->toBe(['enabled'])
         ->and(array_keys($config['cache']))->toBe(['enabled', 'store', 'fresh', 'stale'])
@@ -75,11 +76,12 @@ it('keeps the 2.x keys in v3, with no new ones', function (): void {
         ->and(array_keys($config['tool_tags']))->toBe(['namespaces'])
         ->and($config['agents'])->toBe([])
         ->and(array_keys($config['routes']))->toBe(['enabled', 'prefix', 'middleware'])
-        ->and(array_keys($config['mcp']))->toBe(['web', 'local', 'servers', 'warning_ttl'])
+        ->and(array_keys($config['mcp']))->toBe(['web', 'local', 'servers', 'warning_ttl', 'virtual'])
         ->and(array_keys($config['mcp']['web']))->toBe(['enabled', 'route', 'middleware'])
         ->and(array_keys($config['mcp']['local']))->toBe(['enabled', 'handle'])
+        ->and($config['mcp']['virtual'])->toBe(['enabled' => false, 'route' => 'mcp/virtual', 'middleware' => []])
         ->and(array_keys($config['authorization']))->toBe(['enabled'])
-        ->and($config['policies'])->toHaveCount(9)
+        ->and($config['policies'])->toHaveCount(11)
         ->and($config['audit'])->toBe(['enabled' => true]);
 });
 

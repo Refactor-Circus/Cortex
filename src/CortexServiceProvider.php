@@ -135,6 +135,27 @@ class CortexServiceProvider extends PackageServiceProvider
     }
 
     /**
+     * Register the policy of every model from `cortex.policies`, keeping the
+     * bundled policy of each model the config leaves out, so a config
+     * published before a model was added still authorizes it (as `Tables`
+     * keeps the default name of each table left out). The config's entries
+     * win.
+     */
+    protected function registerPolicies(): void
+    {
+        /** @var array{policies: array<class-string, class-string>} $defaults */
+        $defaults = require __DIR__.'/../config/cortex.php';
+        $configured = $this->app->make('config')->get('cortex.policies');
+
+        /** @var array<class-string, class-string> $policies */
+        $policies = [...$defaults['policies'], ...(is_array($configured) ? $configured : [])];
+
+        foreach ($policies as $model => $policy) {
+            Gate::policy($model, $policy);
+        }
+    }
+
+    /**
      * Register any application services.
      */
     public function register(): void

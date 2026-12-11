@@ -33,5 +33,8 @@ final class Tables extends KeystoneTables
         'concrete_agent_overrides' => 'cortex_concrete_agent_overrides',
         'concrete_agent_override_versions' => 'cortex_concrete_agent_override_versions',
         'redirect_domains' => 'cortex_redirect_domains',
+        'virtual_servers' => 'cortex_virtual_servers',
+        'virtual_server_versions' => 'cortex_virtual_server_versions',
+        'virtual_server_agents' => 'cortex_virtual_server_agents',
     ];
 }

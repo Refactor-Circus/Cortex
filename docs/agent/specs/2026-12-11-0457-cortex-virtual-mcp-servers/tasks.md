@@ -7,9 +7,9 @@ depends on: none
 files: database/migrations/2026_12_11_000002_create_cortex_virtual_server_tables.php, src/Domains/VirtualServer/Models/VirtualServerModel.php, src/Domains/VirtualServer/Models/VirtualServerVersionModel.php, src/Domains/VirtualServer/Events/Model/*.php, src/Domains/VirtualServer/Policies/VirtualServerPolicy.php, src/Domains/VirtualServer/Policies/VirtualServerVersionPolicy.php, src/Domains/VirtualServer/VirtualServerServiceProvider.php, src/Domains/VirtualServer/routes.php, src/Domains/DomainServiceProvider.php, src/Support/Tables.php, src/Support/Authorization/CortexAbilities.php, config/cortex.php, database/factories/VirtualServerFactory.php, database/factories/VirtualServerVersionFactory.php, tests/TestCase.php, tests/ArchTest.php, tests/Feature/VirtualServerMigrationTest.php, tests/Feature/VirtualServerModelTest.php, tests/Feature/VirtualServerPolicyTest.php, tests/Feature/CortexAbilitiesTest.php, tests/Fixtures/Policies/OwnerUnawareVirtualServerPolicy.php, tests/Modes/RenamedTables/VirtualServersRenamedTablesTest.php
 criteria: 1, 2, 9
 
-- [ ] 1.1 Write tests: migration up/down and re-run, unique (owner_key, slug) across two owners, RenamedTables keys; model events for every hook, immutable versions, owner_key recompute; policy matrix (unowned abilities, owned hybrid rule, global superset, guests, owner-unaware host policy refused for every `*Owned`, version policy defers); new abilities listed
-- [ ] 1.2 Write the migration, models, model events, policies, `Tables` keys, `cortex.tables`/`cortex.policies`/`cortex.mcp.virtual` config with banner, `CortexAbilities` entries, and `VirtualServerServiceProvider` (registered by `DomainServiceProvider`, loading an empty `routes.php`)
-- [ ] 1.3 Run vendor/bin/pest; all green
+- [x] 1.1 Write tests: migration up/down and re-run, unique (owner_key, slug) across two owners, RenamedTables keys; model events for every hook, immutable versions, owner_key recompute; policy matrix (unowned abilities, owned hybrid rule, global superset, guests, owner-unaware host policy refused for every `*Owned`, version policy defers); new abilities listed
+- [x] 1.2 Write the migration, models, model events, policies, `Tables` keys, `cortex.tables`/`cortex.policies`/`cortex.mcp.virtual` config with banner, `CortexAbilities` entries, and `VirtualServerServiceProvider` (registered by `DomainServiceProvider`, loading an empty `routes.php`)
+- [x] 1.3 Run vendor/bin/pest; all green
 
 ## Group 2: Management API and MCP tools
 depends on: 1
