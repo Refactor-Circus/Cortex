@@ -4,8 +4,8 @@
 // - Redirect domains: paging of the stored domains; `redirect-domains.index` answers every stored domain at once.
 // - Redirect domains: the "redirect domains are turned off" warning; no route reports whether they are enabled.
 import type { AtriumSearchResult } from '@refactor-circus/atrium'
-import { integrationData, useAtriumIntegration } from '@refactor-circus/atrium'
-import type { CortexAgentReference } from './components/cortex'
+import { atriumRouter, hasAtriumRouter, integrationData, useAtriumIntegration } from '@refactor-circus/atrium'
+import { listOwnerParams, ownerFromQuery, ownerLabel, ownerOfAgent, virtualAgentPath, type CortexAgentReference } from './components/cortex'
 import CortexSettingsPanel from './components/CortexSettingsPanel.vue'
 import './atrium.css'
 import { defineAtriumModule, mergeAtriumMessages } from '@refactor-circus/atrium'
@@ -35,30 +35,46 @@ export const screens: Record<string, string> = {
   'cortex.run': 'cortex-run'
 }
 
-/** The layer path a search result of Cortex's `search` endpoint links to, by its `type`. */
+/**
+ * The layer path a search result of Cortex's `search` endpoint links to, by
+ * its `type`; an owned virtual agent's path carries its owner pair.
+ */
 export function cortexAgentPath(agent: CortexAgentReference): string {
   return agent.type === 'concrete_agent'
     ? `/cortex/concrete-agents/${encodeURIComponent(agent.key)}`
-    : `/cortex/virtual-agents/${encodeURIComponent(agent.key)}`
+    : virtualAgentPath(agent.key, ownerOfAgent(agent))
+}
+
+/** The route query of the page the search runs on, once Atrium's router is ready. */
+function currentQuery(): Record<string, unknown> {
+  return hasAtriumRouter() ? atriumRouter().currentRoute.value.query : {}
 }
 
 /**
  * The `cortex` search source: virtual and concrete agents matching `q`,
- * from `cortex.search.index`, at most `limit` of them.
+ * from `cortex.search.index`, at most `limit` of them. It searches the
+ * page's owner's virtual agents when the page names a (well-formed) owner
+ * pair, else every owner's (`all_owners=true`) when the settings summary
+ * allows it (D-013); an owned agent's result shows its owner.
  */
 export async function searchCortex(q: string, { limit }: { limit: number }): Promise<AtriumSearchResult[]> {
   const { client } = useAtriumIntegration('cortex')
   const { t } = useAtriumI18n()
+  const { owner } = ownerFromQuery(currentQuery())
 
   if (!client) {
     return []
   }
 
-  const found = integrationData(await client.GET('/search', { params: { query: { q } } })).data
+  const owners = await listOwnerParams(client, owner)
+  const found = integrationData(await client.GET('/search', { params: { query: { q, ...owners } } })).data
 
   return found.slice(0, limit).map(agent => ({
     title: agent.name,
-    subtitle: agent.type === 'concrete_agent' ? t('cortex.search.concrete_agent') : t('cortex.search.virtual_agent'),
+    subtitle: [
+      agent.type === 'concrete_agent' ? t('cortex.search.concrete_agent') : t('cortex.search.virtual_agent'),
+      ownerLabel(ownerOfAgent(agent))
+    ].filter(part => part !== '').join(' · '),
     icon: agent.type === 'concrete_agent' ? 'i-lucide-cpu' : 'i-lucide-sparkles',
     group: null,
     link: { path: cortexAgentPath(agent), external: false }

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Page from '../src/pages/run.vue'
 import { settle } from '@refactor-circus/atrium/testing'
 import { mockPackageApi, reply, resetPackageApis, type PackageRoutes } from '@refactor-circus/atrium/testing'
-import { cortexCalls, mountCortexPage, runnableAgents, screensApi } from './support'
+import { cortexCalls, mountCortexPage, ownedRunnableAgents, runnableAgents, screensApi, settingsSummary } from './support'
 import { chooseOption, selectItems, selectValue } from '@refactor-circus/atrium/testing'
 import { clearAtriumData, mockAtriumApi } from '@refactor-circus/atrium/testing'
 
@@ -103,6 +103,71 @@ describe('cortex.run', () => {
     await runWith(wrapper, 'virtual:triage', 'Hello')
 
     expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+  })
+
+  describe('owned agents in the picker (AC 24)', () => {
+    it('lists the unowned agents, with no owner params, without can_list_all_owners', async () => {
+      mockPackageApi('cortex', routes({ 'GET /settings-summary': { data: settingsSummary } as never }))
+
+      await mountCortexPage(Page, '/cortex/run')
+
+      expect(cortexCalls('GET', '/runnable-agents')[0]?.query ?? {}).toEqual({})
+    })
+
+    it('sends all_owners=true when can_list_all_owners is true, and shows each owner beside its agent', async () => {
+      mockPackageApi('cortex', routes({
+        'GET /settings-summary': { data: { ...settingsSummary, can_list_all_owners: true } } as never,
+        'GET /runnable-agents': { data: ownedRunnableAgents }
+      }))
+
+      const wrapper = await mountCortexPage(Page, '/cortex/run')
+
+      expect(cortexCalls('GET', '/runnable-agents')[0]?.query).toEqual({ all_owners: 'true' })
+      expect(selectItems(wrapper, 'cortex-run-agent-select')).toEqual([
+        { label: 'Triage (workspace:12)', value: 'virtual:triage@workspace:12' },
+        { label: 'Triage', value: 'virtual:triage' },
+        { label: 'support-triage', value: 'concrete:support-triage' }
+      ])
+    })
+
+    it('sends the page\'s owner pair, preselects that owner\'s agent and runs it with the pair', async () => {
+      mockPackageApi('cortex', routes({
+        'GET /runnable-agents': { data: ownedRunnableAgents },
+        'POST /virtual-agents/{agent}/run': answer
+      }))
+
+      const wrapper = await mountCortexPage(Page, '/cortex/run?agent=virtual:triage&owner_type=workspace&owner_id=12')
+
+      expect(cortexCalls('GET', '/runnable-agents')[0]?.query).toEqual({ owner_type: 'workspace', owner_id: '12' })
+      expect(cortexCalls('GET', '/settings-summary')).toEqual([])
+      expect(selectValue(wrapper, 'cortex-run-agent-select')).toBe('virtual:triage@workspace:12')
+
+      await wrapper.find('[data-testid="cortex-run-input"]').setValue('Hello')
+      await wrapper.find('[data-testid="cortex-run-form"]').trigger('submit')
+      await settle()
+
+      const [call] = cortexCalls('POST', '/virtual-agents/{agent}/run')
+      expect(call?.path).toBe('/virtual-agents/triage/run')
+      expect(call?.body).toEqual({ input: 'Hello', owner_type: 'workspace', owner_id: '12' })
+    })
+
+    it('shows an error and sends nothing for a half-named pair', async () => {
+      mockPackageApi('cortex', routes())
+
+      const wrapper = await mountCortexPage(Page, '/cortex/run?owner_id=12')
+
+      expect(wrapper.find('[data-testid="cortex-invalid-owner"]').exists()).toBe(true)
+      expect(cortexCalls('GET', '/runnable-agents')).toEqual([])
+    })
+
+    it('shows the error state when the server refuses the pair', async () => {
+      mockPackageApi('cortex', routes({ 'GET /runnable-agents': reply(403) }))
+
+      const wrapper = await mountCortexPage(Page, '/cortex/run?owner_type=workspace&owner_id=12')
+
+      expect(cortexCalls('GET', '/runnable-agents')).toHaveLength(1)
+      expect(wrapper.find('[data-testid="atrium-no-access"]').exists()).toBe(true)
+    })
   })
 
   it('shows the no-access state when the agents may not be listed', async () => {

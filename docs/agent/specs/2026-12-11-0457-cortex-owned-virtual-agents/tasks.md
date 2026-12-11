@@ -52,10 +52,10 @@ depends on: 3, 4, 5
 files: openapi.json, client/src/schema.d.ts, workbench/app/Providers/WorkbenchServiceProvider.php, atrium/package.json, atrium/pnpm-lock.yaml, atrium/src/pages/virtual-agents/index.vue, atrium/src/pages/virtual-agents/[slug].vue, atrium/src/pages/run.vue, atrium/src/components/cortex.ts, atrium/src/components/CortexAgentForm.vue, atrium/src/components/CortexVersions.vue, atrium/src/components/CortexOwnerCell.vue, atrium/src/components/CortexOwnerFilter.vue, atrium/src/atrium.ts, atrium/src/locales/*, atrium/test/virtual-agents.test.ts, atrium/test/virtual-agent.test.ts, atrium/test/search.test.ts, atrium/test/run.test.ts, atrium/test/atrium-pin.test.ts, dist/atrium/*, tests/Feature/OpenApiTest.php
 criteria: 22, 23, 24, 25
 
-- [ ] 6.1 Write tests: vitest cases for the owner column text, filter requests (default, `all_owners=true`, specific pair), detail-page calls carrying the pair, client-side invalid pair sends nothing, server rejection error state, search and picker requests and owner label; pin test asserting the full v3.1.1 hash
-- [ ] 6.2 Regenerate `openapi.json` (`info.version` 3.1.0, workbench pin) and `client/src/schema.d.ts` with `composer client:generate`
-- [ ] 6.3 Bump the Atrium SDK pin to v3.1.1, adapt the module to the SDK changes, build the owner column, filter, detail and search/picker changes with Nuxt UI only
-- [ ] 6.4 `pnpm -C atrium install`, `typecheck`, `test`, `build`; commit `dist/atrium` (`build.json` `shared_api` 2.0)
+- [x] 6.1 Write tests: vitest cases for the owner column text, filter requests (default, `all_owners=true`, specific pair), detail-page calls carrying the pair, client-side invalid pair sends nothing, server rejection error state, search and picker requests and owner label; pin test asserting the full v3.1.1 hash
+- [x] 6.2 Regenerate `openapi.json` (`info.version` 3.1.0, workbench pin) and `client/src/schema.d.ts` with `composer client:generate`
+- [x] 6.3 Bump the Atrium SDK pin to v3.1.1, adapt the module to the SDK changes, build the owner column, filter, detail and search/picker changes with Nuxt UI only
+- [x] 6.4 `pnpm -C atrium install`, `typecheck`, `test`, `build`; commit `dist/atrium` (`build.json` `shared_api` 2.0)
 - [ ] 6.5 Run vendor/bin/pest; all green
 
 ## Group 7: Docs and release

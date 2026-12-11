@@ -7,6 +7,7 @@
     "next": "Next page",
     "page": "Page {page} of {last}",
     "state": {
+      "invalid_owner": "This link names an owner Cortex cannot look up: give both an owner type (without \":\") and an owner id.",
       "not_found": "Not found.",
       "load_failed": "Cortex could not be reached.",
       "action_forbidden": "You may not do that."
@@ -37,6 +38,16 @@
       "new": "New virtual agent",
       "empty": "No virtual agents yet.",
       "confirm_delete": "Are you sure? This cannot be undone."
+    },
+    "owner": {
+      "owner": "Owner",
+      "filter": "Owner filter",
+      "unowned": "Unowned",
+      "any": "Any owner",
+      "specific": "A specific owner",
+      "type": "Owner type",
+      "id": "Owner id",
+      "apply": "Show"
     },
     "concrete_agents": {
       "title": "Concrete agents",

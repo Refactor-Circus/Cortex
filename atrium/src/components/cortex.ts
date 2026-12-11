@@ -77,6 +77,101 @@ export interface CortexSettingsSummary {
   agent_count: number
   server_count: number
   cache_enabled: boolean
+  can_list_all_owners: boolean
+}
+
+/** The owner of an owned virtual agent: its morph type and key. */
+export interface CortexOwner {
+  owner_type: string
+  owner_id: string
+}
+
+/**
+ * Which virtual agents a list shows: the unowned ones (the default), every
+ * owner's (`all_owners=true`, for callers the settings summary allows) or
+ * one owner's.
+ */
+export type CortexOwnerFilterValue =
+  | { mode: 'unowned' }
+  | { mode: 'all' }
+  | { mode: 'owner', owner: CortexOwner }
+
+/**
+ * The owner pair of a route query (`?owner_type=&owner_id=`): `owner` is null
+ * when neither is given, and `invalid` is true when only one is, when either
+ * is repeated, or when `owner_type` contains `:` (Cortex refuses those, so
+ * the page sends nothing and shows an error instead).
+ */
+export function ownerFromQuery(query: Record<string, unknown>): { owner: CortexOwner | null, invalid: boolean } {
+  const type = query.owner_type
+  const id = query.owner_id
+  const blank = (value: unknown) => value === undefined || value === null || value === ''
+
+  if (blank(type) && blank(id)) {
+    return { owner: null, invalid: false }
+  }
+
+  if (typeof type !== 'string' || typeof id !== 'string' || type === '' || id === '' || type.includes(':')) {
+    return { owner: null, invalid: true }
+  }
+
+  return { owner: { owner_type: type, owner_id: id }, invalid: false }
+}
+
+/** The owner pair as query or body parameters, or nothing for an unowned agent. */
+export function ownerParams(owner: CortexOwner | null): Partial<CortexOwner> {
+  return owner ? { owner_type: owner.owner_type, owner_id: owner.owner_id } : {}
+}
+
+/** The owner of a resource that may carry `owner_type` and `owner_id`, or null when it has none. */
+export function ownerOfAgent(agent: { owner_type?: string | null, owner_id?: string | null } | null | undefined): CortexOwner | null {
+  return agent?.owner_type && agent.owner_id ? { owner_type: agent.owner_type, owner_id: agent.owner_id } : null
+}
+
+/** How an owner reads in a cell or beside a name: `workspace:12`, blank when unowned. */
+export function ownerLabel(owner: CortexOwner | null): string {
+  return owner ? `${owner.owner_type}:${owner.owner_id}` : ''
+}
+
+/** The query string of an owner pair, with its `?`, or '' when unowned. */
+export function ownerSearch(owner: CortexOwner | null): string {
+  return owner ? `?${new URLSearchParams(ownerParams(owner)).toString()}` : ''
+}
+
+/** A virtual agent's detail page, its owner pair in the query so links to owned agents are stable. */
+export function virtualAgentPath(slug: string, owner: CortexOwner | null): string {
+  return `/cortex/virtual-agents/${encodeURIComponent(slug)}${ownerSearch(owner)}`
+}
+
+/** The run page with a virtual agent preselected (`?agent=virtual:{slug}`, plus its owner pair). */
+export function virtualRunPath(slug: string, owner: CortexOwner | null): string {
+  return `/cortex/run?${new URLSearchParams({ agent: `virtual:${slug}`, ...ownerParams(owner) }).toString()}`
+}
+
+/**
+ * Whether the caller may list virtual agents across owners
+ * (`settings-summary.show`'s `can_list_all_owners`); false when the summary
+ * cannot be read.
+ */
+export async function canListAllOwners(client: CortexClient): Promise<boolean> {
+  try {
+    return cortexData<CortexOne<CortexSettingsSummary>>(await client.GET('/settings-summary')).data.can_list_all_owners === true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The owner parameters of a virtual-agent list, search or picker request:
+ * the page's owner pair when it has one, else `all_owners=true` when the
+ * caller may list across owners, else none (the unowned agents).
+ */
+export async function listOwnerParams(client: CortexClient, owner: CortexOwner | null): Promise<Partial<CortexOwner> & { all_owners?: string }> {
+  if (owner) {
+    return ownerParams(owner)
+  }
+
+  return await canListAllOwners(client) ? { all_owners: 'true' } : {}
 }
 
 /** `RedirectDomainResource` (the schema types its lists as `string`). */

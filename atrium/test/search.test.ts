@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { searchCortex } from '../src/atrium'
 import { withSetup } from '@refactor-circus/atrium/testing'
 import { integrationEntry, integrationShell, mockPackageApi, reply, resetPackageApis, useShell } from '@refactor-circus/atrium/testing'
-import { cortexCalls, runnableAgents } from './support'
-import { useAtrium } from '@refactor-circus/atrium'
-import { runInAtrium } from '@refactor-circus/atrium/testing'
+import { cortexCalls, ownedRunnableAgents, runnableAgents, settingsSummary } from './support'
+import { atriumApp, setAtriumApp, useAtrium } from '@refactor-circus/atrium'
+import { runInAtrium, useRouter } from '@refactor-circus/atrium/testing'
 
 /*
  * The `cortex` search source (AC 62): `cortex.search.index?q=`, results
@@ -18,7 +18,61 @@ async function search(q: string, limit = 5) {
 }
 
 describe('the cortex search source', () => {
-  afterEach(() => resetPackageApis())
+  afterEach(async () => {
+    resetPackageApis()
+    await useRouter().replace('/')
+  })
+
+  describe('owned agents (AC 24)', () => {
+    it('searches every owner\'s agents when can_list_all_owners is true, and shows each owner', async () => {
+      await useShell(integrationShell([integrationEntry('cortex')]))
+      mockPackageApi('cortex', {
+        'GET /settings-summary': { data: { ...settingsSummary, can_list_all_owners: true } } as never,
+        'GET /search': { data: ownedRunnableAgents }
+      })
+
+      const results = await search('tri')
+
+      expect(cortexCalls('GET', '/search')[0]?.query).toEqual({ q: 'tri', all_owners: 'true' })
+      expect(results[0]).toMatchObject({
+        title: 'Triage',
+        subtitle: 'Virtual agent · workspace:12',
+        link: { path: '/cortex/virtual-agents/triage?owner_type=workspace&owner_id=12', external: false }
+      })
+      expect(results[1]?.subtitle).toBe('Virtual agent')
+    })
+
+    it('searches the page\'s owner\'s agents when the page names an owner', async () => {
+      await useShell(integrationShell([integrationEntry('cortex')]))
+      await useRouter().push('/cortex/virtual-agents/triage?owner_type=workspace&owner_id=12')
+      mockPackageApi('cortex', { 'GET /search': { data: ownedRunnableAgents } })
+
+      // Atrium's boot registers its router; no page is mounted here.
+      const app = atriumApp()
+      setAtriumApp(app, useRouter())
+
+      try {
+        await search('tri')
+      } finally {
+        setAtriumApp(app, null)
+      }
+
+      expect(cortexCalls('GET', '/search')[0]?.query).toEqual({ q: 'tri', owner_type: 'workspace', owner_id: '12' })
+      expect(cortexCalls('GET', '/settings-summary')).toEqual([])
+    })
+
+    it('sends no owner params without can_list_all_owners', async () => {
+      await useShell(integrationShell([integrationEntry('cortex')]))
+      mockPackageApi('cortex', {
+        'GET /settings-summary': { data: settingsSummary } as never,
+        'GET /search': { data: runnableAgents }
+      })
+
+      await search('tri')
+
+      expect(cortexCalls('GET', '/search')[0]?.query).toEqual({ q: 'tri' })
+    })
+  })
 
   it('is registered under the cortex key', async () => {
     const atrium = await withSetup(() => useAtrium())

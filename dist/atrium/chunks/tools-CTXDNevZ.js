@@ -1,23 +1,23 @@
-import { a as e, t } from "./cortex-Bp7gHDgF.js";
-import { t as n } from "./CortexLoad-Bz-c2t3K.js";
-import { t as r } from "./CortexPage-CtJD4yvP.js";
-import { UBadge as i, UButton as a, UEmpty as o, UInput as s, UTable as c } from "@refactor-circus/atrium/ui";
-import { Fragment as l, computed as u, createBlock as d, createElementBlock as f, createElementVNode as p, createVNode as m, defineComponent as h, isRef as g, openBlock as _, ref as v, renderList as y, toDisplayString as b, unref as x, watch as S, withCtx as C } from "vue";
+import { d as e, n as t } from "./cortex-BFMfjNV4.js";
+import { t as n } from "./CortexLoad-IWQzuE-R.js";
+import { t as r } from "./CortexPage-CaKTMx-8.js";
+import { Fragment as i, computed as a, createBlock as o, createElementBlock as s, createElementVNode as c, createVNode as l, defineComponent as u, isRef as d, openBlock as f, ref as p, renderList as m, toDisplayString as h, unref as g, watch as _, withCtx as v } from "vue";
+import { UBadge as y, UButton as b, UEmpty as x, UInput as S, UTable as C } from "@refactor-circus/atrium/ui";
 import { useI18n as w } from "vue-i18n";
 import { useRoute as T, useRouter as E } from "vue-router";
 // src/pages/tools/index.vue?vue&type=script&setup=true&lang.ts
 var D = { class: "flex flex-col gap-4" }, O = {
 	class: "flex flex-wrap items-center gap-2",
 	"data-testid": "cortex-tags"
-}, k = ["data-testid"], A = { class: "flex flex-wrap gap-1" }, j = /* @__PURE__ */ h({
+}, k = ["data-testid"], A = { class: "flex flex-wrap gap-1" }, j = /* @__PURE__ */ u({
 	__name: "index",
-	setup(h) {
-		let { t: j } = w(), M = T(), N = E(), P = u(() => typeof M.query.tag == "string" && M.query.tag !== "" ? M.query.tag : null), F = v(""), { data: I, pending: L, failed: R, status: z, reload: B } = e(async (e) => ({
+	setup(u) {
+		let { t: j } = w(), M = T(), N = E(), P = a(() => typeof M.query.tag == "string" && M.query.tag !== "" ? M.query.tag : null), F = p(""), { data: I, pending: L, failed: R, status: z, reload: B } = e(async (e) => ({
 			tools: t(await e.GET("/tools", { params: { query: P.value === null ? {} : { tag: P.value } } })).data,
 			tags: P.value === null ? null : t(await e.GET("/tools")).data.flatMap((e) => e.tags)
 		}));
-		S(P, () => void B());
-		let V = u(() => [...new Set(I.value?.tags ?? (I.value?.tools ?? []).flatMap((e) => e.tags))].sort()), H = u(() => (I.value?.tools ?? []).filter((e) => F.value === "" || e.name.toLowerCase().includes(F.value.toLowerCase()))), U = u(() => [
+		_(P, () => void B());
+		let V = a(() => [...new Set(I.value?.tags ?? (I.value?.tools ?? []).flatMap((e) => e.tags))].sort()), H = a(() => (I.value?.tools ?? []).filter((e) => F.value === "" || e.name.toLowerCase().includes(F.value.toLowerCase()))), U = a(() => [
 			{
 				accessorKey: "name",
 				header: j("cortex.agent.name")
@@ -46,30 +46,30 @@ var D = { class: "flex flex-col gap-4" }, O = {
 			} });
 		}
 		return (e, t) => {
-			let u = a, h = s, v = o, S = i, w = c;
-			return _(), d(r, {
-				title: x(j)("cortex.tools.title"),
+			let a = b, u = S, p = x, _ = y, w = C;
+			return f(), o(r, {
+				title: g(j)("cortex.tools.title"),
 				"screen-key": "cortex.tools"
 			}, {
-				default: C(() => [m(n, {
-					ready: !x(L),
-					failed: x(R),
-					status: x(z)
+				default: v(() => [l(n, {
+					ready: !g(L),
+					failed: g(R),
+					status: g(z)
 				}, {
-					default: C(() => [p("div", D, [p("div", O, [
-						m(u, {
+					default: v(() => [c("div", D, [c("div", O, [
+						l(a, {
 							size: "xs",
 							color: "neutral",
-							variant: x(P) === null ? "solid" : "outline",
-							label: x(j)("cortex.tools.all_tags"),
+							variant: g(P) === null ? "solid" : "outline",
+							label: g(j)("cortex.tools.all_tags"),
 							"data-testid": "cortex-tag-all",
 							onClick: t[0] ||= (e) => W(null)
 						}, null, 8, ["variant", "label"]),
-						(_(!0), f(l, null, y(x(V), (e) => (_(), d(u, {
+						(f(!0), s(i, null, m(g(V), (e) => (f(), o(a, {
 							key: e,
 							size: "xs",
 							color: "neutral",
-							variant: x(P) === e ? "solid" : "outline",
+							variant: g(P) === e ? "solid" : "outline",
 							label: e,
 							"data-testid": `cortex-tag-${e}`,
 							onClick: (t) => W(e)
@@ -79,44 +79,44 @@ var D = { class: "flex flex-col gap-4" }, O = {
 							"data-testid",
 							"onClick"
 						]))), 128)),
-						m(h, {
-							modelValue: x(F),
-							"onUpdate:modelValue": t[1] ||= (e) => g(F) ? F.value = e : null,
+						l(u, {
+							modelValue: g(F),
+							"onUpdate:modelValue": t[1] ||= (e) => d(F) ? F.value = e : null,
 							class: "ml-auto",
 							icon: "i-lucide-search",
-							placeholder: x(j)("cortex.tools.search"),
+							placeholder: g(j)("cortex.tools.search"),
 							"data-testid": "cortex-tool-search"
 						}, null, 8, ["modelValue", "placeholder"])
-					]), x(H).length === 0 ? (_(), d(v, {
+					]), g(H).length === 0 ? (f(), o(p, {
 						key: 0,
 						icon: "i-lucide-wrench",
-						title: x(j)("cortex.tools.empty"),
+						title: g(j)("cortex.tools.empty"),
 						variant: "naked",
 						role: "status",
 						"data-testid": "cortex-empty"
-					}, null, 8, ["title"])) : (_(), d(w, {
+					}, null, 8, ["title"])) : (f(), o(w, {
 						key: 1,
-						data: x(H),
-						columns: x(U),
+						data: g(H),
+						columns: g(U),
 						"data-testid": "cortex-tools"
 					}, {
-						"name-cell": C(({ row: e }) => [p("code", {
+						"name-cell": v(({ row: e }) => [c("code", {
 							class: "text-xs",
 							"data-testid": `cortex-tool-${e.original.name}`
-						}, b(e.original.name), 9, k)]),
-						"tags-cell": C(({ row: e }) => [p("div", A, [(_(!0), f(l, null, y(e.original.tags, (e) => (_(), d(S, {
+						}, h(e.original.name), 9, k)]),
+						"tags-cell": v(({ row: e }) => [c("div", A, [(f(!0), s(i, null, m(e.original.tags, (e) => (f(), o(_, {
 							key: e,
 							color: "neutral",
 							variant: "subtle",
 							size: "sm",
 							label: e
 						}, null, 8, ["label"]))), 128))])]),
-						"actions-cell": C(({ row: e }) => [m(u, {
+						"actions-cell": v(({ row: e }) => [l(a, {
 							size: "xs",
 							variant: "outline",
 							icon: "i-lucide-file-text",
 							to: `/cortex/tools/${e.original.name}/description`,
-							label: x(j)("cortex.tools.edit_description"),
+							label: g(j)("cortex.tools.edit_description"),
 							"data-testid": `cortex-describe-${e.original.name}`
 						}, null, 8, [
 							"to",

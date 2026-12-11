@@ -172,3 +172,56 @@ The work committed in 0be31a0 is kept. Tasks 5.1 to 5.3 were already ticked, and
 - Files: none changed. The command, the action, its Data, events and exception, and the provider registration were checked against AC 21 and D-024 and match. That covers: usage errors exit `INVALID` before anything is read; a missing target owner and every clash, reference or shadowing failure exit `FAILURE`, printing "Nothing changed."; answering no exits 0; old and new cache keys are forgotten after commit through the key builder.
 - Tests: `tests/Feature/OrphanedVirtualAgentsCommandTest.php`, `tests/Feature/EventsTest.php` and `tests/ArchTest.php` were run together: 62 passed, 250 assertions. The full suite is left to the gate.
 - Deviations: none new. Those recorded in the Group 5 section above still apply.
+
+## Group 6 (salvaged)
+
+Found: no `index.lock`, no merge or rebase in progress. The previous agent left these changes uncommitted:
+
+- the Atrium SDK pin bumped to `7d913400a60dd77afdc5611effae2bf142eebc09`, which `git ls-remote` confirms is tag v3.1.1, with its lockfile;
+- `openapi.json` and `client/src/schema.d.ts` regenerated;
+- `OpenApiTest` updated (version 3.1.0, the workbench pin, the owner fields and `can_list_all_owners`);
+- the workbench pin set to 3.1.0. Scramble now reads `Http\Request` and `VirtualAgentRequest` by reflection, because their memoized private owner and agent properties otherwise dropped resources from responses.
+
+It had also changed five group 3 request files: `VirtualAgentRequest` gains `rules()` returning `ownerRules()`, and the index-versions, run, store-version and update requests add `ownerRules()` to their rules. This documents the owner pair in the OpenAPI document and the client, matching what the MCP base already does in `agentRules()`. `Data::fromValidated` ignores the extra keys. No Atrium source, test or build had been touched.
+
+Committed:
+
+- b8902c0, task 6.2:
+  - `composer client:generate` was re-run. It is deterministic: the `openapi.json` sha256 matches line 1 of `schema.d.ts`. `OpenApiTest` was run alone: 11 passed.
+  - The commit includes the five request files above, because the regenerated `openapi.json` depends on them.
+- The follow-up commit, tasks 6.1, 6.3 and 6.4, on SDK v3.1.1:
+  - `atrium/src/components/cortex.ts`:
+    - `CortexSettingsSummary.can_list_all_owners`;
+    - owner helpers: `ownerFromQuery()` does the client-side syntax check (half-named pair, or `:` in `owner_type`, is invalid); also `ownerParams()`, `ownerOfAgent()`, `ownerLabel()`, `virtualAgentPath()`, `virtualRunPath()`, `canListAllOwners()` and `listOwnerParams()`.
+  - `CortexOwnerCell.vue` (new): shows `workspace:12`, blank when unowned.
+  - `CortexOwnerFilter.vue` (new, Nuxt UI only): `USelect` with Unowned, Any owner and specific owner. "Any owner" is offered only when `can_list_all_owners` is true. The specific owner takes two required `UInput`s.
+  - `pages/virtual-agents/index.vue`:
+    - owner column and filter. The filter lives in the route query: none, `?owners=all` (sends `all_owners=true`), or `?owner_type=&owner_id=`.
+    - links, run and delete carry the pair.
+    - an invalid pair shows `cortex-invalid-owner` and sends nothing.
+  - `pages/virtual-agents/[slug].vue`:
+    - shows the owner.
+    - show, versions list and delete send the pair in the query; versions store and publish send it in the body.
+    - an invalid pair shows the error and sends nothing.
+    - the publish `version` path parameter is now a string, as the regenerated client types it.
+  - `CortexAgentForm.vue`: update sends the pair in the body. For an owned agent, the sub-agent options are the owner's agents plus the unowned ones.
+  - `pages/run.vue`, the picker:
+    - it sends the page's pair when there is one, else `all_owners=true` when allowed.
+    - an owned option is labelled `Name (type:id)` and runs with the pair in the body.
+    - `?agent=virtual:{slug}&owner_type=&owner_id=` preselects that option.
+  - `atrium.ts`, the search source:
+    - it reads the page's pair through the SDK's `atriumRouter()`, and sends that pair or `all_owners=true`.
+    - owned results show the owner in the subtitle and link with the pair.
+  - Locale strings added.
+  - Tests: new cases in `virtual-agents`, `virtual-agent`, `run` and `search`, plus the new `atrium-pin.test.ts`.
+  - Rebuilt `dist/atrium`; `build.json` `shared_api` is `2.0`.
+- Checks: `pnpm install`, `typecheck`, `test` (17 files, 148 passed, nuxt-ui-guard included) and `build` all pass. `tests/Feature/AtriumModuleTest.php` was run alone: 6 passed. pnpm ran through `npx pnpm@10.18.0`, because pnpm is not on PATH here.
+
+Left: 6.5, the full `vendor/bin/pest` run, is left to the gate as instructed. Composer floors for Keystone, Keen and Atrium are unchanged, since build and typecheck passed on them.
+
+Deviations:
+
+- `atrium/test/support.ts` (outside the group's list):
+  - the shared fixtures need `owner_type` and `owner_id`, now required in `VirtualAgentResource`, and `can_list_all_owners`, or typecheck fails;
+  - it also gains the `ownedAgent` and `ownedRunnableAgents` fixtures.
+- The five group 3 request files listed above (outside the group's list), committed with the regenerated `openapi.json`.

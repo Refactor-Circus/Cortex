@@ -1,8 +1,8 @@
-import { i as e } from "./cortex-Bp7gHDgF.js";
-import { t } from "./CortexActionError-BnFnixGr.js";
+import { u as e } from "./cortex-BFMfjNV4.js";
+import { t } from "./CortexActionError-DmjbkhnA.js";
 import { atriumStatus as n } from "@refactor-circus/atrium";
-import { UBadge as r, UButton as i, UCard as a, UCheckbox as o, UForm as s, UFormField as c, UTextarea as l } from "@refactor-circus/atrium/ui";
-import { Fragment as u, createBlock as d, createCommentVNode as f, createElementBlock as p, createElementVNode as m, createVNode as h, defineComponent as g, isRef as _, openBlock as v, ref as y, renderList as b, shallowRef as x, toDisplayString as S, unref as C, watch as w, withCtx as T } from "vue";
+import { Fragment as r, createBlock as i, createCommentVNode as a, createElementBlock as o, createElementVNode as s, createVNode as c, defineComponent as l, isRef as u, openBlock as d, ref as f, renderList as p, shallowRef as m, toDisplayString as h, unref as g, watch as _, withCtx as v } from "vue";
+import { UBadge as y, UButton as b, UCard as x, UCheckbox as S, UForm as C, UFormField as w, UTextarea as T } from "@refactor-circus/atrium/ui";
 import { useI18n as E } from "vue-i18n";
 // src/components/CortexVersions.vue?vue&type=script&setup=true&lang.ts
 var D = {
@@ -26,7 +26,7 @@ var D = {
 }, R = { class: "ml-auto flex items-center gap-2" }, z = {
 	key: 0,
 	class: "mt-2 overflow-x-auto whitespace-pre-wrap rounded-md bg-elevated p-3 text-xs"
-}, B = { class: "font-medium" }, V = { key: 1 }, H = /* @__PURE__ */ g({
+}, B = { class: "font-medium" }, V = { key: 1 }, H = /* @__PURE__ */ l({
 	__name: "CortexVersions",
 	props: {
 		api: {},
@@ -36,9 +36,9 @@ var D = {
 		override: { type: Boolean }
 	},
 	emits: ["changed"],
-	setup(g, { emit: H }) {
-		let U = g, W = H, { t: G } = E(), K = e(), q = x([]), J = y(!1), Y = y(null), X = y(U.live ?? ""), Z = y(!0);
-		w(() => U.live, (e) => {
+	setup(l, { emit: H }) {
+		let U = l, W = H, { t: G } = E(), K = e(), q = m([]), J = f(!1), Y = f(null), X = f(U.live ?? ""), Z = f(!0);
+		_(() => U.live, (e) => {
 			X.value = e ?? "";
 		});
 		async function Q() {
@@ -65,70 +65,70 @@ var D = {
 			e && window.confirm(G("cortex.versions.confirm_remove")) && await $(await K.run(() => e()));
 		}
 		return Q(), (e, n) => {
-			let y = r, x = a, w = i, E = l, H = c, U = o, W = s;
-			return v(), p("div", D, [
-				h(t, {
-					forbidden: C(K).forbidden.value,
-					message: C(K).message.value
+			let f = y, m = x, _ = b, E = T, H = w, U = S, W = C;
+			return d(), o("div", D, [
+				c(t, {
+					forbidden: g(K).forbidden.value,
+					message: g(K).message.value
 				}, null, 8, ["forbidden", "message"]),
-				h(x, null, {
-					header: T(() => [m("div", O, [m("div", k, [m("h3", A, S(g.liveTitle), 1), g.override ? (v(), p(u, { key: 0 }, [g.published === null ? (v(), d(y, {
+				c(m, null, {
+					header: v(() => [s("div", O, [s("div", k, [s("h3", A, h(l.liveTitle), 1), l.override ? (d(), o(r, { key: 0 }, [l.published === null ? (d(), i(f, {
 						key: 1,
 						color: "neutral",
 						variant: "subtle",
-						label: C(G)("cortex.versions.from_code"),
+						label: g(G)("cortex.versions.from_code"),
 						"data-status": "from_code"
-					}, null, 8, ["label"])) : (v(), d(y, {
+					}, null, 8, ["label"])) : (d(), i(f, {
 						key: 0,
 						color: "success",
 						variant: "subtle",
-						label: C(G)("cortex.versions.overridden", { version: g.published }),
+						label: g(G)("cortex.versions.overridden", { version: l.published }),
 						"data-status": "overridden"
-					}, null, 8, ["label"]))], 64)) : f("", !0)]), g.override ? (v(), p("p", ee, S(g.published === null ? C(G)("cortex.versions.no_override_hint") : C(G)("cortex.versions.override_hint")), 1)) : f("", !0)])]),
-					default: T(() => [m("pre", te, S(g.live ?? ""), 1)]),
+					}, null, 8, ["label"]))], 64)) : a("", !0)]), l.override ? (d(), o("p", ee, h(l.published === null ? g(G)("cortex.versions.no_override_hint") : g(G)("cortex.versions.override_hint")), 1)) : a("", !0)])]),
+					default: v(() => [s("pre", te, h(l.live ?? ""), 1)]),
 					_: 1
 				}),
-				C(J) ? f("", !0) : (v(), d(x, {
+				g(J) ? a("", !0) : (d(), i(m, {
 					key: 0,
 					"data-testid": "cortex-versions-card"
 				}, {
-					header: T(() => [m("h3", j, S(C(G)("cortex.versions.title")), 1)]),
-					default: T(() => [C(q).length === 0 ? (v(), p("p", M, S(C(G)("cortex.versions.none")), 1)) : (v(), p("ul", N, [(v(!0), p(u, null, b(C(q), (e) => (v(), p("li", {
+					header: v(() => [s("h3", j, h(g(G)("cortex.versions.title")), 1)]),
+					default: v(() => [g(q).length === 0 ? (d(), o("p", M, h(g(G)("cortex.versions.none")), 1)) : (d(), o("ul", N, [(d(!0), o(r, null, p(g(q), (e) => (d(), o("li", {
 						key: e.version,
 						class: "py-2",
 						"data-testid": `cortex-version-${e.version}`
-					}, [m("div", F, [
-						m("span", I, "v" + S(e.version), 1),
-						e.version === g.published ? (v(), d(y, {
+					}, [s("div", F, [
+						s("span", I, "v" + h(e.version), 1),
+						e.version === l.published ? (d(), i(f, {
 							key: 0,
 							color: "success",
 							variant: "subtle",
-							label: C(G)("cortex.versions.published"),
+							label: g(G)("cortex.versions.published"),
 							"data-status": "published"
-						}, null, 8, ["label"])) : f("", !0),
-						e.created_at ? (v(), p("span", L, S(e.created_at), 1)) : f("", !0),
-						m("div", R, [h(w, {
+						}, null, 8, ["label"])) : a("", !0),
+						e.created_at ? (d(), o("span", L, h(e.created_at), 1)) : a("", !0),
+						s("div", R, [c(_, {
 							size: "xs",
 							color: "neutral",
 							variant: "ghost",
-							icon: C(Y) === e.version ? "i-lucide-eye-off" : "i-lucide-eye",
-							label: C(Y) === e.version ? C(G)("cortex.versions.hide") : C(G)("cortex.versions.view"),
+							icon: g(Y) === e.version ? "i-lucide-eye-off" : "i-lucide-eye",
+							label: g(Y) === e.version ? g(G)("cortex.versions.hide") : g(G)("cortex.versions.view"),
 							"data-testid": `cortex-view-${e.version}`,
 							onClick: () => {
-								Y.value = C(Y) === e.version ? null : e.version;
+								Y.value = g(Y) === e.version ? null : e.version;
 							}
 						}, null, 8, [
 							"icon",
 							"label",
 							"data-testid",
 							"onClick"
-						]), e.version === g.published ? f("", !0) : (v(), d(w, {
+						]), e.version === l.published ? a("", !0) : (d(), i(_, {
 							key: 0,
 							size: "xs",
 							variant: "outline",
 							icon: "i-lucide-badge-check",
-							label: C(G)("cortex.versions.publish"),
-							loading: C(K).busy.value,
+							label: g(G)("cortex.versions.publish"),
+							loading: g(K).busy.value,
 							"data-testid": `cortex-publish-${e.version}`,
 							onClick: (t) => re(e.version)
 						}, null, 8, [
@@ -137,41 +137,41 @@ var D = {
 							"data-testid",
 							"onClick"
 						]))])
-					]), C(Y) === e.version ? (v(), p("pre", z, S(e.content), 1)) : f("", !0)], 8, P))), 128))]))]),
+					]), g(Y) === e.version ? (d(), o("pre", z, h(e.content), 1)) : a("", !0)], 8, P))), 128))]))]),
 					_: 1
 				})),
-				h(x, { "data-testid": "cortex-new-version" }, {
-					header: T(() => [m("h3", B, S(C(G)("cortex.versions.new")), 1)]),
-					default: T(() => [h(W, {
+				c(m, { "data-testid": "cortex-new-version" }, {
+					header: v(() => [s("h3", B, h(g(G)("cortex.versions.new")), 1)]),
+					default: v(() => [c(W, {
 						class: "flex flex-col gap-4",
 						onSubmit: ne
 					}, {
-						default: T(() => [
-							h(H, {
-								label: C(G)("cortex.versions.content"),
-								error: C(K).error("content"),
+						default: v(() => [
+							c(H, {
+								label: g(G)("cortex.versions.content"),
+								error: g(K).error("content"),
 								required: ""
 							}, {
-								default: T(() => [h(E, {
-									modelValue: C(X),
-									"onUpdate:modelValue": n[0] ||= (e) => _(X) ? X.value = e : null,
+								default: v(() => [c(E, {
+									modelValue: g(X),
+									"onUpdate:modelValue": n[0] ||= (e) => u(X) ? X.value = e : null,
 									rows: 8,
 									class: "w-full font-mono",
 									"data-testid": "cortex-version-content"
 								}, null, 8, ["modelValue"])]),
 								_: 1
 							}, 8, ["label", "error"]),
-							h(U, {
-								modelValue: C(Z),
-								"onUpdate:modelValue": n[1] ||= (e) => _(Z) ? Z.value = e : null,
-								label: C(G)("cortex.versions.publish_now"),
+							c(U, {
+								modelValue: g(Z),
+								"onUpdate:modelValue": n[1] ||= (e) => u(Z) ? Z.value = e : null,
+								label: g(G)("cortex.versions.publish_now"),
 								"data-testid": "cortex-version-publish"
 							}, null, 8, ["modelValue", "label"]),
-							m("div", null, [h(w, {
+							s("div", null, [c(_, {
 								type: "submit",
 								icon: "i-lucide-file-plus",
-								label: C(G)("cortex.versions.add"),
-								loading: C(K).busy.value,
+								label: g(G)("cortex.versions.add"),
+								loading: g(K).busy.value,
 								"data-testid": "cortex-add-version"
 							}, null, 8, ["label", "loading"])])
 						]),
@@ -179,14 +179,14 @@ var D = {
 					})]),
 					_: 1
 				}),
-				g.override && g.api.destroy && g.published !== null ? (v(), p("div", V, [h(w, {
+				l.override && l.api.destroy && l.published !== null ? (d(), o("div", V, [c(_, {
 					color: "error",
 					variant: "outline",
 					icon: "i-lucide-trash",
-					label: C(G)("cortex.versions.remove"),
+					label: g(G)("cortex.versions.remove"),
 					"data-testid": "cortex-remove-override",
 					onClick: ie
-				}, null, 8, ["label"])])) : f("", !0)
+				}, null, 8, ["label"])])) : a("", !0)
 			]);
 		};
 	}
