@@ -12,7 +12,7 @@ final class ShowVirtualAgentMcpRequest extends VirtualAgentMcpRequest
 {
     protected function authorize(): bool
     {
-        return $this->allows('view', $this->agent());
+        return $this->allowsOnAgent('view');
     }
 
     protected function rules(): array

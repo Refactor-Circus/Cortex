@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace RefactorCircus\Cortex\Domains\VirtualAgent\Actions;
 
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Concerns\ScopesVirtualAgentsToOwners;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Data\ListVirtualAgentsData;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentsListedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentsListingActionEvent;
@@ -14,14 +16,21 @@ use RefactorCircus\Keystone\Actions\Action;
 
 final class ListVirtualAgentsAction extends Action
 {
+    use ScopesVirtualAgentsToOwners;
+
     /**
+     * A page of the owner's virtual agents, or of the unowned ones without
+     * an owner, or of every owner's and the unowned ones with `allOwners`.
+     * Ordered by slug, then by `owner_key`: slugs repeat across owners, so
+     * the tiebreaker keeps pages stable.
+     *
      * @return LengthAwarePaginator<int, VirtualAgentModel>
      */
-    protected function handle(ListVirtualAgentsData $filters = new ListVirtualAgentsData): LengthAwarePaginator
+    protected function handle(ListVirtualAgentsData $filters = new ListVirtualAgentsData, ?Model $owner = null): LengthAwarePaginator
     {
         VirtualAgentsListingActionEvent::dispatch($filters);
 
-        $result = $this->perform($filters);
+        $result = $this->perform($filters, $owner);
 
         VirtualAgentsListedActionEvent::dispatch($result);
 
@@ -31,13 +40,14 @@ final class ListVirtualAgentsAction extends Action
     /**
      * @return LengthAwarePaginator<int, VirtualAgentModel>
      */
-    private function perform(ListVirtualAgentsData $filters): LengthAwarePaginator
+    private function perform(ListVirtualAgentsData $filters, ?Model $owner): LengthAwarePaginator
     {
-        return VirtualAgentModel::query()
+        return $this->scopeToOwners(VirtualAgentModel::query(), $owner, $filters->allOwners, $filters->ownerType)
             ->with($filters->summary
                 ? ['publishedVersion' => fn (BelongsTo $query): BelongsTo => $query->select(['id', 'version'])]
                 : ['publishedVersion', 'subAgents'])
-            ->orderBy('name')
+            ->orderBy('slug')
+            ->orderBy('owner_key')
             ->paginate($filters->perPage, ['*'], 'page', $filters->page);
     }
 }

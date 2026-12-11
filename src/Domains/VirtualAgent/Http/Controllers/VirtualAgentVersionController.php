@@ -9,26 +9,29 @@ use RefactorCircus\Cortex\Domains\VirtualAgent\Http\Requests\IndexVirtualAgentVe
 use RefactorCircus\Cortex\Domains\VirtualAgent\Http\Requests\PublishVirtualAgentVersionRequest;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Http\Requests\ShowVirtualAgentVersionRequest;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Http\Requests\StoreVirtualAgentVersionRequest;
-use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 
+/**
+ * The `{agent}` slug and the `{version}` number are resolved by each
+ * request, the agent within the owner the request names.
+ */
 final class VirtualAgentVersionController
 {
-    public function index(IndexVirtualAgentVersionsRequest $request, VirtualAgentModel $agent): JsonResponse
+    public function index(IndexVirtualAgentVersionsRequest $request): JsonResponse
     {
         return $request->persist();
     }
 
-    public function store(StoreVirtualAgentVersionRequest $request, VirtualAgentModel $agent): JsonResponse
+    public function store(StoreVirtualAgentVersionRequest $request): JsonResponse
     {
         return $request->persist();
     }
 
-    public function show(ShowVirtualAgentVersionRequest $request, VirtualAgentModel $agent, int $version): JsonResponse
+    public function show(ShowVirtualAgentVersionRequest $request): JsonResponse
     {
         return $request->persist();
     }
 
-    public function publish(PublishVirtualAgentVersionRequest $request, VirtualAgentModel $agent, int $version): JsonResponse
+    public function publish(PublishVirtualAgentVersionRequest $request): JsonResponse
     {
         return $request->persist();
     }

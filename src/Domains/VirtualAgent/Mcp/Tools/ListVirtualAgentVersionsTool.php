@@ -8,6 +8,7 @@ use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Concerns\DescribesVirtualAgentPayload;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Data\ListVirtualAgentVersionsData;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Requests\ListVirtualAgentVersionsMcpRequest;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Resources\VirtualAgentVersionResource;
@@ -16,6 +17,8 @@ use RefactorCircus\Keystone\Mcp\Tool;
 #[Description('List a Cortex virtual agent\'s prompt versions, newest first. Paginated.')]
 final class ListVirtualAgentVersionsTool extends Tool
 {
+    use DescribesVirtualAgentPayload;
+
     public function handle(ListVirtualAgentVersionsMcpRequest $request): Response|ResponseFactory
     {
         return $request->persist();
@@ -25,6 +28,7 @@ final class ListVirtualAgentVersionsTool extends Tool
     {
         return [
             'slug' => $schema->string()->description('The virtual agent slug.')->required(),
+            ...$this->ownerLookupSchema($schema),
         ] + ListVirtualAgentVersionsData::pagination()->schema($schema);
     }
 

@@ -12,9 +12,10 @@ use RefactorCircus\Keystone\Http\Resources\JsonResource;
 /**
  * A summary of Cortex's settings: the providers configured in
  * `cortex.providers`, how many tools, concrete agents and MCP servers are
- * registered, and whether the cache is enabled.
+ * registered, whether the cache is enabled, and whether the caller may list
+ * virtual agents across owners (`all_owners`).
  *
- * @property array{providers: list<array{name: string, models: list<string>}>, tool_count: int, agent_count: int, server_count: int, cache_enabled: bool} $resource
+ * @property array{providers: list<array{name: string, models: list<string>}>, tool_count: int, agent_count: int, server_count: int, cache_enabled: bool, can_list_all_owners: bool} $resource
  */
 final class SettingsSummaryResource extends JsonResource
 {
@@ -32,11 +33,12 @@ final class SettingsSummaryResource extends JsonResource
             'agent_count' => $schema->integer()->description('How many concrete agents are registered.')->required(),
             'server_count' => $schema->integer()->description('How many MCP servers are registered.')->required(),
             'cache_enabled' => $schema->boolean()->description('Whether Cortex caches published content.')->required(),
+            'can_list_all_owners' => $schema->boolean()->description('Whether the caller may list virtual agents across owners with all_owners.')->required(),
         ];
     }
 
     /**
-     * @return array{providers: list<array{name: string, models: list<string>}>, tool_count: int, agent_count: int, server_count: int, cache_enabled: bool}
+     * @return array{providers: list<array{name: string, models: list<string>}>, tool_count: int, agent_count: int, server_count: int, cache_enabled: bool, can_list_all_owners: bool}
      */
     public function toArray(Request $request): array
     {
@@ -46,6 +48,7 @@ final class SettingsSummaryResource extends JsonResource
             'agent_count' => $this->resource['agent_count'],
             'server_count' => $this->resource['server_count'],
             'cache_enabled' => $this->resource['cache_enabled'],
+            'can_list_all_owners' => $this->resource['can_list_all_owners'],
         ];
     }
 }

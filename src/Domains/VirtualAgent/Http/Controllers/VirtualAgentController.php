@@ -11,8 +11,11 @@ use RefactorCircus\Cortex\Domains\VirtualAgent\Http\Requests\IndexVirtualAgentsR
 use RefactorCircus\Cortex\Domains\VirtualAgent\Http\Requests\ShowVirtualAgentRequest;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Http\Requests\StoreVirtualAgentRequest;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Http\Requests\UpdateVirtualAgentRequest;
-use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 
+/**
+ * The `{agent}` slug is resolved by each request within the owner it names,
+ * so no action here type-hints the model (which would bind it unscoped).
+ */
 final class VirtualAgentController
 {
     public function index(IndexVirtualAgentsRequest $request): JsonResponse
@@ -25,17 +28,17 @@ final class VirtualAgentController
         return $request->persist();
     }
 
-    public function show(ShowVirtualAgentRequest $request, VirtualAgentModel $agent): JsonResponse
+    public function show(ShowVirtualAgentRequest $request): JsonResponse
     {
         return $request->persist();
     }
 
-    public function update(UpdateVirtualAgentRequest $request, VirtualAgentModel $agent): JsonResponse
+    public function update(UpdateVirtualAgentRequest $request): JsonResponse
     {
         return $request->persist();
     }
 
-    public function destroy(DeleteVirtualAgentRequest $request, VirtualAgentModel $agent): Response
+    public function destroy(DeleteVirtualAgentRequest $request): Response
     {
         return $request->persist();
     }
