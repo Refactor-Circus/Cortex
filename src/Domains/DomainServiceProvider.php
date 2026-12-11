@@ -11,6 +11,7 @@ use RefactorCircus\Cortex\Domains\Integration\IntegrationServiceProvider;
 use RefactorCircus\Cortex\Domains\RedirectDomain\RedirectDomainServiceProvider;
 use RefactorCircus\Cortex\Domains\Tool\ToolServiceProvider;
 use RefactorCircus\Cortex\Domains\VirtualAgent\VirtualAgentServiceProvider;
+use RefactorCircus\Cortex\Domains\VirtualServer\VirtualServerServiceProvider;
 
 class DomainServiceProvider extends ServiceProvider
 {

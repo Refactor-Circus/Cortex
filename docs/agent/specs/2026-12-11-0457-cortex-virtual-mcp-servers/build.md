@@ -34,3 +34,18 @@ Schema, models, policies and abilities (AC 1, 2, 9).
 - The new models do not override `getConnectionName()` and the migration has no `getConnection()` (`models/models`, `models/migrations`, `architecture/configuration`: package database connection). No Cortex model or migration does yet, and `cortex.database.connection` is not in the config. Moving only the new tables would split the package across two connections, so this group follows the existing code. The connection rollout should cover these tables too.
 - AC 1's renamed-tables flow ends with "serve", and AC 9 asks for a 404 when publishing another server's version. Both need groups 2 and 3, and neither group lists `tests/Modes/RenamedTables/VirtualServersRenamedTablesTest.php`. This group covers create, version and publish at the model level, plus the policy side of AC 9. The serve step in the renamed-tables test is still unassigned.
 - `cortex.mcp.virtual.enabled` reads `CORTEX_MCP_VIRTUAL_ENABLED` through `filter_var(..., FILTER_VALIDATE_BOOLEAN)` and defaults to `false`, as `architecture/configuration` asks of opt-in flags and as the other surfaces in this config do. It always holds a bool, so the strict `=== true` check in AC 10 still applies to a host's published value.
+
+## Group 1 (retry)
+
+### Files
+
+- `src/Domains/DomainServiceProvider.php`: added the missing `use RefactorCircus\Cortex\Domains\VirtualServer\VirtualServerServiceProvider;`. Without it, `VirtualServerServiceProvider::class` resolved to `RefactorCircus\Cortex\Domains\VirtualServerServiceProvider`, which does not exist, so the package failed to register and every test failed at boot. Larastan's bootstrap reported it as `Class "RefactorCircus\Cortex\Domains\VirtualServerServiceProvider" not found`.
+
+### Tests
+
+- No test changes. I reviewed the group's tests and code against AC 1, 2 and 9: the migration (columns, defaults, unique indexes, the server-only FKs, re-run and migrate/rollback/migrate), the models (every hook, immutable versions, `owner_key` recompute, `owner()`, `ownedBy()`), the policy matrix (unowned abilities, owned hybrid rule, global superset, guests, orphaned and unmapped owners, the owner-unaware host policy for each `*Owned`, versions deferring, creating a version refused without `update`, the config fallback for `policies` and `tables`), the abilities, and RenamedTables. They all hold.
+- Pint passes on the group's files. Running Pest was refused in this session, and the gate runs it. After the fix, Larastan gets past Cortex's registration. It then stops in the local workbench boot: the symlinked sibling Atrium registers `RefactorCircus\PennantPlus\Atrium\PennantPlugin`, which is not installed in this worktree. That comes from the local environment, not this group.
+
+### Deviations
+
+- None beyond those listed for group 1 above.
