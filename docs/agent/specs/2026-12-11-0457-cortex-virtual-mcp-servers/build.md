@@ -224,3 +224,63 @@ HTTP management API (AC 4, 6). Commit `9067e8e` and the retry commit on `ring-ma
 - **Listing scope.** The `all_owners` / owner scope logic is in `IndexVirtualServersRequest`. Group 5's list tool needs the same logic, and a shared concern in `Concerns/` would avoid a second copy.
 - **`tests/Feature/OpenApiTest.php` fails (2 tests) until `openapi.json` and the client are regenerated.** That is group 9's work. `composer client:generate` fixes OpenApiTest, but the new `client/src/schema.d.ts` is an Atrium build input, so `AtriumModuleTest` then fails until `dist/atrium` is rebuilt. That rebuild needs pnpm, which is not installed in this shell. I reverted the regeneration and returned the question as a decision.
 - **The tests went in after the code, not before it**, in the first attempt. All three test files fail without the routes.
+
+## Group 5
+
+MCP management tools (AC 4, 6). Commit on `ring-master/2026-12-11-0457-cortex-virtual-mcp-servers--g5`.
+
+### Files
+
+- `src/Domains/VirtualServer/Mcp/Requests/` (new):
+  - `VirtualServerMcpRequest`, the base for every slug-taking request. It uses group 2's `ResolvesOwnedVirtualServer` as is: the MCP request base has no `server()` to collide with. It offers `serverRules()` (`slug` plus `ownerRules()`), `versionRules()` (adds `version`) and `version()`, one of the server's own versions or `Not found.`.
+  - `ListVirtualServersMcpRequest` handles `all_owners` (global `cortex.virtual-servers.view`), `viewAnyOwned` for a pair, and `viewAny` otherwise, the same rules as `IndexVirtualServersRequest`.
+  - `CreateVirtualServerMcpRequest` asks `create`, or `createOwned` on the owner.
+  - `Show`, `Update` and `Delete` ask `view`, `update` and `delete` through `allowsOnServer()`, which adds `Owned` for an owned server.
+  - The version requests: `List`, `Create`, `Show` and `Publish`. Each validates once, with the identifier rules plus `XData::rules(...)`, and builds its Data with `fromValidated()`.
+- `src/Domains/VirtualServer/Mcp/Tools/`: nine tool shells on Keystone's `Tool`:
+  - `list-virtual-servers-tool`, `create-virtual-server-tool`, `show-virtual-server-tool`, `update-virtual-server-tool`, `delete-virtual-server-tool`
+  - `list-virtual-server-versions-tool`, `create-virtual-server-version-tool`, `show-virtual-server-version-tool`, `publish-virtual-server-version-tool`
+
+  The eight that answer with a resource declare `outputSchema()`: `VirtualServerResource` / `VirtualServerVersionResource` `structuredSchema()`, or `collectionSchema()` with the list Data's pagination. Delete answers `Virtual server deleted.` as text (see Deviations).
+- `src/Domains/VirtualServer/Concerns/DescribesVirtualServerPayload.php` (new, outside the list; see Deviations): the shared input schemas (server lookup, owner on create, owner scope of the list, server payload), each field described.
+- `src/Mcp/CortexServer.php`: the nine tools appended to `TOOLS` (33 to 42) in two groups, and one sentence about virtual MCP servers in the server's instructions.
+- Tests:
+  - `tests/Feature/VirtualServerToolsTest.php` and `tests/Feature/VirtualServersParityTest.php` (new).
+  - `tests/Feature/Mcp/OutputSchemaTest.php`: the structured tool count goes from 29 to 37.
+  - `tests/Feature/HistoryTest.php` and `tests/Feature/OwnedVirtualAgentRoutesEnumerationTest.php`: outside the list (see Deviations).
+
+### Tests
+
+- `VirtualServerToolsTest` covers:
+  - the nine tools in `TOOLS` (42) under their MCP names
+  - `outputSchema()` on the eight structured tools
+  - every input field described, and the owner pair on every tool
+  - the list empty (`data: []` with `meta`) and paged
+  - create, show, partial update and delete
+  - `Not found.` for an unknown slug on each of the seven slug-taking tools
+  - validation errors that change nothing (a management tool is refused even when registered)
+  - versions: next number, publish on create, re-publishing an older one, show, newest first, and `Not found.` for an unknown number or a number only another server has, with no change
+  - create or publish of a version refused for a caller with `view` but no `update`
+  - `Unauthorized.` for a guest and for a signed-in caller without the ability on all nine tools, with no change
+  - the ability each tool asks
+  - owned create with the slug unique within the owner, the owner by route key, owner-first agents, and an owned agent refused on an unowned server
+  - each slug-taking tool, with: the owner's server or the unowned one; a validation error for each malformed pair; `Unauthorized.` for a missing owner, and for an unreachable owner with or without that slug; `Not found.` for a reachable owner without the slug
+  - the pair rules on list and create
+  - `all_owners`: guest, scoped-only caller, global holder, a non-boolean, `owner_id` beside it, `owner_type` as a filter
+  - the owner on update as a lookup key only
+- `VirtualServersParityTest` covers:
+  - each `cortex.virtual-servers.*` route has its tool, and the HTTP request and the MCP request name the same actions
+  - the structured content equals the HTTP payload for: the server list (empty, filled, paged, owned, `all_owners`); create (MCP create against HTTP show, and HTTP create against MCP show); owned create; show (also with stale `missing` entries); update (both ways); the version list (empty and filled); version create (both ways); version show; publish (v2, then re-publishing v1 over HTTP against MCP show)
+  - delete through both surfaces removes the server
+  - the not-found answers for an unknown server and for another server's version
+- Run: only this group's files, plus `tests/ArchTest.php`, the files touched outside the list, `tests/Feature/Mcp/`, `tests/Feature/Integration/`, `DocsTest`, `VirtualServerEntriesTest`, `VirtualServersTest` and `OwnedVirtualServersTest`. That is 173 + 621 tests, all passing. Pint passes on every changed file. The full suite was not run, as instructed. Per D-110, OpenApiTest's two stale-export failures are expected until group 9. This group adds no route, so it does not change them.
+
+### Deviations
+
+- **`delete-virtual-server-tool` declares no `outputSchema()`.** AC 4 says "each with `outputSchema()`". The HTTP route answers 204 with no body. Delete answers text, as `delete-virtual-agent-tool` and `delete-redirect-domain-tool` do, and an output schema would require structured content. `OutputSchemaTest` requires the declaration only for structured answers. This is returned as a decision.
+- **Tool names** follow the plural list convention of the existing tools: `list-virtual-servers-tool` and `list-virtual-server-versions-tool`. AC 4's `list|...-virtual-server-tool` shorthand reads as the same names.
+- **Files outside the list:**
+  - `src/Domains/VirtualServer/Concerns/DescribesVirtualServerPayload.php` is new. `cortex/mcp-schemas` puts a schema fragment shared by two or more tools in a `Concerns` trait, as `DescribesVirtualAgentPayload`.
+  - `tests/Feature/HistoryTest.php` pins `CortexServer::TOOLS` at 33. It now pins 42.
+  - `tests/Feature/OwnedVirtualAgentRoutesEnumerationTest.php` collected every Cortex tool with a `slug` input as a virtual agent tool. It now collects only `Domains\VirtualAgent` tools, because the virtual server tools take a server's slug.
+- **Listing scope is repeated.** `ListVirtualServersMcpRequest` repeats `IndexVirtualServersRequest`'s `all_owners` / owner scope logic (about 15 lines). A shared concern beside `ListsVirtualAgentsByOwner` would need changes to group 4's request. Group 4 already flagged this.

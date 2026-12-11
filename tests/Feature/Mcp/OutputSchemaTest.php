@@ -25,6 +25,7 @@ it('declares an output schema on every tool that answers with structured content
         ->values()
         ->all();
 
-    expect($structured->count())->toBe(29)
+    // 29, plus the eight virtual server tools that answer with a resource.
+    expect($structured->count())->toBe(37)
         ->and($missing)->toBe([]);
 });

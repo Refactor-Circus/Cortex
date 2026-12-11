@@ -43,9 +43,9 @@ depends on: 4
 files: src/Domains/VirtualServer/Mcp/Requests/*.php, src/Domains/VirtualServer/Mcp/Tools/*.php, src/Mcp/CortexServer.php, tests/Feature/Mcp/OutputSchemaTest.php, tests/Feature/VirtualServersParityTest.php, tests/Feature/VirtualServerToolsTest.php
 criteria: 4, 6
 
-- [ ] 5.1 Write tests: the nine tools with `outputSchema()`, owner pair rules (`Unauthorized.` for an inaccessible owner), and HTTP/MCP parity for every route (lists also empty)
-- [ ] 5.2 Implement the MCP requests and tools and add them to `CortexServer::TOOLS` (33 → 42)
-- [ ] 5.3 Run vendor/bin/pest; all green
+- [x] 5.1 Write tests: the nine tools with `outputSchema()`, owner pair rules (`Unauthorized.` for an inaccessible owner), and HTTP/MCP parity for every route (lists also empty)
+- [x] 5.2 Implement the MCP requests and tools and add them to `CortexServer::TOOLS` (33 → 42)
+- [x] 5.3 Run vendor/bin/pest; all green
 
 ## Group 6: Serve route and connect checks
 depends on: 2

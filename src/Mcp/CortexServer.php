@@ -42,11 +42,20 @@ use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\ShowSettingsSummaryTool
 use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\ShowVirtualAgentTool;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\ShowVirtualAgentVersionTool;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\UpdateVirtualAgentTool;
+use RefactorCircus\Cortex\Domains\VirtualServer\Mcp\Tools\CreateVirtualServerTool;
+use RefactorCircus\Cortex\Domains\VirtualServer\Mcp\Tools\CreateVirtualServerVersionTool;
+use RefactorCircus\Cortex\Domains\VirtualServer\Mcp\Tools\DeleteVirtualServerTool;
+use RefactorCircus\Cortex\Domains\VirtualServer\Mcp\Tools\ListVirtualServersTool;
+use RefactorCircus\Cortex\Domains\VirtualServer\Mcp\Tools\ListVirtualServerVersionsTool;
+use RefactorCircus\Cortex\Domains\VirtualServer\Mcp\Tools\PublishVirtualServerVersionTool;
+use RefactorCircus\Cortex\Domains\VirtualServer\Mcp\Tools\ShowVirtualServerTool;
+use RefactorCircus\Cortex\Domains\VirtualServer\Mcp\Tools\ShowVirtualServerVersionTool;
+use RefactorCircus\Cortex\Domains\VirtualServer\Mcp\Tools\UpdateVirtualServerTool;
 use RefactorCircus\Keystone\Mcp\Server;
 
 #[Name('Cortex')]
 #[Version('1.0.0')]
-#[Instructions('Manage Cortex virtual agents, concrete agents, tools, and MCP server instructions. Virtual agents live in the database: each holds its own versioned prompt (content is immutable per version; the published version runs), registered tools, and optional virtual or concrete sub-agents, and runs with run-virtual-agent. Concrete agents are classes registered in code; their prompt and toolset can be overridden (prompt overrides are versioned and published), and they run with run-concrete-agent. Registered MCP servers hold versioned instruction overrides that replace their code-declared instructions when published, and a tool list override (update-server-tools-tool, cleared with clear-server-tools-tool) that replaces their code-declared tools. Redirect domains are the origins MCP clients may register OAuth redirect URIs on, beside the configured ones.')]
+#[Instructions('Manage Cortex virtual agents, concrete agents, tools, and MCP server instructions. Virtual agents live in the database: each holds its own versioned prompt (content is immutable per version; the published version runs), registered tools, and optional virtual or concrete sub-agents, and runs with run-virtual-agent. Concrete agents are classes registered in code; their prompt and toolset can be overridden (prompt overrides are versioned and published), and they run with run-concrete-agent. Registered MCP servers hold versioned instruction overrides that replace their code-declared instructions when published, and a tool list override (update-server-tools-tool, cleared with clear-server-tools-tool) that replaces their code-declared tools. Redirect domains are the origins MCP clients may register OAuth redirect URIs on, beside the configured ones. Virtual MCP servers live in the database: each exposes a chosen set of registered tools, virtual agents and concrete agents to MCP clients at its own URL, with versioned instructions that are served once published.')]
 final class CortexServer extends Server
 {
     /**
@@ -102,6 +111,19 @@ final class CortexServer extends Server
         ListRedirectDomainsTool::class,
         CreateRedirectDomainTool::class,
         DeleteRedirectDomainTool::class,
+
+        // Virtual MCP servers
+        ListVirtualServersTool::class,
+        CreateVirtualServerTool::class,
+        ShowVirtualServerTool::class,
+        UpdateVirtualServerTool::class,
+        DeleteVirtualServerTool::class,
+
+        // Virtual MCP server instructions versions
+        ListVirtualServerVersionsTool::class,
+        CreateVirtualServerVersionTool::class,
+        ShowVirtualServerVersionTool::class,
+        PublishVirtualServerVersionTool::class,
     ];
 
     /**
