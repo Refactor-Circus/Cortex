@@ -164,3 +164,11 @@ The orphans command (AC 21, D-016, D-024). Tasks 5.1 to 5.3 are ticked.
 - Deviations:
   - `tests/Feature/EventsTest.php` (outside the group's list): its action count goes from 40 to 41 for the new action. Without this change that test fails.
   - Test location: the console layer of `testing/test-layers` names `tests/Feature/Console/`, and action cases belong in an `*ActionsTest.php`. The group's file list fixes `tests/Feature/OrphanedVirtualAgentsCommandTest.php`, so both live there.
+
+## Group 5 (retry)
+
+The work committed in 0be31a0 is kept. Tasks 5.1 to 5.3 were already ticked, and this retry changes no code.
+
+- Files: none changed. The command, the action, its Data, events and exception, and the provider registration were checked against AC 21 and D-024 and match. That covers: usage errors exit `INVALID` before anything is read; a missing target owner and every clash, reference or shadowing failure exit `FAILURE`, printing "Nothing changed."; answering no exits 0; old and new cache keys are forgotten after commit through the key builder.
+- Tests: `tests/Feature/OrphanedVirtualAgentsCommandTest.php`, `tests/Feature/EventsTest.php` and `tests/ArchTest.php` were run together: 62 passed, 250 assertions. The full suite is left to the gate.
+- Deviations: none new. Those recorded in the Group 5 section above still apply.
