@@ -310,7 +310,7 @@ describe('local standards', function (): void {
 
     it('pins the providers the TestCase boots, in order', function (): void {
         expect(packageDocument('docs/agent/standards/cortex/testbench-environment.md'))
-            ->toContain('`AiServiceProvider`, `McpServiceProvider`, then `CortexServiceProvider`');
+            ->toContain('`AiServiceProvider`, `McpServiceProvider`, `PassportServiceProvider`, `KeenServiceProvider`, then `CortexServiceProvider`');
     });
 });
 
