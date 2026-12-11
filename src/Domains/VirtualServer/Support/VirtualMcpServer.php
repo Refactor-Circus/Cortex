@@ -4,13 +4,21 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Cortex\Domains\VirtualServer\Support;
 
+use Illuminate\Container\Container;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Laravel\Mcp\Enums\ErrorCode;
+use Laravel\Mcp\Exceptions\JsonRpcException;
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Contracts\Transport;
+use Laravel\Mcp\Server\ServerContext;
+use Laravel\Mcp\Transport\JsonRpcRequest;
+use Laravel\Mcp\Transport\JsonRpcResponse;
+use RefactorCircus\Cortex\Domains\VirtualServer\Exceptions\VirtualServerNotPublishedException;
 use RefactorCircus\Cortex\Domains\VirtualServer\Models\VirtualServerModel;
+use RefactorCircus\Cortex\Domains\VirtualServer\Services\VirtualServerFactory;
 use RefactorCircus\Cortex\Support\Owners;
 use RefactorCircus\Cortex\Support\WarningLimiter;
 
@@ -35,11 +43,77 @@ class VirtualMcpServer extends Server
      */
     public const string ORPHANED_OWNER_WARNING = 'virtual-mcp-orphaned-owner';
 
+    /**
+     * Why the server cannot be served, while it has no published version.
+     */
+    private ?VirtualServerNotPublishedException $notPublished = null;
+
     public function __construct(
         Transport $transport,
         protected readonly VirtualServerModel $virtualServer,
+        protected readonly VirtualServerFactory $factory,
     ) {
         parent::__construct($transport);
+    }
+
+    /**
+     * Build the server for one message: its published instructions and,
+     * for `tools/list` and `tools/call`, its tools for the caller (agents
+     * the caller may not run are left out of a listing only, so a direct
+     * call is refused `Unauthorized.` by the agent's own check).
+     */
+    public function handle(string $rawMessage): void
+    {
+        $method = self::methodOf($rawMessage);
+
+        $this->tools = [];
+
+        try {
+            $this->instructions = $this->factory->instructions($this->virtualServer);
+            $this->notPublished = null;
+        } catch (VirtualServerNotPublishedException $exception) {
+            $this->instructions = '';
+            $this->notPublished = $exception;
+        }
+
+        if ($this->notPublished === null && in_array($method, ['tools/list', 'tools/call'], true)) {
+            $user = Container::getInstance()->make('request')->user();
+
+            $this->tools = $this->factory->tools(
+                $this->virtualServer,
+                $user instanceof Authenticatable ? $user : null,
+                listing: $method === 'tools/list',
+            );
+        }
+
+        parent::handle($rawMessage);
+    }
+
+    /**
+     * A server with no published version answers every request with its
+     * own message (D-010): a tool call as a tool error (`isError` true),
+     * any other request as a JSON-RPC error.
+     *
+     * @return iterable<JsonRpcResponse>|JsonRpcResponse
+     *
+     * @throws JsonRpcException
+     */
+    protected function runMethodHandle(JsonRpcRequest $request, ServerContext $context): iterable|JsonRpcResponse
+    {
+        if ($this->notPublished === null) {
+            return parent::runMethodHandle($request, $context);
+        }
+
+        $message = $this->notPublished->getMessage();
+
+        if ($request->method === 'tools/call') {
+            return JsonRpcResponse::result($request->id, [
+                'content' => [['type' => 'text', 'text' => $message]],
+                'isError' => true,
+            ]);
+        }
+
+        throw new JsonRpcException($message, ErrorCode::INVALID_REQUEST->value, $request->id);
     }
 
     /**
@@ -87,6 +161,16 @@ class VirtualMcpServer extends Server
     protected function boot(): void
     {
         $this->name = $this->virtualServer->name;
+    }
+
+    /**
+     * The JSON-RPC method a message asks for, when it names one.
+     */
+    private static function methodOf(string $rawMessage): ?string
+    {
+        $message = json_decode($rawMessage, true);
+
+        return is_array($message) && is_string($message['method'] ?? null) ? $message['method'] : null;
     }
 
     /**
