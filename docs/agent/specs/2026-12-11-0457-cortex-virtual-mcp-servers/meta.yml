@@ -1,6 +1,6 @@
 id: 2026-12-11-0457-cortex-virtual-mcp-servers
 title: 'Cortex: virtual MCP servers'
-status: needs-decision
+status: building
 created: '2026-12-11 04:57'
 ticket: { provider: jira, key: NEX-12, url: https://seclock.atlassian.net/browse/NEX-12 }
 standards:

@@ -25,3 +25,15 @@ D-001 to D-009 are not used in this spec; carried decisions (D-002, D-007, D-008
 - Rationale: Agent names and descriptions do not leak to callers with connect but not run.
 - Date: 2026-12-11
 - Raised by: spec review (risk)
+
+## D-110: How does the build handle openapi.json going stale between group 4 and group 9?
+- Choice: Accept the 2 OpenApiTest failures ("matches a fresh export", "documents every cortex route and no other") until group 9 regenerates openapi.json, client/src/schema.d.ts and dist/atrium once. Groups 5, 7 and 8 treat those two failures as expected; any other failure is not.
+- Rationale: one regeneration, at the end, by the group that owns the files.
+- Date: 2026-12-11
+- Raised by: build (group 4)
+
+## D-111: Where does group 9 get pnpm?
+- Choice: Installed globally into Herd's node (`npm i -g pnpm`) before the relaunch.
+- Rationale: group 9 must build dist/atrium; the shell had no pnpm or corepack.
+- Date: 2026-12-11
+- Raised by: build (group 4)

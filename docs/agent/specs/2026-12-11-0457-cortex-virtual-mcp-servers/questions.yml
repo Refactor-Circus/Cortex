@@ -1,9 +1,1 @@
-- id: Q-001
-  question: "New cortex.virtual-servers.* routes leave openapi.json stale (2 OpenApiTest failures) until group 9 regenerates it, and regenerating also requires rebuilding dist/atrium with pnpm. How should the build handle it?"
-  options:
-    - "Accept the 2 OpenApiTest failures until group 9 regenerates openapi.json, the client and dist/atrium"
-    - "Regenerate openapi.json, client and dist/atrium at the wave-2 integration (needs pnpm); group 9 regenerates again for 3.2.0"
-    - "Move the regeneration into group 4 and re-run it where pnpm is available"
-  recommendation: "Accept the 2 OpenApiTest failures until group 9 regenerates openapi.json, the client and dist/atrium"
-  evidence: "g4: OpenApiTest 9 passed, 2 failed; after composer client:generate AtriumModuleTest fails (dist/atrium/build.json lists ../client/src); pnpm not found"
-  source: build
+[]
