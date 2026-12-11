@@ -56,9 +56,50 @@ it('takes the route key over mcp too', function (): void {
         ->assertSee('https://claude.ai');
 });
 
-it('finds no owner for the suite\'s name of a record or an unknown identifier', function (string $type, string $id): void {
-    $this->getJson(route('cortex.redirect-domains.index', ['owner_type' => $type, 'owner_id' => $id]))->assertNotFound();
+it('refuses the suite\'s name of a record as no morph type', function (): void {
+    $this->getJson(route('cortex.redirect-domains.index', ['owner_type' => 'roster.organization', 'owner_id' => 'w78504']))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('owner_type');
+
+    mcpTool(ListRedirectDomainsTool::class, ['owner_type' => 'roster.organization', 'owner_id' => 'w78504'])->assertHasErrors();
+});
+
+it('refuses an unknown identifier as an owner the caller may not manage', function (): void {
+    $this->getJson(route('cortex.redirect-domains.index', ['owner_type' => Organization::class, 'owner_id' => 'nobody']))
+        ->assertForbidden();
+
+    mcpTool(ListRedirectDomainsTool::class, ['owner_type' => Organization::class, 'owner_id' => 'nobody'])
+        ->assertHasErrors(['Unauthorized.']);
+});
+
+it('answers a half-named owner with 422, not 404 (D-012)', function (array $pair, string $field): void {
+    $this->getJson(route('cortex.redirect-domains.index', $pair))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors($field);
+    $this->postJson(route('cortex.redirect-domains.store'), ['domain' => 'claude.ai', ...$pair])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors($field);
+
+    mcpTool(ListRedirectDomainsTool::class, $pair)->assertHasErrors();
+    mcpTool(CreateRedirectDomainTool::class, ['domain' => 'claude.ai', ...$pair])->assertHasErrors();
+
+    // Nothing was filed, under the owner or without one.
+    expect(RedirectDomainModel::query()->count())->toBe(0);
 })->with([
-    'a screen name, not a morph type' => ['roster.organization', 'w78504'],
-    'an unknown route key' => [Organization::class, 'nobody'],
+    'type without id' => [['owner_type' => Organization::class], 'owner_id'],
+    'id without type' => [['owner_id' => 'w78504'], 'owner_type'],
 ]);
+
+it('caps the owner type at 64 and the owner id at 128 characters', function (): void {
+    $this->postJson(route('cortex.redirect-domains.store'), ['domain' => 'claude.ai', 'owner_type' => str_repeat('t', 65), 'owner_id' => 'w78504'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('owner_type');
+    $this->postJson(route('cortex.redirect-domains.store'), ['domain' => 'claude.ai', 'owner_type' => Organization::class, 'owner_id' => str_repeat('9', 129)])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('owner_id');
+
+    mcpTool(CreateRedirectDomainTool::class, ['domain' => 'claude.ai', 'owner_type' => Organization::class, 'owner_id' => str_repeat('9', 129)])
+        ->assertHasErrors();
+
+    expect(RedirectDomainModel::query()->count())->toBe(0);
+});

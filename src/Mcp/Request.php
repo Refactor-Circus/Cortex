@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Cortex\Mcp;
 
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
+use RefactorCircus\Cortex\Support\Concerns\ResolvesOwner;
 use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
 use RefactorCircus\Keystone\Mcp\Requests\Request as KeystoneRequest;
 
@@ -18,9 +20,23 @@ use RefactorCircus\Keystone\Mcp\Requests\Request as KeystoneRequest;
  * the `cortex.*` abilities (`CortexAbilities`) and deny guests, and an
  * application's own policy may decide otherwise. While it is off, every
  * signed-in caller passes every check; guests are still refused.
+ *
+ * A request that takes an owner validates it with `ownerRules()` and reads
+ * it with `owner()` (`ResolvesOwner`), with the same answers as over HTTP.
  */
 abstract class Request extends KeystoneRequest
 {
+    use ResolvesOwner;
+
+    /**
+     * An owner that does not exist answers as a refused caller does:
+     * `Unauthorized.`.
+     */
+    protected function refuseOwner(): never
+    {
+        throw new AuthorizationException('Unauthorized.');
+    }
+
     /**
      * Authorize the tool call. Requests that touch a model override this to
      * check it against the policies in `cortex.policies`.

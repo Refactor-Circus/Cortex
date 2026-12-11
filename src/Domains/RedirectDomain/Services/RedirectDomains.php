@@ -6,8 +6,8 @@ namespace RefactorCircus\Cortex\Domains\RedirectDomain\Services;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Models\RedirectDomainModel;
+use RefactorCircus\Cortex\Support\Owners;
 use RefactorCircus\Cortex\Support\PublicationCache;
 
 /**
@@ -64,13 +64,16 @@ final class RedirectDomains
     }
 
     /**
-     * The owner a request names by morph alias (or class) and identifier, or
-     * null when it names none. Anything that is not a model is not found.
+     * The owner a type (morph alias or class) and identifier name, or null
+     * when they name none. Anything that is not a model, or no row, is not
+     * found.
      *
      * The identifier is the owner's route key, as the screens that show an
      * owner pass it (an organization's slug), or else its key: the owner is
      * a record Cortex does not own, referenced as the stored-identifiers
-     * standard says, and stored by its key (D-018).
+     * standard says, and stored by its key (D-018). The lookup is the shared
+     * owner layer's (`Support\Owners`); requests resolve owners through
+     * `owner()` on their base, which answers a missing one as unauthorized.
      */
     public function owner(?string $type, int|string|null $id): ?Model
     {
@@ -78,18 +81,13 @@ final class RedirectDomains
             return null;
         }
 
-        $class = Relation::getMorphedModel($type) ?? $type;
+        $owner = $id === null ? null : Owners::find($type, $id);
 
-        if (! class_exists($class) || ! is_subclass_of($class, Model::class)) {
-            throw (new ModelNotFoundException)->setModel(Model::class, [$type]);
+        if ($owner === null) {
+            throw (new ModelNotFoundException)->setModel(Owners::modelClass($type) ?? Model::class, $id === null ? [] : [$id]);
         }
 
-        $model = new $class;
-        $owner = $model->getRouteKeyName() === $model->getKeyName() || $id === null
-            ? null
-            : $class::query()->where($model->qualifyColumn($model->getRouteKeyName()), $id)->first();
-
-        return $owner ?? $class::query()->findOrFail($id);
+        return $owner;
     }
 
     /**

@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Illuminate\Auth\GenericUser;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Actions\CreateRedirectDomainAction;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Data\CreateRedirectDomainData;
@@ -10,6 +12,8 @@ use RefactorCircus\Cortex\Domains\RedirectDomain\Mcp\Tools\CreateRedirectDomainT
 use RefactorCircus\Cortex\Domains\RedirectDomain\Mcp\Tools\DeleteRedirectDomainTool;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Models\RedirectDomainModel;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
+use RefactorCircus\Cortex\Support\Policies\AllowsForOwner;
+use RefactorCircus\Cortex\Support\Policies\Policy;
 use RefactorCircus\Cortex\Tests\Fixtures\OwnerPolicyFixture;
 use RefactorCircus\Keystone\Testing\FakePermissions;
 
@@ -194,6 +198,76 @@ it('lets only users granted the abilities globally manage domains without an own
 
     expect(RedirectDomainModel::query()->pluck('domain')->all())->toBe(['https://gate.example.com'])
         ->and(OwnerPolicyFixture::$asked)->toBe(0);
+});
+
+arch('the owner policy helper is a trait outside the domain folders')
+    ->expect(AllowsForOwner::class)
+    ->toBeTrait()
+    ->not->toUse('RefactorCircus\Cortex\Domains');
+
+arch('the bundled policies get the owner helper from Cortex\'s policy base')
+    ->expect(Policy::class)
+    ->toUseTrait(AllowsForOwner::class);
+
+/**
+ * A policy that is neither RedirectDomainPolicy nor VirtualAgentPolicy,
+ * asking the owner helper as either of them would.
+ */
+function ownedPolicyThrowaway(): object
+{
+    return new class extends Policy
+    {
+        public function manage(?Authenticatable $user, ?Model $owner = null): bool
+        {
+            return $this->allowsForOwner($user, 'cortex.redirect-domains.create', $owner, 'update');
+        }
+    };
+}
+
+it('gives a throwaway policy the same hybrid answers through the owner helper', function (): void {
+    $policy = ownedPolicyThrowaway();
+    $owner = ownedPolicyOwner();
+    $other = ownedPolicyOwner();
+    $user = ownedPolicyUser();
+
+    $answers = function (?Authenticatable $user, ?Model $owner) use ($policy): array {
+        return [
+            'throwaway' => $policy->manage($user, $owner),
+            'redirect domains' => Gate::forUser($user)->allows('create', [RedirectDomainModel::class, $owner]),
+        ];
+    };
+
+    // A guest, whatever the owner policy says.
+    expect($answers(null, $owner))->toBe(['throwaway' => false, 'redirect domains' => false])
+        ->and($answers(null, null))->toBe(['throwaway' => false, 'redirect domains' => false]);
+
+    // The owner policy alone.
+    expect($answers($user, $owner))->toBe(['throwaway' => true, 'redirect domains' => true]);
+
+    OwnerPolicyFixture::$allowsUpdate = false;
+
+    // Neither.
+    expect($answers($user, $owner))->toBe(['throwaway' => false, 'redirect domains' => false])
+        ->and($answers($user, null))->toBe(['throwaway' => false, 'redirect domains' => false]);
+
+    // The ability in the owner's scope alone: that owner only.
+    $permissions = FakePermissions::install()->grant($user, 'cortex.redirect-domains.create', $owner);
+
+    expect($answers($user, $owner))->toBe(['throwaway' => true, 'redirect domains' => true])
+        ->and($answers($user, $other))->toBe(['throwaway' => false, 'redirect domains' => false])
+        ->and($answers($user, null))->toBe(['throwaway' => false, 'redirect domains' => false]);
+
+    // Both.
+    OwnerPolicyFixture::$allowsUpdate = true;
+
+    expect($answers($user, $owner))->toBe(['throwaway' => true, 'redirect domains' => true]);
+
+    // The ability globally covers every owner and none.
+    OwnerPolicyFixture::$allowsUpdate = false;
+    $permissions->grant($user, 'cortex.redirect-domains.create');
+
+    expect($answers($user, $other))->toBe(['throwaway' => true, 'redirect domains' => true])
+        ->and($answers($user, null))->toBe(['throwaway' => true, 'redirect domains' => true]);
 });
 
 it('refuses deleting a domain whose owner row no longer exists', function (): void {
