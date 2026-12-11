@@ -6,23 +6,24 @@ use Illuminate\Auth\GenericUser;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Actions\CreateRedirectDomainAction;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Data\CreateRedirectDomainData;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Mcp\Tools\CreateRedirectDomainTool;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Mcp\Tools\DeleteRedirectDomainTool;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Models\RedirectDomainModel;
-use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Cortex\Support\Policies\AllowsForOwner;
 use RefactorCircus\Cortex\Support\Policies\Policy;
 use RefactorCircus\Cortex\Tests\Fixtures\OwnerPolicyFixture;
 use RefactorCircus\Keystone\Testing\FakePermissions;
+use Workbench\App\Models\Organization;
 
 /**
  * For a domain with an owner, the bundled RedirectDomainPolicy also asks the
  * owner's own policy: a signed-in user who may `update` the owner may list,
  * add and remove its domains without the `cortex.redirect-domains.*`
- * abilities. The owner here is a virtual agent whose policy is the fixture,
- * standing in for a host's organization or user policy. Every case runs over
+ * abilities. The owner here is the workbench organization with the fixture
+ * as its policy, standing in for a host's own owner policy. Every case runs over
  * the Gate, the JSON API and MCP, with Keystone's fake permissions granting
  * no ability unless the test says so.
  */
@@ -33,19 +34,21 @@ beforeEach(function (): void {
 
     OwnerPolicyFixture::reset();
 
-    Gate::policy(VirtualAgentModel::class, OwnerPolicyFixture::class);
+    Gate::policy(Organization::class, OwnerPolicyFixture::class);
 });
 
 afterEach(function (): void {
     OwnerPolicyFixture::reset();
 });
 
-function ownedPolicyOwner(): VirtualAgentModel
+function ownedPolicyOwner(): Organization
 {
-    return VirtualAgentModel::factory()->create();
+    $slug = 'org-'.Str::lower(Str::random(8));
+
+    return Organization::query()->create(['name' => $slug, 'slug' => $slug]);
 }
 
-function ownedPolicyDomain(?VirtualAgentModel $owner, string $domain = 'claude.ai'): RedirectDomainModel
+function ownedPolicyDomain(?Organization $owner, string $domain = 'claude.ai'): RedirectDomainModel
 {
     return app(CreateRedirectDomainAction::class)->execute(new CreateRedirectDomainData(domain: $domain), $owner);
 }
@@ -55,7 +58,7 @@ function ownedPolicyDomain(?VirtualAgentModel $owner, string $domain = 'claude.a
  *
  * @return array{owner_type: string, owner_id: string}
  */
-function ownedPolicyOwnerInput(VirtualAgentModel $owner): array
+function ownedPolicyOwnerInput(Organization $owner): array
 {
     return ['owner_type' => $owner->getMorphClass(), 'owner_id' => (string) $owner->getKey()];
 }

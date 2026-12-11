@@ -268,3 +268,25 @@ Docs and release (AC 26). Tasks 7.1 to 7.3 are ticked.
 - Deviations:
   - The heading is `## [v3.1.0](…compare/v3.0.2...v3.1.0) - 2026-12-11`, not a bare `## v3.1.0`. Every release in `CHANGELOG.md` uses the bracketed, linked form, and the existing `changelogRelease()` helper parses it. The test asserts that form.
   - Not touched (outside the file list): `docs/events.md` does not yet list `ReassignVirtualAgentsAction` and its `VirtualAgentsReassigning/ReassignedActionEvent` pair. No test or AC requires it.
+
+## Rework round 1
+
+Fixes the gate's blocker: 13 failing Pest tests. `composer test` now passes: phpstan, pint, and Pest with 1343 tests and 5428 assertions.
+
+- Files:
+  - `src/Domains/VirtualAgent/Models/VirtualAgentModel.php`: `getRouteKeyName()` returns `slug`.
+    - The model never declared it. Before this release the route's `{agent:slug}` binding supplied the field.
+    - Without it, `route(..., $agent)` built `/virtual-agents/{ulid}`. The Design section requires that this "stays `slug`".
+  - `tests/TestCase.php`: on the suite's in-memory SQLite, `tearDown()` drops Testbench's cached migrators. Testbench's teardown rollback re-ran every `down()`, and the owner migration's `down()` throws `DuplicateVirtualAgentSlugException` while two owners share a slug (AC 1). That broke every test that leaves such rows behind (OwnerMigrationTest, OwnedVirtualAgentModelTest). The in-memory database is discarded with its connection anyway.
+  - `tests/Feature/OwnerLayerTest.php`:
+    - "missing vs unauthorized" compares the bodies with `app.debug` off. With debug on, each 403 carried its own stack trace, which differed only by the calling line.
+    - "once per request" turns off `cortex.audit.enabled`. The second `organizations` query was Keen's audit snapshot (`AuditRecorder::starting()` calls `fresh()` on the creating event's subject), not the owner layer.
+    - "another model type" names `VirtualAgentModel` by a morph alias. Its 67-character class name is over the 64-character `owner_type` limit (D-023).
+  - `tests/Feature/RedirectDomainsTest.php`, `tests/Feature/OwnedRedirectDomainPolicyTest.php`: owners are the workbench `Organization` (`OwnerPolicyFixture` is registered as its policy), not `VirtualAgentModel`, whose class name is over the 64-character limit.
+  - `tests/Feature/OwnedVirtualAgentsParityTest.php`, `tests/Feature/OwnedVirtualAgentRoutesEnumerationTest.php`:
+    - update, run and versions.store passed the slug to the `$route` closure as a string. They now pass `['agent' => $slug]`.
+    - The enumeration test reads a 204 (delete) as no payload.
+- Tests: `composer test` passes, and `composer test:unit` gives 1343 passed.
+- Deviations:
+  - `tests/TestCase.php` and the model are outside the finding's file list, as described above.
+  - Left in place: the `afterEach` hooks in nine owned-agent test files still rename shared slugs "because the suite rolls back". They are now unnecessary but harmless.

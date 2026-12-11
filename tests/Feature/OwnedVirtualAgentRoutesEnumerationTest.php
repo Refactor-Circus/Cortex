@@ -128,6 +128,11 @@ function ovaEnumOutcome(HttpResponse|McpResponse $response): string
 function ovaEnumPayload(HttpResponse|McpResponse $response): ?array
 {
     if ($response instanceof HttpResponse) {
+        // A delete answers 204, with no body.
+        if ($response->getContent() === '') {
+            return null;
+        }
+
         $json = $response->json();
 
         return is_array($json) ? $json : null;
@@ -180,7 +185,7 @@ function ovaEnumOperations(): array
             'route' => 'PATCH cortex.virtual-agents.update',
             'tool' => UpdateVirtualAgentTool::class,
             'write' => true,
-            'http' => fn (string $slug, array $pair, string $marker): HttpResponse => test()->patchJson($route('update', $slug), ['description' => $marker, ...$pair]),
+            'http' => fn (string $slug, array $pair, string $marker): HttpResponse => test()->patchJson($route('update', ['agent' => $slug]), ['description' => $marker, ...$pair]),
             'mcp' => fn (string $slug, array $pair, string $marker): McpResponse => mcpTool(UpdateVirtualAgentTool::class, ['slug' => $slug, 'description' => $marker, ...$pair]),
             'hit' => 'description',
         ],
@@ -196,7 +201,7 @@ function ovaEnumOperations(): array
             'route' => 'POST cortex.virtual-agents.run',
             'tool' => RunVirtualAgentTool::class,
             'write' => true,
-            'http' => fn (string $slug, array $pair, string $marker): HttpResponse => test()->postJson($route('run', $slug), ['input' => $marker, ...$pair]),
+            'http' => fn (string $slug, array $pair, string $marker): HttpResponse => test()->postJson($route('run', ['agent' => $slug]), ['input' => $marker, ...$pair]),
             'mcp' => fn (string $slug, array $pair, string $marker): McpResponse => mcpTool(RunVirtualAgentTool::class, ['slug' => $slug, 'input' => $marker, ...$pair]),
             'hit' => 'ran',
         ],
@@ -212,7 +217,7 @@ function ovaEnumOperations(): array
             'route' => 'POST cortex.virtual-agents.versions.store',
             'tool' => CreateVirtualAgentVersionTool::class,
             'write' => true,
-            'http' => fn (string $slug, array $pair, string $marker): HttpResponse => test()->postJson($route('versions.store', $slug), ['content' => $marker, ...$pair]),
+            'http' => fn (string $slug, array $pair, string $marker): HttpResponse => test()->postJson($route('versions.store', ['agent' => $slug]), ['content' => $marker, ...$pair]),
             'mcp' => fn (string $slug, array $pair, string $marker): McpResponse => mcpTool(CreateVirtualAgentVersionTool::class, ['slug' => $slug, 'content' => $marker, ...$pair]),
             'hit' => 'version content',
         ],

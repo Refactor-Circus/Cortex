@@ -57,6 +57,15 @@ abstract class TestCase extends Orchestra
         UserPolicy::$deniesUpdate = false;
         self::$hostGrantsCortexAbilities = true;
 
+        // The suite's in-memory database goes with its connection, so
+        // Testbench's teardown rollback only re-runs every down(). The owner
+        // migration's refuses while two owners share a slug (AC 1), which
+        // many tests leave behind on purpose; OwnerMigrationTest runs down()
+        // itself.
+        if ($this->usesSqliteInMemoryDatabaseConnection()) {
+            $this->cachedTestMigratorProcessors = [];
+        }
+
         parent::tearDown();
     }
 

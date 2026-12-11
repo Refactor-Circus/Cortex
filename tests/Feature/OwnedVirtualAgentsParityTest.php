@@ -146,7 +146,7 @@ function ovaParityOperations(): array
         ],
         'update' => [
             'reads' => false,
-            'http' => fn (string $slug, array $pair): HttpResponse => test()->patchJson($route('virtual-agents.update', $slug), ['description' => 'Changed.', ...$pair]),
+            'http' => fn (string $slug, array $pair): HttpResponse => test()->patchJson($route('virtual-agents.update', ['agent' => $slug]), ['description' => 'Changed.', ...$pair]),
             'mcp' => fn (string $slug, array $pair): McpResponse => mcpTool(UpdateVirtualAgentTool::class, ['slug' => $slug, 'description' => 'Changed.', ...$pair]),
         ],
         'delete' => [
@@ -156,7 +156,7 @@ function ovaParityOperations(): array
         ],
         'run' => [
             'reads' => false,
-            'http' => fn (string $slug, array $pair): HttpResponse => test()->postJson($route('virtual-agents.run', $slug), ['input' => 'Hi', ...$pair]),
+            'http' => fn (string $slug, array $pair): HttpResponse => test()->postJson($route('virtual-agents.run', ['agent' => $slug]), ['input' => 'Hi', ...$pair]),
             'mcp' => fn (string $slug, array $pair): McpResponse => mcpTool(RunVirtualAgentTool::class, ['slug' => $slug, 'input' => 'Hi', ...$pair]),
         ],
         'versions.index' => [
@@ -166,7 +166,7 @@ function ovaParityOperations(): array
         ],
         'versions.store' => [
             'reads' => false,
-            'http' => fn (string $slug, array $pair): HttpResponse => test()->postJson($route('virtual-agents.versions.store', $slug), ['content' => 'New.', ...$pair]),
+            'http' => fn (string $slug, array $pair): HttpResponse => test()->postJson($route('virtual-agents.versions.store', ['agent' => $slug]), ['content' => 'New.', ...$pair]),
             'mcp' => fn (string $slug, array $pair): McpResponse => mcpTool(CreateVirtualAgentVersionTool::class, ['slug' => $slug, 'content' => 'New.', ...$pair]),
         ],
         'versions.show' => [

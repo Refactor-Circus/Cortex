@@ -119,6 +119,10 @@ it('answers a missing owner exactly as an owner the caller may not reach, over h
     $missing = ['owner_type' => Organization::class, 'owner_id' => 'nobody'];
     $existing = ['owner_type' => Organization::class, 'owner_id' => 'acme'];
 
+    // The bodies a client gets: with debug on, each would carry its own
+    // stack trace, which differs by the calling line alone.
+    config()->set('app.debug', false);
+
     $httpMissing = ownerLayerHttpAnswer(ownerLayerList($missing)->assertForbidden());
     $mcpMissing = ownerLayerMcpAnswer(mcpTool(ListRedirectDomainsTool::class, $missing)->assertHasErrors(['Unauthorized.']));
 
@@ -156,6 +160,10 @@ it('refuses a missing owner even to a caller holding the ability everywhere, and
 it('resolves an owner once per request', function (): void {
     $this->permissions->grant($this->user, 'cortex.redirect-domains.create', $this->organization);
 
+    // Keen reads the action's subject back for its audit snapshot, which is
+    // not the owner layer's lookup: count the request's queries alone.
+    config()->set('cortex.audit.enabled', false);
+
     $queries = 0;
     DB::listen(function ($query) use (&$queries): void {
         if (str_contains($query->sql, 'organizations')) {
@@ -171,6 +179,9 @@ it('resolves an owner once per request', function (): void {
 });
 
 it('treats a well-formed owner of another model type alike', function (): void {
+    // The agent's class name is longer than an owner type may be (64), so it
+    // is named by a morph alias, as a host names its owner models.
+    Relation::morphMap(['agent' => VirtualAgentModel::class]);
     $agent = VirtualAgentModel::factory()->create();
     $user = User::query()->findOrFail($this->user->getAuthIdentifier());
 

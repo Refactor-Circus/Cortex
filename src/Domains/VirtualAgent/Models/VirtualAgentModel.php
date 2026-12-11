@@ -75,6 +75,16 @@ final class VirtualAgentModel extends Model
         return Tables::name('virtual_agents');
     }
 
+    /**
+     * Agents are addressed by slug, so `route(...)` with an agent builds its
+     * slug URL; the `{agent}` parameter itself is a plain string the request
+     * resolves within the owner it names.
+     */
+    public function getRouteKeyName(): string
+    {
+        return 'slug';
+    }
+
     protected $attributes = [
         'owner_key' => '',
         'tools' => '[]',
