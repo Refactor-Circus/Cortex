@@ -61,9 +61,9 @@ depends on: 3, 6
 files: src/Domains/VirtualServer/Support/VirtualMcpServer.php, src/Domains/VirtualServer/Services/VirtualServerFactory.php, src/Domains/VirtualServer/VirtualServerServiceProvider.php, tests/Feature/VirtualServerServingTest.php, tests/Feature/VirtualServerCacheTest.php
 criteria: 12, 13, 14, 15
 
-- [ ] 7.1 Write tests: tools built from registered tools, virtual agents and concrete agents; not-published MCP error; instructions cache (publish, re-publish an older version, update, delete); tools/list hides agents the caller cannot run (one check per agent) and a direct call returns `Unauthorized.`; tool-wins collision and stale entries skipped with `WarningLimiter`
-- [ ] 7.2 Implement `VirtualServerFactory` and the tools, instructions and cache of `VirtualMcpServer`
-- [ ] 7.3 Run vendor/bin/pest; all green
+- [x] 7.1 Write tests: tools built from registered tools, virtual agents and concrete agents; not-published MCP error; instructions cache (publish, re-publish an older version, update, delete); tools/list hides agents the caller cannot run (one check per agent) and a direct call returns `Unauthorized.`; tool-wins collision and stale entries skipped with `WarningLimiter`
+- [x] 7.2 Implement `VirtualServerFactory` and the tools, instructions and cache of `VirtualMcpServer`
+- [x] 7.3 Run vendor/bin/pest; all green
 
 ## Group 8: Audit and orphans
 depends on: 5, 7

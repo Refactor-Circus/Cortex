@@ -224,3 +224,91 @@ HTTP management API (AC 4, 6). Commit `9067e8e` and the retry commit on `ring-ma
 - **Listing scope.** The `all_owners` / owner scope logic is in `IndexVirtualServersRequest`. Group 5's list tool needs the same logic, and a shared concern in `Concerns/` would avoid a second copy.
 - **`tests/Feature/OpenApiTest.php` fails (2 tests) until `openapi.json` and the client are regenerated.** That is group 9's work. `composer client:generate` fixes OpenApiTest, but the new `client/src/schema.d.ts` is an Atrium build input, so `AtriumModuleTest` then fails until `dist/atrium` is rebuilt. That rebuild needs pnpm, which is not installed in this shell. I reverted the regeneration and returned the question as a decision.
 - **The tests went in after the code, not before it**, in the first attempt. All three test files fail without the routes.
+
+## Group 7
+
+Serving tools, publication and serve-time rules (AC 12, 13, 14, 15). Commit `a60a161` on `ring-master/2026-12-11-0457-cortex-virtual-mcp-servers--g7`.
+
+### Files
+
+- `src/Domains/VirtualServer/Services/VirtualServerFactory.php` (new). It has two public methods:
+  - `instructions($server)` returns the published version's content through `PublicationCache::remember()` under `virtualServerKey($id)`. When nothing is published the closure gives `null`, which is never kept as a cached value, and the method throws `VirtualServerNotPublishedException`.
+  - `tools($server, ?Authenticatable $user, bool $listing = false)` builds the served tools in list order:
+    1. Registered tools: `ToolRegistry::get()` wrapped in `AiToolAsMcpTool`.
+    2. Linked virtual agents, ordered by slug: `AgentAsMcpTool::virtual()`. The run goes through `RunVirtualAgentAction`, so `AgentFactory` builds the agent on each call.
+    3. Concrete agents: `AgentAsMcpTool::concrete()`, built from `AgentRegistry`.
+
+  Each agent gets an `authorize` closure:
+  - Virtual agents use `Gate::forUser($user)->allows('run' | 'runOwned', $agent)`.
+  - Concrete agents use `allows('run', $override)`, where `$override` is the agent's override or an unsaved one. Overrides load in one query.
+
+  With `$listing` set, each agent's closure is asked once and refused agents are left out (D-109). Without it, every agent stays, so its own check answers a call with `Unauthorized.` (D-103).
+
+  A name already taken by an earlier entry is skipped, so a tool beats an agent (D-014). The skipped entry logs `NAME_COLLISION_WARNING` (`virtual-mcp-name-collision`) with `server`, `list`, `entry`, `name` and `served`. These entries are stale (D-016):
+  - a tool no longer offered to agents (`not-registered`, `not-offered`, which also covers a Cortex management tool registered under a name)
+  - a deleted virtual agent, named by its pivot id (`deleted`)
+  - a concrete agent no longer registered (`not-registered`)
+  - an entry that throws while built (`failed`)
+  - an entry whose MCP name no longer matches `NAME_PATTERN` (`invalid-name`)
+  - another owner's agent linked around the write-time rule (`foreign-owner`)
+
+  Each stale entry is skipped and logs `STALE_ENTRY_WARNING` (`virtual-mcp-stale-entry`) with `server`, `list`, `entry` and `reason`. Both warnings go through `WarningLimiter`. They are worked out before the listing filter, so they depend only on the server definition.
+- `src/Domains/VirtualServer/Support/VirtualMcpServer.php`:
+  - The constructor takes `VirtualServerFactory`, autowired; the controller needs no change.
+  - `handle()` resolves the instructions on every message and builds tools only for `tools/list` (listing) and `tools/call`, as the request's user.
+  - `runMethodHandle()` answers a server with no published version. A `tools/call` gets a tool result with `isError` true and the `cortex::virtual-servers.not-published` message. Every other request gets a JSON-RPC error (`-32600`, so laravel/mcp's transport answers 400) with the same message.
+- `tests/Feature/VirtualServerServingTest.php` and `tests/Feature/VirtualServerCacheTest.php` (new).
+
+### Tests
+
+- Serving (through the serve route, `FakePermissions`):
+  - tools/list gives `EchoTool`, `renamed-echo`, the virtual agent and the concrete agent, with their descriptions and the `prompt` schema (`maxLength` is `MAX_PROMPT_LENGTH`). tools/call runs each kind.
+  - The prompt is accepted at the limit. Over the limit, or missing, the call gets `isError` true with the field message.
+  - `initialize` gives the published content as `instructions`.
+  - A server with nothing published answers `tools/call` with `isError` true and its own message (not `Unauthorized.` or `Not found.`), and answers `initialize` and `tools/list` with a JSON-RPC error carrying that message.
+  - A caller with `connect` but no `run` gets a tools/list without the virtual agent or the concrete agent: neither the name nor the description is in the body. A direct call to either returns `Unauthorized.`, and the server is still served. The same holds for an owned agent under `runOwned`, with a grant only in another owner's scope.
+  - tools/list asks `run` exactly once per agent, and tools/call asks it only of the called agent. `run` revoked after a listing is refused on the next call.
+  - A tool and an agent sharing an MCP name: the tool is served, and one collision warning is logged over two requests.
+  - Stale entries (an unregistered tool, a registered Cortex management tool, a deleted virtual agent, an unregistered concrete agent): the rest is served, each entry is warned about once over two requests, and `missing` names the same entries. A caller who may run nothing still triggers the stale warning. Another owner's linked agent is never served.
+- Cache, through the actions:
+  - The entry is cached under the server id: moving the pointer behind the actions' back still serves the cached content.
+  - The first request after a publish gets the new content.
+  - Publishing v2 then v1 forgets the entry and serves v1.
+  - Update and delete each forget the entry.
+  - An unpublished state is not cached: a raw publish afterwards is served at once.
+- Run: only this group's two files plus group 6's `VirtualServerAccessTest` and `VirtualServerRouteTest`, 48 tests, all pass. I did not run the full suite, as instructed. Pint passes on the changed files. `composer analyse` now bootstraps in this worktree and reports no error in this group's files. It reports 8 errors in other groups' files:
+  - group 2: `CreateVirtualServerAction.php:44,45`, `VirtualServerResource.php:67,69` and `VirtualServerEntries.php:211` all report `arrayValues.list`; `VirtualServerEntryRule.php:185,186` reports `nullsafe.neverNull`
+  - `ResolvesOwnedVirtualServer` is reported as `trait.unused`. Group 4 could not use the trait, as its section explains.
+
+### Deviations
+
+- `src/Domains/VirtualServer/VirtualServerServiceProvider.php` is in the group's list but did not need a change. The factory is autowired.
+- The not-published answer is split by request type. AC 13 asks for "an MCP error with `isError` true", but `isError` exists only on a tool result. So `tools/call` gets that result, and `initialize` and `tools/list` (which have no tool result) get a JSON-RPC error with the same message. The HTTP status is 400, as laravel/mcp's transport answers any request error.
+- Agents in tools/list are ordered by slug. The pivot keeps no order of the input list.
+- Two serve-time skips go beyond the spec's list: an entry whose MCP name no longer matches `NAME_PATTERN` (MCP clients would refuse it) and another owner's agent linked around the write-time rule (NEX-11 D-017, as `AgentFactory` refuses for sub-agents). Both are warned about as stale entries.
+
+## Group 7 (retry)
+
+### Files
+
+- No code or test changes. Commit `a60a161` already holds the group's work. I reviewed it against AC 12 to 15 and found no gap:
+  - the tools built from the three lists
+  - the not-published answer and its message
+  - the cache keyed by server id, forgotten on publish, re-publish, update and delete, with no unpublished state kept
+  - listing filtered with one `run`/`runOwned` check per agent, and a direct call answering `Unauthorized.`
+  - a tool winning a name collision
+  - stale entries skipped, with `WarningLimiter` warnings that depend only on the server definition
+
+### Tests
+
+- Rerun on `a60a161`:
+  - `VirtualServerServingTest` and `VirtualServerCacheTest`: 19 tests, 163 assertions, all pass.
+  - The same two files with group 6's `VirtualServerAccessTest` and `VirtualServerRouteTest`: 48 tests, all pass.
+  - The two files with `ArchTest`, `AgentAsMcpToolTest` and `VirtualServerActionsTest`: 71 tests, all pass.
+- Pint passes on `src/Domains/VirtualServer` and both test files.
+- I did not run the full suite, as instructed.
+- Larastan did not bootstrap in this session, for the local reason groups 1, 3 and 6 report: the symlinked Atrium registers `PennantPlus\Atrium\PennantPlugin`, which is not installed in the worktree.
+
+### Deviations
+
+- None beyond those listed for group 7 above.

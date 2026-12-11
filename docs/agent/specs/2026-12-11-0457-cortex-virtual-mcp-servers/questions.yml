@@ -1,1 +1,8 @@
-[]
+- id: Q-002
+  question: "Should delete-virtual-server-tool answer text with no outputSchema() like the other delete tools, or answer the deleted server as structured content?"
+  options:
+    - "Text answer with no outputSchema(), like the other delete tools and the HTTP 204"
+    - "Answer the deleted server as {data: VirtualServerResource} with an outputSchema()"
+  recommendation: "Text answer with no outputSchema(), like the other delete tools and the HTTP 204"
+  evidence: "src/Domains/VirtualServer/Mcp/Requests/DeleteVirtualServerMcpRequest.php; AC 4 says every tool has outputSchema(); CLAUDE.md only requires it for structured answers"
+  source: build
