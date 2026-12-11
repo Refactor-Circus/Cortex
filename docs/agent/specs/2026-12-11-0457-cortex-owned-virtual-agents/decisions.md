@@ -91,3 +91,9 @@ D-001 to D-009 are recorded in `shape.md`.
 - Rationale: Deterministic and testable for a destructive command.
 - Date: 2026-12-11
 - Raised by: spec review (pass 2)
+
+## D-025: How should pre-3.1.0 Keen history entries of an existing unowned agent be treated?
+- Choice: Keep them readable with `view` on the unowned agent, as in v3.0.2; entries about gone agents need `cortex.audit.view`.
+- Rationale: Keen's history hook decides per subject, not per entry; agents have ULID keys, so pre-3.1.0 entries can only concern unowned agents and never show in an owned agent's history. No Keen change.
+- Date: 2026-12-11
+- Raised by: factory build (group 4)

@@ -1,17 +1,1 @@
-- id: Q-B01
-  source: build
-  question: >-
-    AC 20 says entries written before 3.1.0 are visible only with cortex.audit.view. Keen's
-    history hook (Keen::authorizeHistory) decides per subject, not per entry, so a pre-3.1.0
-    entry about an existing unowned agent cannot be gated apart from that agent's later entries
-    without changing Keen. How should pre-3.1.0 entries of an existing unowned agent be treated?
-  options:
-    - Keep them readable with `view` on the unowned agent, as in v3.0.2; entries about gone agents need cortex.audit.view
-    - Require cortex.audit.view for every unowned agent's per-agent history (changes v3.0.2 behavior)
-    - Add per-entry filtering to Keen in a separate Keen release (out of scope today)
-  recommendation: Keep them readable with `view` on the unowned agent, as in v3.0.2; entries about gone agents need cortex.audit.view
-  evidence: >-
-    vendor/refactor-circus/keen/src/Audit/History.php: allows() gets only ($user, $subject); page()
-    filters by source, subjectKey, action, cursor. VirtualAgentModel uses HasUlids, so subject ids are
-    never reused and pre-3.1.0 entries can only concern unowned agents. tests/Feature/HistoryTest.php
-    covers gone/orphaned agents and "entry without owner keys never shows in an owner's agent history".
+[]

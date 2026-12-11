@@ -86,3 +86,7 @@ Docs and release
 - **Rolling deploys.** Old and new code are incompatible once the unique index and cache keys change; see the upgrade notes in AC 26.
 - **Atrium SDK changes.** The two SDK commits since the pin (widget settings editor, permission set) may need module changes beyond the rebuild.
 - **`cortex/atrium-screens` standard missing** on main though listed in the index; recorded in `standards-feedback.md`, and AC 23 is checked against the redirect-domains screen and the nuxt-ui-guard test.
+
+## Addendum 2026-12-11 (D-025)
+
+AC 20 is narrowed: per-agent history of an existing unowned agent stays readable with `view` on it, pre-3.1.0 entries included (v3.0.2 behavior). `cortex.audit.view` is still required for the whole history and for entries about agents that are gone or whose owner is gone. Owned agents' history needs `view`/`viewOwned` on that agent, and entries without owner keys never appear in an owned agent's history.
