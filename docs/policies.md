@@ -17,7 +17,7 @@ Cortex registers a policy for each of its models from `cortex.policies`, and the
 
 ## What the bundled policies allow
 
-Cortex records have no owner. Agents and overrides are shared configuration, so there is no "owner may do anything" rule to apply. Instead:
+Most of Cortex's records have no owner: overrides and unowned agents are shared configuration, so there is no "owner may do anything" rule to apply. Virtual agents and redirect domains may belong to an owner, any model of yours; those follow the hybrid rule in [Owned virtual agents](#owned-virtual-agents). Otherwise:
 
 - **`VirtualAgentPolicy`, `ConcreteAgentOverridePolicy`, `ToolDescriptionPolicy`, `McpInstructionPolicy`** ask a named ability globally through Keystone's `Permissions`: the role store when one is installed (Guardian), otherwise your Gate, so an ability you never define is refused. Guests are refused. The [README's Permissions table](../README.md#permissions) lists the abilities and the default roles they go to.
 
@@ -70,7 +70,9 @@ Calls are checked as the authenticated user, or as a guest when nobody is signed
 
 Creating the first version of a tool description, server instruction or concrete agent override also creates the override. That call is checked against an unsaved override for that tool, server or agent, so your policy sees `$description->tool`, `$instruction->server` or `$override->agent` either way. Showing, running or setting the tools of a concrete agent with no override row is checked the same way.
 
-`GET /tools` (`list-tools-tool`) checks `viewAny` on `ToolDescriptionModel::class`, `GET /servers` (`list-servers-tool`) `viewAny` on `McpInstructionModel::class`, and `GET /providers` `viewAny` on `VirtualAgentModel::class`. `GET /settings-summary` (`show-settings-summary-tool`) involves no model, so it asks the `cortex.settings.view` ability directly. The audit history (`GET /history`, `list-cortex-history-tool`) needs `view` on the record it is asked about (`viewAny` on its class once the record is gone), or `cortex.audit.view` for the whole history.
+`GET /tools` (`list-tools-tool`) checks `viewAny` on `ToolDescriptionModel::class`, `GET /servers` (`list-servers-tool`) `viewAny` on `McpInstructionModel::class`, and `GET /providers` `viewAny` on `VirtualAgentModel::class`. `GET /settings-summary` (`show-settings-summary-tool`) involves no model, so it asks the `cortex.settings.view` ability directly. The audit history (`GET /history` and Keen's history tool for `cortex`) needs `view` on the record it is asked about (`viewOwned` for an owned virtual agent; `viewAny` on its class once the record is gone, but `cortex.audit.view` for a virtual agent that is gone or whose owner is gone), or `cortex.audit.view` for the whole history.
+
+The table above is for agents without an owner. Asked with an owner pair, the virtual agent endpoints check the owner-aware abilities instead: see [Owned virtual agents](#owned-virtual-agents).
 
 An HTTP call that is refused returns `403`, or `401` when nobody is signed in. An MCP call that is refused returns the error `Unauthorized.`.
 
@@ -84,6 +86,59 @@ An HTTP call that is refused returns `403`, or `401` when nobody is signed in. A
 | `GET /runnable-agents` | `list-runnable-agents-tool` | `viewAny` on `VirtualAgentModel::class` or on `ConcreteAgentOverrideModel::class` | `run` on it |
 
 A concrete agent is checked against its saved override, or an unsaved one for its name when it has none. A UI such as Atrium v2 asks these endpoints, so it offers only what the policies allow.
+
+## Owned virtual agents
+
+A virtual agent may belong to an owner, any model of yours (a workspace, an organization, a user). The API and the MCP tools name it with `owner_type` (the owner's morph alias, or its model class name when it has none) and `owner_id` (its key). Each owner's agents are apart from every other owner's and from the unowned ones: a slug is unique per owner, and a slug-taking call resolves the slug within the owner it names, or among unowned agents when it names none.
+
+### The hybrid rule
+
+An owned agent is allowed by the hybrid rule: the user holds the `cortex.virtual-agents.*` ability in the owner's scope (Keystone's `Permissions` with the owner as scope, such as a workspace role), or the owner's own policy lets them `view` or `update` the owner. A user holding the ability globally passes for every owner's agents too, so grant the virtual-agent abilities in owners' scopes, not globally, to users who must see only their owners' agents (the default `member` role holds `cortex.virtual-agents.view` globally). Guests are refused, and so is everyone for an agent whose owner row is gone or whose `owner_type` no longer names a model.
+
+The Gate is asked owner-aware abilities for owned agents, never the v3.0.2 ones:
+
+| Operation | Ability | Bundled `VirtualAgentPolicy` allows it with |
+| --- | --- | --- |
+| List one owner's agents (`GET /virtual-agents`, search, runnable agents, with the owner pair) | `viewAnyOwned` (`$user, Model $owner`) | `cortex.virtual-agents.view` in the owner's scope, or `view` on the owner |
+| Create an agent for an owner | `createOwned` (`$user, Model $owner`) | `cortex.virtual-agents.create` in the owner's scope, or `update` on the owner |
+| Show it, list and read its versions | `viewOwned` | `cortex.virtual-agents.view` in the owner's scope, or `view` on the owner |
+| Run it | `runOwned` | `cortex.virtual-agents.run` in the owner's scope, or `view` on the owner |
+| Update it, add a version | `updateOwned` | `cortex.virtual-agents.update` in the owner's scope, or `update` on the owner |
+| Delete it | `deleteOwned` | `cortex.virtual-agents.delete` in the owner's scope, or `update` on the owner |
+| Publish a version | `publishOwned` | `cortex.virtual-agents.update` in the owner's scope, or `update` on the owner |
+
+Unowned agents keep their abilities (`viewAny`, `create`, `view`, `update`, `delete`, `run`, and `update` to publish), with the same signatures. The version policy defers to the agent: `viewOwned`, `updateOwned` or `publishOwned` for an owned agent's versions, `view` or `update` for an unowned one's. The same rule, from Cortex's `AllowsForOwner` helper, decides owned redirect domains with `update` on the owner.
+
+**A host policy without the owner-aware abilities fails closed.** When `cortex.policies` points `VirtualAgentModel` at a policy of yours, the Gate asks yours. The Gate refuses an ability a policy does not have, so a policy without `viewAnyOwned`, `createOwned`, `viewOwned`, `runOwned`, `updateOwned`, `deleteOwned` and `publishOwned` refuses every owned agent, while its `view`, `update` and the rest still decide unowned agents. Extend the bundled policy to inherit them, or implement them yourself.
+
+**Listing across owners.** `GET /virtual-agents` (`list-virtual-agents-tool`), search and runnable agents take a boolean `all_owners` that lists every owner's agents and the unowned ones. It needs the global `cortex.virtual-agents.view` ability; a guest gets 401 (MCP `Unauthorized.`), a user without it 403. `owner_type` alone filters by type; `all_owners=true` with `owner_id` answers 422. The settings summary's `can_list_all_owners` says whether the caller may use it.
+
+**Owner input.** A half-named pair, an `owner_type` that names no model or contains `:`, an `owner_type` over 64 characters or an `owner_id` over 128 answers 422. An owner the caller may not reach answers 403 (MCP `Unauthorized.`), and so does an owner that does not exist, with the same body, so owner ids cannot be probed. 404 is only for an owner the caller may reach that has no agent with that slug, or a pair that is not the agent's owner.
+
+**The picker lists what `run` may refuse.** With an owner pair or `all_owners`, search and runnable agents ask `viewAnyOwned` once for the owner (or the global ability once) and list the scope's agents without asking `viewOwned` or `runOwned` per agent, so the number of checks does not grow with the agents. `run` is still enforced at run time: a policy of yours that restricts `runOwned` on specific agents can list agents the run endpoint then refuses.
+
+### The owner key and writes that bypass the model
+
+Each agent stores an `owner_key`, `''` unowned and `{owner_type}:{owner_id}` owned, which scopes the unique index and every lookup. `VirtualAgentModel` recomputes it in a `saving` hook whenever it saves `owner_type` or `owner_id`, and refuses a half pair or a type containing `:`. `owner_key` is not fillable.
+
+Writes that bypass the model do not recompute it: a query-builder `update()`, an `upsert()` or an `insert()` on the table leaves `owner_key` as it was (or at its default `''`), so the agent stays where it was keyed. Change an agent's owner through the model, or set `owner_key` yourself in the same write.
+
+The owner key holds the `owner_type` as it was stored. Changing the morph map after agents exist (renaming an alias, or adding one for a model stored by class name) leaves their keys stale: lookups by the new alias do not find them, and `cortex:virtual-agents:orphans` lists them as unmapped when the old type no longer names a model.
+
+### Owner deletion and orphans
+
+Deleting an owner deletes nothing in Cortex: there is no cascade. Its agents stay, refused to everyone, with their slugs taken under that owner.
+
+Owner ids must not be reused. A new owner created with a deleted owner's id (SQLite reusing a rowid, a restored backup, manual ids) inherits its agents, with their prompts, versions and history.
+
+Run `php artisan cortex:virtual-agents:orphans` when an owner is deleted. It lists the owned agents whose owner row is gone, and those whose `owner_type` no longer names a model as unmapped, apart:
+
+- `--delete` deletes the orphans through the delete action (events, audit entries and versions as usual);
+- `--reassign-type=` with `--reassign-id=` moves them to an existing owner, refusing a slug clash, a sub-agent reference across owners or a shadowed slug without changing anything;
+- `--include-unmapped` lets either act on unmapped agents too, which are otherwise never treated as missing;
+- `--force` skips the confirmation.
+
+It exits 0 on success or with nothing to do, and non-zero for a refused move, a missing target owner or a usage error (`--delete` with `--reassign-*`, or half a reassign pair).
 
 ## Replacing a policy
 
@@ -113,6 +168,8 @@ A concrete agent is checked against its saved override, or an unsaved one for it
   ],
   ```
 
-- **Whole policy:** point the model at your own class. It does not have to extend the bundled one.
+- **Whole policy:** point the model at your own class. It does not have to extend the bundled one. For `VirtualAgentModel`, give it the owner-aware abilities too, or it refuses every owned agent (see [Owned virtual agents](#owned-virtual-agents)).
+
+Overriding `view`, `update` or another v3.0.2 ability changes unowned agents only; override its `*Owned` counterpart for owned ones.
 
 Your application's own `$user->can('run', $agent)` checks use the same policies.

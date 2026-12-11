@@ -1,5 +1,20 @@
 # Upgrade Guide
 
+## Upgrading to 3.1 from 3.0
+
+Cortex 3.1 adds owned virtual agents: a virtual agent may belong to an owner, any model of yours, and is kept apart from other owners' agents and from the unowned ones. Calls that name no owner behave as in 3.0. The release adds a migration and changes the publication cache keys, so follow these steps in order.
+
+1. `composer require refactor-circus/cortex:^3.1`. Keystone, Keen and Atrium constraints are unchanged.
+2. **Run the migration, then deploy.** Publish it (`php artisan vendor:publish --tag="cortex-migrations"`; if you published Cortex's migrations before, copy just `2026_12_11_000001_add_owner_to_cortex_virtual_agents.php` from `vendor/refactor-circus/cortex/database/migrations` instead, as publishing again re-stamps every migration) and run `php artisan migrate` before the new code serves requests. Existing agents get an empty `owner_key` and stay unowned. The migration finds the old unique index on `slug` by its columns, whatever its name, so it works with renamed `cortex.tables` and is safe to run again.
+3. **MySQL index requirement.** The new (`owner_key`, `slug`) unique index takes up to 2,040 bytes in utf8mb4. On MySQL the table needs the `DYNAMIC` row format (the default since MySQL 5.7.9) or `COMPRESSED`, whose index limit is 3,072 bytes; the old `COMPACT` and `REDUNDANT` formats stop at 767 bytes and the migration fails there. SQLite and PostgreSQL need nothing.
+4. **Expect a cold publication cache once.** Virtual agent cache keys now include the owner, so every agent's published prompt is read from the database once after the deploy.
+5. **Stop old processes before owned agents exist.** Code before 3.1 resolves slugs without the owner and reads other cache keys, so once owned agents exist it can run, change or cache the wrong agent. Restart queue workers, Octane and Horizon with the deploy, and create the first owned agent only when no old process is left. Do not roll this release out node by node while owned agents exist.
+6. **Host policies.** The bundled `VirtualAgentPolicy` decides owned agents through new owner-aware abilities: `viewAnyOwned` and `createOwned` (they take the owner), `viewOwned`, `runOwned`, `updateOwned`, `deleteOwned` and `publishOwned`. A policy of your own for `VirtualAgentModel` in `cortex.policies` that does not extend the bundled one refuses every owned agent until it implements them (the Gate refuses a missing ability), and keeps deciding unowned agents as before. One that extends the bundled policy inherits them; its overrides of `view`, `update` and the rest still apply to unowned agents only.
+7. **The `{agent}` route parameter is a string.** Virtual agent routes no longer bind `{agent:slug}` to a `VirtualAgentModel`: the request resolves the slug within the owner. Middleware that reads `$request->route('agent')` as a model must resolve it itself. Route names and URIs are unchanged.
+8. **Redirect domains.** A half-named owner now answers 422 instead of 404, a missing owner 403, and `owner_type` / `owner_id` may be at most 64 / 128 characters (they were 255). Clients that relied on the 404 need updating.
+9. **Owner deletion.** Deleting an owner never deletes its agents. Run `php artisan cortex:virtual-agents:orphans` when an owner is deleted (`--delete`, or `--reassign-type=` with `--reassign-id=`), and never reuse a deleted owner's id: a new owner with that id inherits its agents. See [docs/policies.md](docs/policies.md).
+10. **Rolling back loses every owner.** The migration's `down()` drops the owner columns, so owned agents become unowned, and refuses with a `DuplicateVirtualAgentSlugException` ("duplicate slug") while two agents share a slug.
+
 ## Upgrading to 3.0 from 2.x
 
 Cortex 3.0 builds on Keystone 3.0 and Keen 3.0. It offers every suite package's MCP server and tools to its agents on its own, so no package calls Cortex any more. It requires Keen, records its agent runs and agent tool calls there beside its changes, and lets Keen serve its history.

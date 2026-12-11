@@ -233,3 +233,38 @@ This retry keeps the salvaged work in b8902c0 and ac5d63a, which finished tasks 
 - Files: no code changed. `tasks.md` ticks 6.5, and this section was added.
 - Tests: the full `vendor/bin/pest` run (6.5) was not run here, because the instructions leave it to the gate. 6.5 is ticked so the gate's run covers it. The checks recorded for the salvaged commits still stand: `OpenApiTest` 11 passed, `AtriumModuleTest` 6 passed, and Atrium `typecheck`, `test` (148 passed) and `build` all pass.
 - Deviations: none new. The two in "Group 6 (salvaged)" still apply: `atrium/test/support.ts`, and the five group 3 request files.
+
+## Group 7
+
+Docs and release (AC 26). Tasks 7.1 to 7.3 are ticked.
+
+- Files:
+  - `tests/Feature/DocsTest.php`: new docs-promise tests, written first, in the style of the existing ones (100 new cases):
+    - CHANGELOG `[v3.1.0]`: the heading (compare link from v3.0.2, dated, before v3.0.2, and Unreleased now compares from v3.1.0); the strings required under Added, Changed (including each of the seven `*Owned` abilities) and Upgrade notes.
+    - README: an "Owned virtual agents" section (`owner_type`, hybrid rule, `all_owners`, `can_list_all_owners`, `owner: $workspace`, the orphans command, a link to `docs/policies.md`), an "Upgrading to 3.1" section with the upgrade notes, and the OpenAPI section at `3.1.0`.
+    - UPGRADE.md: an "Upgrading to 3.1 from 3.0" section with the same notes and the seven abilities.
+    - `docs/policies.md`: an "Owned virtual agents" section covering the hybrid rule, the global superset, fail-closed host policies, the AC 16 picker consequence, bypass writes (query-builder, `upsert`, `insert()`), the morph-map caveat, id reuse, the orphans command on owner deletion, no cascade, and the seven abilities.
+    - Boost skill: `owner_type`, hybrid rule, `all_owners`, the facade's `owner:`, the orphans command.
+    - None of README, `docs/policies.md` or the Boost skill still says "Cortex records have no owner".
+    - `standards-feedback.md` logs `cortex/atrium-screens`.
+  - `CHANGELOG.md`: the `v3.1.0` release (2026-12-11), with Added, Changed and Upgrade notes.
+    - Changed covers: the Atrium SDK at v3.1.1; the redirect-domain 404 that becomes 422, and the 255 → 64/128 maximums; the `*Owned` abilities host policies must implement; the `{agent}` parameter as a string; list ordering by `slug`, then `owner_key`; owner-aware cache keys; `openapi.json` at 3.1.0.
+    - Upgrade notes cover: migrate then deploy; a cold cache once; no old processes once owned agents exist; the MySQL `DYNAMIC`/`COMPRESSED` row-format requirement for the 2,040-byte utf8mb4 index; the rollback losing ownership; host policies; owner deletion.
+  - `UPGRADE.md`: a new "Upgrading to 3.1 from 3.0" guide.
+  - `README.md`:
+    - the Authorization text no longer says records have no owner;
+    - the Permissions table has owner-scope notes, plus a note that a global grant (the default `member` role's `cortex.virtual-agents.view`) reaches every owner's agents;
+    - the API table, settings summary (`can_list_all_owners`) and search/runnable items mention the owner pair;
+    - the OpenAPI version is `3.1.0`;
+    - new sections "Owned virtual agents" and "Upgrading to 3.1";
+    - the Auditing section has the owner context and label, and the history rule for gone or orphaned agents.
+  - `docs/policies.md`: the intro is corrected, the history rule updated, and a new "Owned virtual agents" section added: a per-operation ability table, owner input statuses, listing across owners, the picker consequence, the owner key and bypass writes, the morph map, owner deletion and the orphans command. "Replacing a policy" notes the `*Owned` counterparts.
+  - `resources/boost/skills/cortex-development/SKILL.md`: the hybrid rule and the owner-aware abilities, owned-agent API use, the facade `owner:` example, and `can_list_all_owners` in the settings summary shape.
+  - `docs/agent/standards-feedback.md`: a row for the missing `cortex/atrium-screens` standard, checked instead against the redirect-domains screen and `nuxt-ui-guard.test.ts`.
+- Tests:
+  - Pint passes on `tests/Feature/DocsTest.php`.
+  - `tests/Feature/DocsTest.php` was run alone in the worktree: 305 passed, 982 assertions.
+  - The full suite (7.3) is left to the gate as instructed. 7.3 is ticked so the gate's run covers it.
+- Deviations:
+  - The heading is `## [v3.1.0](…compare/v3.0.2...v3.1.0) - 2026-12-11`, not a bare `## v3.1.0`. Every release in `CHANGELOG.md` uses the bracketed, linked form, and the existing `changelogRelease()` helper parses it. The test asserts that form.
+  - Not touched (outside the file list): `docs/events.md` does not yet list `ReassignVirtualAgentsAction` and its `VirtualAgentsReassigning/ReassignedActionEvent` pair. No test or AC requires it.

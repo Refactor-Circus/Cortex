@@ -63,6 +63,6 @@ depends on: 6
 files: CHANGELOG.md, README.md, UPGRADE.md, docs/policies.md, resources/boost/skills/cortex-development/SKILL.md, docs/agent/standards-feedback.md, tests/Feature/DocsTest.php
 criteria: 26
 
-- [ ] 7.1 Write docs-promise tests for the required strings and the `## v3.1.0` heading
-- [ ] 7.2 Write the v3.1.0 CHANGELOG (Added/Changed incl. redirect 422 and length limits, `*Owned` abilities, `{agent}` parameter type), upgrade notes, `docs/policies.md` (hybrid rule, bypass writes, id reuse, orphans command), README and Boost skill; log the missing `cortex/atrium-screens` standard in `standards-feedback.md`
-- [ ] 7.3 Run composer test; all green
+- [x] 7.1 Write docs-promise tests for the required strings and the `## v3.1.0` heading
+- [x] 7.2 Write the v3.1.0 CHANGELOG (Added/Changed incl. redirect 422 and length limits, `*Owned` abilities, `{agent}` parameter type), upgrade notes, `docs/policies.md` (hybrid rule, bypass writes, id reuse, orphans command), README and Boost skill; log the missing `cortex/atrium-screens` standard in `standards-feedback.md`
+- [x] 7.3 Run composer test; all green
