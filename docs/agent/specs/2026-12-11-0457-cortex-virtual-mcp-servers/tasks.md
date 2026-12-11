@@ -16,9 +16,9 @@ depends on: 1
 files: src/Domains/VirtualServer/Actions/*.php, src/Domains/VirtualServer/Data/*.php, src/Domains/VirtualServer/Events/Action/*.php, src/Domains/VirtualServer/Exceptions/DuplicateVirtualServerEntryException.php, src/Domains/VirtualServer/Exceptions/InvalidVirtualServerOwnerException.php, src/Domains/VirtualServer/Concerns/ResolvesOwnedVirtualServer.php, src/Domains/VirtualServer/Resources/VirtualServerResource.php, src/Domains/VirtualServer/Resources/VirtualServerVersionResource.php, src/Domains/VirtualServer/Support/VirtualServerEntries.php, tests/Feature/VirtualServerActionsTest.php, tests/Feature/VirtualServerEntriesTest.php, tests/Feature/VirtualServerResourcesTest.php
 criteria: 3, 5, 7, 8
 
-- [ ] 2.1 Write tests at the action and resource level (no routes or tools): create/update (`Missing`)/delete/list (`all_owners`)/show and version create (next number after `lockForUpdate()`, two sequential creates give n and n+1) and publish any version of the server; input rules from the Data (registered tools, slugs owner-first then unowned, concrete names, MCP name format, cross-list collision on the later field); an unowned server refusing an owned agent and an owned server refusing another owner's agent; resources' `schema()` and `missing`
-- [ ] 2.2 Implement the actions with Data and starting/finished events, `VirtualServerEntries`, the owner concern the requests will use, and both resources
-- [ ] 2.3 Run vendor/bin/pest; all green
+- [x] 2.1 Write tests at the action and resource level (no routes or tools): create/update (`Missing`)/delete/list (`all_owners`)/show and version create (next number after `lockForUpdate()`, two sequential creates give n and n+1) and publish any version of the server; input rules from the Data (registered tools, slugs owner-first then unowned, concrete names, MCP name format, cross-list collision on the later field); an unowned server refusing an owned agent and an owned server refusing another owner's agent; resources' `schema()` and `missing`
+- [x] 2.2 Implement the actions with Data and starting/finished events, `VirtualServerEntries`, the owner concern the requests will use, and both resources
+- [x] 2.3 Run vendor/bin/pest; all green
 
 ## Group 3: Agents as MCP tools and the publication cache key
 depends on: 1
