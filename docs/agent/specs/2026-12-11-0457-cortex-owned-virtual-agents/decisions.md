@@ -85,3 +85,9 @@ D-001 to D-009 are recorded in `shape.md`.
 - Rationale: Keeps the (owner_key, slug) unique index within MySQL utf8mb4 limits; set once for NEX-12 too.
 - Date: 2026-12-11
 - Raised by: spec review (pass 2)
+
+## D-024: How does the orphans command treat a half-given reassign pair or --delete combined with --reassign-*?
+- Choice: Usage error with a non-zero exit code; nothing is changed
+- Rationale: Deterministic and testable for a destructive command.
+- Date: 2026-12-11
+- Raised by: spec review (pass 2)
