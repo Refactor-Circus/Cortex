@@ -1,15 +1,10 @@
 # Factory decision
 
-- Status: needs-decision (stage build, run wf_3836ee71-3e9)
-- Built: groups 1-4 (3 and 4 on their group branches `--g3`, `--g4`, not yet integrated)
-- Earlier run wf_1d7ad800-2d5 escalated: groups 3 and 4 returned no result together (treated as an outage); their work was kept in place and finished by this run.
+- Status: approved (run wf_1f8ad37d-40d, 2 review rounds)
+- Reasons: gate green; only nits left (0 nits, 0 open findings)
+- Gate round 2: phpstan, pint, pest (1343 tests, 100% coverage), ringside check
 
-## Question
+## Impact on consumers
 
-- Q-B01: pre-3.1.0 Keen history entries of existing unowned agents (AC 20 vs Keen's per-subject hook). See questions.yml.
-
-## Notes from the build
-
-- Group 3 added three traits outside its file list (ListsVirtualAgentsByOwner, ResolvesOwnedVirtualAgent, ScopesVirtualAgentsToOwners) and changed tests/Feature/Http/SettingsSummaryTest.php.
-- Group 4 touched three group-3 actions (one line each, owner-aware cache key), added ForeignSubAgentException and changed CortexAbilitiesTest.
-- Known risk from group 2: owner_type length on VirtualAgentModel fixtures; TestCase rollback hitting the owner migration's down() duplicate-slug exception.
+- Passed against the job: Dromedary, Tarmac.
+- Not checked (install or setup failed before tests ran, unrelated to this job): Impex, PennantPlus, Polycart, Roster, Showroom (their locks pin laravel/framework v13.39 while Keystone and Atrium main require ^13.46, and `refactor-circus/keen ^3.0` did not resolve), Troupe (could not create a worktree at main).
