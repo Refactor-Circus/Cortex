@@ -27,6 +27,8 @@ $repositories = $manifest->repositories ?? [];
 
 $paths = [];
 
+$local = [];
+
 foreach ($repositories as $repository) {
     if (($repository->type ?? null) !== 'vcs') {
         continue;
@@ -39,10 +41,35 @@ foreach ($repositories as $repository) {
             'type' => 'path',
             'url' => '../'.basename($sibling),
         ];
+
+        $siblingManifest = $sibling.'/composer.json';
+
+        if (is_file($siblingManifest)) {
+            $name = json_decode(file_get_contents($siblingManifest), flags: JSON_THROW_ON_ERROR)->name ?? null;
+
+            if (is_string($name)) {
+                $local[] = $name;
+            }
+        }
     }
 }
 
 $manifest->repositories = [...$paths, ...$repositories];
+
+/*
+ * A sibling checkout is a branch (dev-main, aliased to e.g. 3.0.x-dev), so a
+ * stable constraint copied from composer.json (^3.0) would reject it under
+ * minimum-stability stable. Allow dev stability for those packages only.
+ */
+foreach (['require', 'require-dev'] as $section) {
+    foreach ($local as $name) {
+        $constraint = $manifest->{$section}->{$name} ?? null;
+
+        if (is_string($constraint) && ! str_contains($constraint, '@') && ! str_starts_with($constraint, 'dev-')) {
+            $manifest->{$section}->{$name} = $constraint.'@dev';
+        }
+    }
+}
 
 file_put_contents(
     $root.'/composer.local.json',
