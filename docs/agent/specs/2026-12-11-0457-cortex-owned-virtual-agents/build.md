@@ -36,3 +36,15 @@ Owner-aware authorization (AC 13, 14, 15, 17).
 - Tests: as instructed, the full suite was not run (the gate runs it). Run alone, `tests/Feature/OwnedVirtualAgentPolicyTest.php` (14 passed), `tests/Feature/PolicyTest.php` and `tests/ArchTest.php` pass. Pint passes, and PHPStan passes on the policies.
 - Found, outside this group: `TestCase` rolls the migrations back after every test, and the owner migration's `down()` throws on a slug shared by two owners. Any test that leaves the same slug under two owners therefore errors in teardown. Run alone, `tests/Feature/OwnedVirtualAgentModelTest.php` fails this way in 2 tests ("keys an owned agent ...", "scopes agents to one owner ..."). Groups 3 to 5 will hit the same thing. This group's tests use distinct slugs, so they are not affected. The fix belongs to group 1's files or `tests/TestCase.php` (for example, empty the virtual agents table before the rollback). It is not made here.
 - Deviations: none. Only the group's listed files were touched.
+
+## Group 2 (retry)
+
+The group's work from 9771b5d is kept unchanged. 2.1 to 2.3 were already ticked, and checking them against AC 13, 14, 15 and 17 and decisions D-014, D-015 and D-020 found nothing to change.
+
+- Files: none changed in this retry.
+- Tests: `tests/Feature/OwnedVirtualAgentPolicyTest.php` passes (14 tests, 191 assertions). Pint passes on the group's files. The full suite (`vendor/bin/pest --parallel`: 1093 tests, 1076 passed, 11 failed or errored) fails only in group 1's files, none in this group's:
+  - `OwnedRedirectDomainPolicyTest` (4) and `OwnerLayerTest` "treats a well-formed owner of another model type alike": the owner is `VirtualAgentModel`, whose class name (66 characters) is over the `owner_type` maximum of 64 (D-023), so the request answers 422. Under D-022 and D-023 these fixtures need an owner with a shorter class name or a morph alias.
+  - `OwnerLayerTest` "resolves an owner once per request": 2 `organizations` queries instead of 1. `ResolvesOwner::owner()` memoizes, so the second query comes from elsewhere on the redirect-domain store path.
+  - `OwnerLayerTest` "answers a missing owner exactly as an owner the caller may not reach": the compared answers include exception traces, which differ by line.
+  - `OwnedVirtualAgentModelTest` (2), `OwnerMigrationTest` (2), `Modes/RenamedTables/OwnedVirtualAgentsRenamedTablesTest` (2): the teardown problem noted above (`TestCase` rolls back, and the owner migration's `down()` throws on a slug shared by two owners).
+- Deviations: none. These are not fixed here: they are group 1's files and the shared `tests/TestCase.php`, outside this group's list. They need a fix round on group 1.
