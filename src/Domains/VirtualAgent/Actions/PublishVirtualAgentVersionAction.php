@@ -36,7 +36,7 @@ final class PublishVirtualAgentVersionAction extends Action
             $agent->published_version_id = (string) $agentVersion->getKey();
             $agent->save();
 
-            DB::afterCommit(fn () => $this->cache->forget($this->cache->virtualAgentKey((string) $agent->getKey())));
+            DB::afterCommit(fn () => $this->cache->forget($this->cache->virtualAgentKey($agent->owner_key, (string) $agent->getKey())));
 
             return $agent->load(['publishedVersion', 'subAgents']);
         });

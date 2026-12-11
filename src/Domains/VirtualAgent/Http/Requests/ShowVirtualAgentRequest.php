@@ -12,7 +12,7 @@ final class ShowVirtualAgentRequest extends VirtualAgentRequest
 {
     public function authorize(): bool
     {
-        return $this->allows('view', $this->agent());
+        return $this->allowsOnAgent('view');
     }
 
     public function persist(): JsonResponse

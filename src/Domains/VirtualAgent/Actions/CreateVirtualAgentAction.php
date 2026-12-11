@@ -28,12 +28,14 @@ final class CreateVirtualAgentAction extends Action
     }
 
     /**
-     * Create the agent with its prompt as published version 1.
+     * Create the agent, of its owner when the data names one, with its
+     * prompt as published version 1. Sub-agent slugs resolve within the
+     * owner first, then among unowned agents.
      */
     private function perform(CreateVirtualAgentData $data): VirtualAgentModel
     {
         return DB::transaction(function () use ($data): VirtualAgentModel {
-            $agent = VirtualAgentModel::query()->create([
+            $agent = new VirtualAgentModel([
                 'name' => $data->name,
                 'slug' => $data->slug,
                 'description' => $data->description,
@@ -44,6 +46,11 @@ final class CreateVirtualAgentAction extends Action
                 'concrete_sub_agents' => $data->concreteSubAgents,
             ]);
 
+            // The owner is not fillable: it is set here, once, and never changed.
+            $agent->owner_type = $data->ownerType;
+            $agent->owner_id = $data->ownerId;
+            $agent->save();
+
             $version = $agent->versions()->create([
                 'version' => 1,
                 'content' => $data->instructions,
@@ -52,7 +59,7 @@ final class CreateVirtualAgentAction extends Action
             $agent->published_version_id = (string) $version->getKey();
             $agent->save();
 
-            $agent->subAgents()->sync($this->subAgentIds($data->subAgents));
+            $agent->subAgents()->sync($this->subAgentIds($data->subAgents, $agent->owner_key));
 
             return $agent->load(['publishedVersion', 'subAgents']);
         });

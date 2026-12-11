@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Cortex\Http;
 
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
+use RefactorCircus\Cortex\Support\Concerns\ResolvesOwner;
 use RefactorCircus\Keystone\Authorization\Contracts\Permissions;
 use RefactorCircus\Keystone\Http\Requests\Request as KeystoneRequest;
 
@@ -21,12 +23,28 @@ use RefactorCircus\Keystone\Http\Requests\Request as KeystoneRequest;
  * the `cortex.*` abilities (`CortexAbilities`) and deny guests, and an
  * application's own policy may decide otherwise. While it is off, every
  * signed-in caller passes every check; guests are still refused.
+ *
+ * A request that takes an owner validates it with `ownerRules()` and reads
+ * it with `owner()` (`ResolvesOwner`).
  */
 abstract class Request extends KeystoneRequest
 {
+    use ResolvesOwner;
+
     public function authorize(): bool
     {
         return true;
+    }
+
+    /**
+     * An owner that does not exist answers as a refused caller: 401 for a
+     * guest, 403 with the same body for a signed-in user.
+     */
+    protected function refuseOwner(): never
+    {
+        $this->failedAuthorization();
+
+        throw new AuthorizationException;
     }
 
     /**

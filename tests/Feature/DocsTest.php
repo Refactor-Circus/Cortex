@@ -598,3 +598,188 @@ describe('CHANGELOG v3.0.0', function (): void {
         'labels' => ['labels'],
     ]);
 });
+
+/*
+ * Cortex v3.1.0, owned virtual agents (AC 26): the CHANGELOG has the release
+ * with its additions, its changes and its upgrade notes; the README carries
+ * the same upgrade notes; docs/policies.md documents the hybrid rule, the
+ * owner-aware abilities, the writes that bypass the model, owner id reuse
+ * and the orphans command; the README and the Boost skill mention
+ * `owner_type` and the hybrid rule.
+ */
+
+/**
+ * The CHANGELOG's `[v3.1.0]` section.
+ */
+function ownedAgentsRelease(): string
+{
+    return changelogRelease('v3.1.0');
+}
+
+/**
+ * The upgrade notes every v3.1.0 document carries: run the migration before
+ * deploying, a cold publication cache once, no old process once owned agents
+ * exist, and the MySQL index requirement.
+ *
+ * @return array<string, array{string}>
+ */
+function ownedAgentsUpgradeNotes(): array
+{
+    return [
+        'migrate first' => ['php artisan migrate'],
+        'then deploy' => ['then deploy'],
+        'cold cache once' => ['cold'],
+        'publication cache' => ['publication cache'],
+        'old processes' => ['old processes'],
+        'no rolling deploy' => ['owned agents exist'],
+        'MySQL index' => ['MySQL'],
+        'utf8mb4 budget' => ['utf8mb4'],
+        'row format' => ['DYNAMIC'],
+    ];
+}
+
+/**
+ * The owner-aware abilities a host policy implements to allow owned agents
+ * (D-014, D-020).
+ *
+ * @return array<string, array{string}>
+ */
+function ownedAgentAbilities(): array
+{
+    return [
+        'list' => ['`viewAnyOwned`'],
+        'create' => ['`createOwned`'],
+        'view' => ['`viewOwned`'],
+        'run' => ['`runOwned`'],
+        'update' => ['`updateOwned`'],
+        'delete' => ['`deleteOwned`'],
+        'publish' => ['`publishOwned`'],
+    ];
+}
+
+describe('CHANGELOG v3.1.0', function (): void {
+    it('has the release heading, first after Unreleased', function (): void {
+        $changelog = packageDocument('CHANGELOG.md');
+
+        expect($changelog)->toMatch('/^## \[v3\.1\.0\]\(https:\/\/github\.com\/Refactor-Circus\/Cortex\/compare\/v3\.0\.2\.\.\.v3\.1\.0\) - \d{4}-\d{2}-\d{2}$/m')
+            ->toContain('## [Unreleased](https://github.com/Refactor-Circus/Cortex/compare/v3.1.0...HEAD)')
+            ->and(strpos($changelog, '## [v3.1.0]'))->toBeLessThan((int) strpos($changelog, '## [v3.0.2]'));
+    });
+
+    it('lists the additions', function (string $phrase): void {
+        expect(changelogSubsection(ownedAgentsRelease(), 'Added'))->toContain($phrase);
+    })->with([
+        'owned virtual agents' => ['Owned virtual agents'],
+        'the owner pair' => ['`owner_type` and `owner_id`'],
+        'listing across owners' => ['`all_owners`'],
+        'the settings flag' => ['`can_list_all_owners`'],
+        'owner-aware auditing' => ['Owner-aware auditing'],
+        'the audit label' => ['reviewer (workspace:12)'],
+        'the facade argument' => ['`owner:`'],
+        'the orphans command' => ['`cortex:virtual-agents:orphans`'],
+    ]);
+
+    it('lists the changes', function (string $phrase): void {
+        expect(changelogSubsection(ownedAgentsRelease(), 'Changed'))->toContain($phrase);
+    })->with([
+        'the Atrium SDK' => ['Atrium SDK'],
+        'its version' => ['v3.1.1'],
+        'redirect domains half-named owner' => ['half-named owner'],
+        'from 404' => ['404'],
+        'to 422' => ['422'],
+        'redirect domain maximums' => ['from 255 to 64 and 128 characters'],
+        'host policies' => ['host policies'],
+        'the route parameter' => ['`{agent}`'],
+        'middleware reading it' => ["`\$request->route('agent')`"],
+        'list order' => ['`owner_key`'],
+    ]);
+
+    it('names every owner-aware ability under Changed', function (string $ability): void {
+        expect(changelogSubsection(ownedAgentsRelease(), 'Changed'))->toContain($ability);
+    })->with(ownedAgentAbilities());
+
+    it('carries the upgrade notes', function (string $phrase): void {
+        expect(changelogSubsection(ownedAgentsRelease(), 'Upgrade notes'))->toContain($phrase);
+    })->with(ownedAgentsUpgradeNotes());
+});
+
+describe('Cortex v3.1.0 README', function (): void {
+    it('documents owned virtual agents', function (string $phrase): void {
+        expect(markdownSection(packageDocument('README.md'), 'Owned virtual agents'))->toContain($phrase);
+    })->with([
+        'the owner pair' => ['`owner_type`'],
+        'the hybrid rule' => ['hybrid rule'],
+        'listing across owners' => ['`all_owners`'],
+        'the settings flag' => ['`can_list_all_owners`'],
+        'the facade argument' => ['owner: $workspace'],
+        'the orphans command' => ['cortex:virtual-agents:orphans'],
+        'the full guide' => ['docs/policies.md'],
+    ]);
+
+    it('carries the upgrade notes', function (string $phrase): void {
+        expect(markdownSection(packageDocument('README.md'), 'Upgrading to 3.1'))->toContain($phrase);
+    })->with(ownedAgentsUpgradeNotes());
+
+    it('names the OpenAPI document at its new version', function (): void {
+        expect(markdownSection(packageDocument('README.md'), 'OpenAPI'))->toContain('`3.1.0`')
+            ->not->toContain('`3.0.0`');
+    });
+});
+
+describe('Cortex v3.1.0 UPGRADE.md', function (): void {
+    it('carries the upgrade notes', function (string $phrase): void {
+        expect(markdownSection(packageDocument('UPGRADE.md'), 'Upgrading to 3.1 from 3.0'))->toContain($phrase);
+    })->with(ownedAgentsUpgradeNotes());
+
+    it('names the owner-aware abilities a host policy needs', function (string $ability): void {
+        expect(markdownSection(packageDocument('UPGRADE.md'), 'Upgrading to 3.1 from 3.0'))->toContain($ability);
+    })->with(ownedAgentAbilities());
+});
+
+describe('Cortex v3.1.0 docs/policies.md', function (): void {
+    it('documents the owned virtual agents rules', function (string $phrase): void {
+        expect(markdownSection(packageDocument('docs/policies.md'), 'Owned virtual agents'))->toContain($phrase);
+    })->with([
+        'the owner pair' => ['`owner_type`'],
+        'the hybrid rule' => ['hybrid rule'],
+        'the global superset' => ['every owner'],
+        'host policies fail closed' => ['fails closed'],
+        'the picker lists what run may refuse' => ['enforced at run time'],
+        'writes that bypass the model' => ['bypass the model'],
+        'query-builder updates' => ['query-builder'],
+        'upserts' => ['upsert'],
+        'inserts' => ['insert()'],
+        'the recomputed key' => ['`owner_key`'],
+        'morph map changes' => ['morph map'],
+        'owner ids must not be reused' => ['must not be reused'],
+        'what reuse does' => ['inherits its agents'],
+        'the orphans command' => ['cortex:virtual-agents:orphans'],
+        'run it on owner deletion' => ['when an owner is deleted'],
+        'no cascade' => ['no cascade'],
+    ]);
+
+    it('names every owner-aware ability', function (string $ability): void {
+        expect(markdownSection(packageDocument('docs/policies.md'), 'Owned virtual agents'))->toContain($ability);
+    })->with(ownedAgentAbilities());
+});
+
+describe('Cortex v3.1.0 Boost skill', function (): void {
+    it('mentions owned virtual agents', function (string $phrase): void {
+        expect(packageDocument('resources/boost/skills/cortex-development/SKILL.md'))->toContain($phrase);
+    })->with([
+        'the owner pair' => ['`owner_type`'],
+        'the hybrid rule' => ['hybrid rule'],
+        'listing across owners' => ['`all_owners`'],
+        'the facade argument' => ['owner: $workspace'],
+        'the orphans command' => ['cortex:virtual-agents:orphans'],
+    ]);
+});
+
+it('no longer says Cortex records have no owner', function (string $document): void {
+    expect(packageDocument($document))->not->toContain('Cortex records have no owner');
+})->with(['README.md', 'docs/policies.md', 'resources/boost/skills/cortex-development/SKILL.md']);
+
+it('logs the missing cortex/atrium-screens standard in standards-feedback.md', function (): void {
+    expect(packageDocument('docs/agent/standards-feedback.md'))->toContain('2026-12-11-0457-cortex-owned-virtual-agents')
+        ->toContain('cortex/atrium-screens');
+});

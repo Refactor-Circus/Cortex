@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import {
   cortexData,
+  ownerOfAgent,
+  ownerParams,
   untypedBody,
   useCortex,
   useCortexAction,
@@ -23,6 +25,10 @@ import CortexToolPicker from './CortexToolPicker.vue'
  *
  * A provider or model saved earlier stays selectable even when no provider
  * offers it any more, so editing never silently rewrites it.
+ *
+ * An owned agent is updated with its owner pair in the body (a lookup key
+ * only), and its sub-agent options are its owner's agents and the unowned
+ * ones. A new agent is always unowned.
  */
 const props = defineProps<{ agent: CortexVirtualAgent | null }>()
 
@@ -74,7 +80,8 @@ const models = computed(() => [...new Set([
 ])])
 
 const pickerTools = computed(() => tools.value.map(tool => ({ name: tool.name, label: tool.name, tags: tool.tags })))
-const subAgentOptions = computed(() => agents.value.filter(option => option.slug !== props.agent?.slug))
+const subAgentOptions = computed(() => agents.value
+  .filter((option, index, all) => option.slug !== props.agent?.slug && all.findIndex(other => other.slug === option.slug) === index))
 
 /** A select's items; the blank item, "the provider's default", is `<AtriumSelect blank>`'s. */
 function choices(values: string[]) {
@@ -112,16 +119,24 @@ async function loadOptions(): Promise<void> {
     return
   }
 
-  const [providerList, toolList, agentList, concreteList] = await Promise.allSettled([
+  const owner = ownerOfAgent(props.agent)
+
+  const [providerList, toolList, agentList, concreteList, ownerAgentList] = await Promise.allSettled([
     client.GET('/providers').then(result => cortexData<CortexList<CortexProvider>>(result).data),
     client.GET('/tools').then(result => cortexData<CortexList<CortexTool>>(result).data),
     client.GET('/virtual-agents', { params: { query: { per_page: 100 } } }).then(result => cortexData<CortexList<CortexVirtualAgent>>(result).data),
-    client.GET('/concrete-agents').then(result => cortexData<CortexList<CortexConcreteAgent>>(result).data)
+    client.GET('/concrete-agents').then(result => cortexData<CortexList<CortexConcreteAgent>>(result).data),
+    owner
+      ? client.GET('/virtual-agents', { params: { query: { per_page: 100, ...ownerParams(owner) } } }).then(result => cortexData<CortexList<CortexVirtualAgent>>(result).data)
+      : Promise.resolve([])
   ])
 
   providers.value = providerList.status === 'fulfilled' ? providerList.value : []
   tools.value = toolList.status === 'fulfilled' ? toolList.value : []
-  agents.value = agentList.status === 'fulfilled' ? agentList.value : []
+  agents.value = [
+    ...(ownerAgentList.status === 'fulfilled' ? ownerAgentList.value : []),
+    ...(agentList.status === 'fulfilled' ? agentList.value : [])
+  ]
   concreteAgents.value = concreteList.status === 'fulfilled' ? concreteList.value : []
 }
 
@@ -159,7 +174,7 @@ async function save(): Promise<void> {
 
   const ok = await action.run(async () => {
     const result = agent
-      ? await client.PATCH('/virtual-agents/{agent}', { params: { path: { agent: agent.slug } }, body: untypedBody(payload()) })
+      ? await client.PATCH('/virtual-agents/{agent}', { params: { path: { agent: agent.slug } }, body: untypedBody({ ...payload(), ...ownerParams(ownerOfAgent(agent)) }) })
       : await client.POST('/virtual-agents', { body: untypedBody(payload()) })
 
     saved = cortexData<CortexOne<CortexVirtualAgent>>(result).data

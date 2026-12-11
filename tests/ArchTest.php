@@ -2,7 +2,22 @@
 
 declare(strict_types=1);
 
+use Illuminate\Routing\Route;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\CreateVirtualAgentTool;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\CreateVirtualAgentVersionTool;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\DeleteVirtualAgentTool;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\ListRunnableAgentsTool;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\ListVirtualAgentsTool;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\ListVirtualAgentVersionsTool;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\PublishVirtualAgentVersionTool;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\RunVirtualAgentTool;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\SearchAgentsTool;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\ShowSettingsSummaryTool;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\ShowVirtualAgentTool;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\ShowVirtualAgentVersionTool;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\UpdateVirtualAgentTool;
 use RefactorCircus\Cortex\Exceptions\CortexException;
+use RefactorCircus\Cortex\Mcp\CortexServer;
 use RefactorCircus\Cortex\Support\Tables;
 use RefactorCircus\Keystone\Actions\Action;
 use RefactorCircus\Keystone\Testing\Arch;
@@ -104,3 +119,100 @@ arch('tables are named through Tables, never as literals')
         array_values(Tables::DEFAULTS),
     ))
     ->toBeEmpty();
+
+/**
+ * The actions a request reaches: each `app(XAction::class)` in its source,
+ * by the class its `use` statements name.
+ *
+ * @param  class-string  $request
+ * @return list<string>
+ */
+function cortexActionsCalledBy(string $request): array
+{
+    $source = (string) file_get_contents((string) (new ReflectionClass($request))->getFileName());
+
+    preg_match_all('/^use ([\w\\\\]+\\\\(\w+Action));$/m', $source, $imports, PREG_SET_ORDER);
+    preg_match_all('/app\((\w+Action)::class\)/', $source, $calls);
+
+    $classes = [];
+
+    foreach ($imports as [, $class, $short]) {
+        $classes[$short] = $class;
+    }
+
+    $actions = array_map(fn (string $short): string => $classes[$short] ?? $short, $calls[1]);
+    sort($actions);
+
+    return array_values(array_unique($actions));
+}
+
+/**
+ * The request class a controller method or a tool's handle() takes first.
+ *
+ * @return class-string
+ */
+function cortexRequestOf(string $class, string $method): string
+{
+    $type = (new ReflectionMethod($class, $method))->getParameters()[0]->getType();
+
+    if (! $type instanceof ReflectionNamedType) {
+        throw new LogicException($class.'::'.$method.' takes no request.');
+    }
+
+    /** @var class-string */
+    return $type->getName();
+}
+
+it('reaches each virtual agent operation through the same action from its http controller and its mcp tool', function (): void {
+    $domain = 'RefactorCircus\Cortex\Domains\VirtualAgent\\';
+
+    // Each JSON API route of the domain and the tool that does the same.
+    $operations = [
+        'cortex.virtual-agents.index' => ListVirtualAgentsTool::class,
+        'cortex.virtual-agents.store' => CreateVirtualAgentTool::class,
+        'cortex.virtual-agents.show' => ShowVirtualAgentTool::class,
+        'cortex.virtual-agents.update' => UpdateVirtualAgentTool::class,
+        'cortex.virtual-agents.destroy' => DeleteVirtualAgentTool::class,
+        'cortex.virtual-agents.run' => RunVirtualAgentTool::class,
+        'cortex.virtual-agents.versions.index' => ListVirtualAgentVersionsTool::class,
+        'cortex.virtual-agents.versions.store' => CreateVirtualAgentVersionTool::class,
+        'cortex.virtual-agents.versions.show' => ShowVirtualAgentVersionTool::class,
+        'cortex.virtual-agents.versions.publish' => PublishVirtualAgentVersionTool::class,
+        'cortex.search.index' => SearchAgentsTool::class,
+        'cortex.runnable-agents.index' => ListRunnableAgentsTool::class,
+        'cortex.settings-summary.show' => ShowSettingsSummaryTool::class,
+    ];
+
+    // Routes with no tool: the provider list is read by Atrium alone.
+    $httpOnly = ['cortex.providers.index'];
+
+    $routes = collect(app('router')->getRoutes()->getRoutes())
+        ->filter(fn (Route $route): bool => str_starts_with($route->getControllerClass() ?? '', $domain));
+
+    $tools = array_values(array_filter(CortexServer::TOOLS, fn (string $tool): bool => str_starts_with($tool, $domain)));
+
+    expect($routes->map(fn (Route $route): string => (string) $route->getName())->sort()->values()->all())
+        ->toBe(collect([...array_keys($operations), ...$httpOnly])->sort()->values()->all())
+        ->and(collect($tools)->sort()->values()->all())->toBe(collect($operations)->sort()->values()->all());
+
+    foreach ($routes as $route) {
+        $name = (string) $route->getName();
+
+        if (in_array($name, $httpOnly, true)) {
+            continue;
+        }
+
+        $controller = (string) $route->getControllerClass();
+        $method = $route->getActionMethod();
+
+        // The controller hands the request on and calls no action itself.
+        expect((string) file_get_contents((string) (new ReflectionClass($controller))->getFileName()))
+            ->not->toContain('\\Actions\\');
+
+        $http = cortexActionsCalledBy(cortexRequestOf($controller, $method));
+        $mcp = cortexActionsCalledBy(cortexRequestOf($operations[$name], 'handle'));
+
+        expect($http)->not->toBeEmpty($name.' reaches no action')
+            ->and($mcp)->toBe($http, $name.' and '.$operations[$name].' reach different actions');
+    }
+});

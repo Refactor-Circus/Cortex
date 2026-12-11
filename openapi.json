@@ -2,7 +2,7 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Cortex API",
-        "version": "3.0.0",
+        "version": "3.1.0",
         "description": "The Cortex JSON API: virtual and concrete agents, tools, MCP servers, redirect domains and the agent directory. Paths are relative to the `cortex.routes.prefix` of the host application."
     },
     "servers": [
@@ -25,6 +25,31 @@
                         "schema": {
                             "type": "string",
                             "maxLength": 255
+                        }
+                    },
+                    {
+                        "name": "all_owners",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "owner_type",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 64
+                        }
+                    },
+                    {
+                        "name": "owner_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
                         }
                     }
                 ],
@@ -990,7 +1015,7 @@
                                 "string",
                                 "null"
                             ],
-                            "maxLength": 255
+                            "maxLength": 64
                         }
                     },
                     {
@@ -1001,17 +1026,28 @@
                                 "string",
                                 "null"
                             ],
-                            "maxLength": 255
+                            "maxLength": 128
                         }
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "",
+                        "description": "Array of `RedirectDomainResource`",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "string"
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/RedirectDomainResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
                                 }
                             }
                         }
@@ -1043,12 +1079,20 @@
                     }
                 },
                 "responses": {
-                    "200": {
-                        "description": "",
+                    "201": {
+                        "description": "`RedirectDomainResource`",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "string"
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/RedirectDomainResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
                                 }
                             }
                         }
@@ -1102,6 +1146,33 @@
                 "operationId": "cortex.runnable-agents.index",
                 "tags": [
                     "RunnableAgent"
+                ],
+                "parameters": [
+                    {
+                        "name": "all_owners",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "owner_type",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 64
+                        }
+                    },
+                    {
+                        "name": "owner_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
                 ],
                 "responses": {
                     "200": {
@@ -1492,6 +1563,31 @@
                             ],
                             "minimum": 1
                         }
+                    },
+                    {
+                        "name": "all_owners",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "owner_type",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 64
+                        }
+                    },
+                    {
+                        "name": "owner_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 ],
                 "responses": {
@@ -1584,9 +1680,30 @@
                         "name": "agent",
                         "in": "path",
                         "required": true,
-                        "description": "The agent slug",
                         "schema": {
                             "type": "string"
+                        }
+                    },
+                    {
+                        "name": "owner_type",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 64
+                        }
+                    },
+                    {
+                        "name": "owner_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 128
                         }
                     }
                 ],
@@ -1608,9 +1725,6 @@
                                 }
                             }
                         }
-                    },
-                    "404": {
-                        "$ref": "#/components/responses/ModelNotFoundException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -1633,21 +1747,11 @@
                         "name": "agent",
                         "in": "path",
                         "required": true,
-                        "description": "The agent slug",
                         "schema": {
                             "type": "string"
                         }
                     }
                 ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/UpdateVirtualAgentRequest"
-                            }
-                        }
-                    }
-                },
                 "responses": {
                     "200": {
                         "description": "`VirtualAgentResource`",
@@ -1666,9 +1770,6 @@
                                 }
                             }
                         }
-                    },
-                    "404": {
-                        "$ref": "#/components/responses/ModelNotFoundException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -1691,18 +1792,36 @@
                         "name": "agent",
                         "in": "path",
                         "required": true,
-                        "description": "The agent slug",
                         "schema": {
                             "type": "string"
+                        }
+                    },
+                    {
+                        "name": "owner_type",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 64
+                        }
+                    },
+                    {
+                        "name": "owner_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 128
                         }
                     }
                 ],
                 "responses": {
                     "204": {
                         "description": "No content"
-                    },
-                    "404": {
-                        "$ref": "#/components/responses/ModelNotFoundException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -1727,7 +1846,6 @@
                         "name": "agent",
                         "in": "path",
                         "required": true,
-                        "description": "The agent slug",
                         "schema": {
                             "type": "string"
                         }
@@ -1762,9 +1880,6 @@
                             }
                         }
                     },
-                    "404": {
-                        "$ref": "#/components/responses/ModelNotFoundException"
-                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -1788,9 +1903,30 @@
                         "name": "agent",
                         "in": "path",
                         "required": true,
-                        "description": "The agent slug",
                         "schema": {
                             "type": "string"
+                        }
+                    },
+                    {
+                        "name": "owner_type",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 64
+                        }
+                    },
+                    {
+                        "name": "owner_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 128
                         }
                     },
                     {
@@ -1839,9 +1975,6 @@
                             }
                         }
                     },
-                    "404": {
-                        "$ref": "#/components/responses/ModelNotFoundException"
-                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -1863,7 +1996,6 @@
                         "name": "agent",
                         "in": "path",
                         "required": true,
-                        "description": "The agent slug",
                         "schema": {
                             "type": "string"
                         }
@@ -1898,9 +2030,6 @@
                             }
                         }
                     },
-                    "404": {
-                        "$ref": "#/components/responses/ModelNotFoundException"
-                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
@@ -1924,7 +2053,6 @@
                         "name": "agent",
                         "in": "path",
                         "required": true,
-                        "description": "The agent slug",
                         "schema": {
                             "type": "string"
                         }
@@ -1934,7 +2062,29 @@
                         "in": "path",
                         "required": true,
                         "schema": {
-                            "type": "integer"
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "owner_type",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 64
+                        }
+                    },
+                    {
+                        "name": "owner_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 128
                         }
                     }
                 ],
@@ -1956,9 +2106,6 @@
                                 }
                             }
                         }
-                    },
-                    "404": {
-                        "$ref": "#/components/responses/ModelNotFoundException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -1983,7 +2130,6 @@
                         "name": "agent",
                         "in": "path",
                         "required": true,
-                        "description": "The agent slug",
                         "schema": {
                             "type": "string"
                         }
@@ -1993,10 +2139,19 @@
                         "in": "path",
                         "required": true,
                         "schema": {
-                            "type": "integer"
+                            "type": "string"
                         }
                     }
                 ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PublishVirtualAgentVersionRequest"
+                            }
+                        }
+                    }
+                },
                 "responses": {
                     "200": {
                         "description": "`VirtualAgentResource`",
@@ -2015,9 +2170,6 @@
                                 }
                             }
                         }
-                    },
-                    "404": {
-                        "$ref": "#/components/responses/ModelNotFoundException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -2045,6 +2197,18 @@
                     },
                     "name": {
                         "type": "string"
+                    },
+                    "owner_type": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "owner_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -2273,6 +2437,70 @@
                 "additionalProperties": {},
                 "title": "McpServerResource"
             },
+            "PublishVirtualAgentVersionRequest": {
+                "type": "object",
+                "properties": {
+                    "owner_type": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 64
+                    },
+                    "owner_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 128
+                    }
+                },
+                "title": "PublishVirtualAgentVersionRequest"
+            },
+            "RedirectDomainResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "domain": {
+                        "type": "string"
+                    },
+                    "owner_type": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "owner_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "domain",
+                    "owner_type",
+                    "owner_id",
+                    "created_at",
+                    "updated_at"
+                ],
+                "title": "RedirectDomainResource"
+            },
             "RunConcreteAgentRequest": {
                 "type": "object",
                 "properties": {
@@ -2288,6 +2516,20 @@
             "RunVirtualAgentRequest": {
                 "type": "object",
                 "properties": {
+                    "owner_type": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 64
+                    },
+                    "owner_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 128
+                    },
                     "input": {
                         "type": "string"
                     }
@@ -2314,6 +2556,9 @@
                     },
                     "cache_enabled": {
                         "type": "string"
+                    },
+                    "can_list_all_owners": {
+                        "type": "string"
                     }
                 },
                 "required": [
@@ -2321,7 +2566,8 @@
                     "tool_count",
                     "agent_count",
                     "server_count",
-                    "cache_enabled"
+                    "cache_enabled",
+                    "can_list_all_owners"
                 ],
                 "title": "SettingsSummaryResource"
             },
@@ -2363,14 +2609,14 @@
                             "string",
                             "null"
                         ],
-                        "maxLength": 255
+                        "maxLength": 64
                     },
                     "owner_id": {
                         "type": [
                             "string",
                             "null"
                         ],
-                        "maxLength": 255
+                        "maxLength": 128
                     },
                     "domain": {
                         "type": "string",
@@ -2399,7 +2645,22 @@
             },
             "StoreVirtualAgentRequest": {
                 "type": "object",
+                "description": "Creates an unowned agent, or one of the owner named by `owner_type` and\n`owner_id` in the body (`createOwned` on the owner, D-014); its slug is\nunique within that owner.",
                 "properties": {
+                    "owner_type": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 64
+                    },
+                    "owner_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 128
+                    },
                     "name": {
                         "type": "string",
                         "maxLength": 255
@@ -2503,6 +2764,20 @@
             "StoreVirtualAgentVersionRequest": {
                 "type": "object",
                 "properties": {
+                    "owner_type": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 64
+                    },
+                    "owner_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 128
+                    },
                     "content": {
                         "type": "string"
                     },
@@ -2602,100 +2877,6 @@
                 ],
                 "title": "ToolResource"
             },
-            "UpdateVirtualAgentRequest": {
-                "type": "object",
-                "properties": {
-                    "name": {
-                        "type": "string",
-                        "maxLength": 255
-                    },
-                    "description": {
-                        "type": [
-                            "string",
-                            "null"
-                        ]
-                    },
-                    "instructions": {
-                        "type": "string"
-                    },
-                    "provider": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "maxLength": 255
-                    },
-                    "model": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "maxLength": 255
-                    },
-                    "settings": {
-                        "type": "object",
-                        "properties": {
-                            "temperature": {
-                                "type": "number",
-                                "minimum": 0,
-                                "maximum": 2
-                            },
-                            "max_steps": {
-                                "type": "integer",
-                                "minimum": 1
-                            },
-                            "max_tokens": {
-                                "type": "integer",
-                                "minimum": 1
-                            },
-                            "top_p": {
-                                "type": "number",
-                                "minimum": 0,
-                                "maximum": 1
-                            }
-                        }
-                    },
-                    "tools": {
-                        "type": "array",
-                        "items": {
-                            "type": "string",
-                            "enum": [
-                                "lookup-order",
-                                "refund-order",
-                                "search-knowledge-base",
-                                "create-ticket",
-                                "check-inventory",
-                                "current-time",
-                                "keen__list-audit-entries-tool",
-                                "keen__show-audit-entry-tool",
-                                "keen__record-audit-event-tool",
-                                "keen__list-audited-packages-tool"
-                            ]
-                        }
-                    },
-                    "sub_agents": {
-                        "type": "array",
-                        "items": {
-                            "type": "string"
-                        },
-                        "uniqueItems": true
-                    },
-                    "concrete_sub_agents": {
-                        "type": "array",
-                        "items": {
-                            "type": "string",
-                            "enum": [
-                                "support-triage",
-                                "refund-agent",
-                                "catalog-agent",
-                                "summarizer"
-                            ]
-                        },
-                        "uniqueItems": true
-                    }
-                },
-                "title": "UpdateVirtualAgentRequest"
-            },
             "VirtualAgentResource": {
                 "type": "object",
                 "properties": {
@@ -2704,6 +2885,18 @@
                     },
                     "slug": {
                         "type": "string"
+                    },
+                    "owner_type": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "owner_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
                     },
                     "description": {
                         "type": [
@@ -2774,6 +2967,8 @@
                 "required": [
                     "name",
                     "slug",
+                    "owner_type",
+                    "owner_id",
                     "description",
                     "provider",
                     "model",
@@ -2861,25 +3056,6 @@
             },
             "AuthorizationException": {
                 "description": "Authorization error",
-                "content": {
-                    "application/json": {
-                        "schema": {
-                            "type": "object",
-                            "properties": {
-                                "message": {
-                                    "type": "string",
-                                    "description": "Error overview."
-                                }
-                            },
-                            "required": [
-                                "message"
-                            ]
-                        }
-                    }
-                }
-            },
-            "ModelNotFoundException": {
-                "description": "Not found",
                 "content": {
                     "application/json": {
                         "schema": {

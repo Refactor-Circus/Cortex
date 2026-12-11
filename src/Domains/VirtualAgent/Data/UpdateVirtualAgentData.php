@@ -7,6 +7,7 @@ namespace RefactorCircus\Cortex\Domains\VirtualAgent\Data;
 use Illuminate\Validation\Rule;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Services\AgentRegistry;
 use RefactorCircus\Cortex\Domains\Tool\Services\ToolRegistry;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Support\SubAgentSlugsExist;
 use RefactorCircus\Keystone\Data\Data;
 use RefactorCircus\Keystone\Data\Missing;
@@ -14,6 +15,13 @@ use RefactorCircus\Keystone\Data\Missing;
 /**
  * Input for UpdateVirtualAgentAction: the fields to change. Fields left out
  * are kept; the tool and sub-agent lists given replace the current ones.
+ *
+ * The agent's owner never changes here (`owner_type` and `owner_id` only
+ * name the agent to update). Validate against the agent (`rules($agent)`):
+ * its sub-agents resolve within its owner first, then among unowned agents;
+ * an unowned agent may name unowned agents only (D-017); and an owner's
+ * agent may not name a slug the owner owns while one of the owner's agents
+ * still uses the unowned agent of that slug (shadowing, AC 11).
  */
 final readonly class UpdateVirtualAgentData extends Data
 {
@@ -38,8 +46,10 @@ final readonly class UpdateVirtualAgentData extends Data
     /**
      * @return array<string, array<int, mixed>>
      */
-    public static function rules(): array
+    public static function rules(?VirtualAgentModel $agent = null): array
     {
+        $ownerKey = $agent === null ? '' : $agent->owner_key;
+
         return [
             'name' => ['sometimes', 'string', 'max:255'],
             'description' => ['sometimes', 'nullable', 'string'],
@@ -54,7 +64,7 @@ final readonly class UpdateVirtualAgentData extends Data
             'tools' => ['sometimes', 'array'],
             'tools.*' => ['string', Rule::in(app(ToolRegistry::class)->names())],
             'sub_agents' => ['sometimes', 'array'],
-            'sub_agents.*' => ['string', 'distinct', new SubAgentSlugsExist],
+            'sub_agents.*' => ['string', 'distinct', new SubAgentSlugsExist($ownerKey), SubAgentSlugsExist::notShadowed($ownerKey)],
             'concrete_sub_agents' => ['sometimes', 'array'],
             'concrete_sub_agents.*' => ['string', 'distinct', Rule::in(app(AgentRegistry::class)->names())],
         ];

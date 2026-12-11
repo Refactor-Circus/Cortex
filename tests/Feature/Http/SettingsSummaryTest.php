@@ -29,6 +29,9 @@ it('answers the settings summary', function () {
             'agent_count' => count(app(AgentRegistry::class)->names()),
             'server_count' => count(app(McpServerRegistry::class)->names()),
             'cache_enabled' => false,
+            // The host's Gate grants every signed-in user every Cortex
+            // ability, the global cortex.virtual-agents.view among them.
+            'can_list_all_owners' => true,
         ]]);
 });
 
@@ -39,7 +42,8 @@ it('answers typed fields', function () {
         ->and($response->json('data.tool_count'))->toBeInt()
         ->and($response->json('data.agent_count'))->toBeInt()
         ->and($response->json('data.server_count'))->toBeInt()
-        ->and($response->json('data.cache_enabled'))->toBeBool();
+        ->and($response->json('data.cache_enabled'))->toBeBool()
+        ->and($response->json('data.can_list_all_owners'))->toBeBool();
 });
 
 it('answers an empty provider list when none are configured', function () {

@@ -137,7 +137,7 @@ The JSON API, the web MCP transport, authorization and auditing are on by defaul
 
 With authorization on, every API endpoint and MCP tool that touches a model checks it through the Gate, using the policies in `cortex.policies`. It checks as the signed-in user, or as a guest when nobody is signed in. Listing or creating checks `viewAny` or `create` against the model class. Reading, changing, deleting, publishing or running checks `view`, `update`, `delete`, `publish` or `run` against the record.
 
-Cortex records have no owner, so the bundled policies ask a named ability for each check, globally, through the suite's permissions (Keystone's `Permissions`): `view` asks `cortex.virtual-agents.view`, `run` asks `cortex.virtual-agents.run`, and so on (see [Permissions](#permissions)). A role store such as Guardian answers them; without one your Gate does, so an ability you never define is refused. Guests are refused. Redirect domains are asked in their owner's scope when they have one, and a user who may update the owner may also manage its domains (see [who may manage an owner's domains](#who-may-manage-an-owners-domains)). Version policies defer to their virtual agent or override through the Gate: reading a version needs `view` on it, adding or publishing one needs `update`. Point a model at your own policy class in `cortex.policies` to decide differently.
+For a record without an owner, the bundled policies ask a named ability for each check, globally, through the suite's permissions (Keystone's `Permissions`): `view` asks `cortex.virtual-agents.view`, `run` asks `cortex.virtual-agents.run`, and so on (see [Permissions](#permissions)). A role store such as Guardian answers them; without one your Gate does, so an ability you never define is refused. Guests are refused. Virtual agents and redirect domains may belong to an owner; those follow the hybrid rule, asked in the owner's scope or of the owner's own policy (see [Owned virtual agents](#owned-virtual-agents) and [who may manage an owner's domains](#who-may-manage-an-owners-domains)). Version policies defer to their virtual agent or override through the Gate: reading a version needs `view` on it, adding or publishing one needs `update`. Point a model at your own policy class in `cortex.policies` to decide differently.
 
 Changing a concrete MCP server's tool list checks its own ability, `updateTools`, which asks `cortex.servers.manage-tools`. Read [who may change a server's tools](#who-may-change-a-servers-tools) before granting it.
 
@@ -147,11 +147,11 @@ Cortex declares these abilities in Keystone's ability registry when it boots, so
 
 | Ability | Allows | Granted to |
 | --- | --- | --- |
-| `cortex.virtual-agents.view` | View virtual agents and their prompt versions; the provider list | admin, member |
-| `cortex.virtual-agents.create` | Create virtual agents | admin |
-| `cortex.virtual-agents.update` | Edit virtual agents, and add and publish their prompt versions | admin |
-| `cortex.virtual-agents.delete` | Delete virtual agents | admin |
-| `cortex.virtual-agents.run` | Run virtual agents (calls their provider and tools) | admin |
+| `cortex.virtual-agents.view` | View virtual agents and their prompt versions; the provider list; globally, list every owner's agents (`all_owners`) | admin, member |
+| `cortex.virtual-agents.create` | Create virtual agents (in the owner's scope for an owner's) | admin |
+| `cortex.virtual-agents.update` | Edit virtual agents, and add and publish their prompt versions (in the owner's scope for an owner's) | admin |
+| `cortex.virtual-agents.delete` | Delete virtual agents (in the owner's scope for an owner's) | admin |
+| `cortex.virtual-agents.run` | Run virtual agents, which calls their provider and tools (in the owner's scope for an owner's) | admin |
 | `cortex.concrete-agents.view` | View concrete agents, their overrides and prompt versions | admin, member |
 | `cortex.concrete-agents.update` | Override a concrete agent's prompt and toolset, and add and publish its prompt versions | admin |
 | `cortex.concrete-agents.delete` | Remove a concrete agent's override | admin |
@@ -168,6 +168,8 @@ Cortex declares these abilities in Keystone's ability registry when it boots, so
 | `cortex.redirect-domains.delete` | Remove redirect domains (in the owner's scope for an owner's) | nobody |
 | `cortex.settings.view` | Read the settings summary (`GET /cortex/settings-summary`, `show-settings-summary-tool`) | admin |
 | `cortex.audit.view` | Read Cortex's whole audit history (`GET /cortex/history` without a subject); one record's history needs `view` on it | admin |
+
+A virtual-agent ability granted globally counts for every owner's agents as well. The default `member` role holds `cortex.virtual-agents.view` globally, so its users may view every owner's agents and list them with `all_owners`; where owners' agents must stay private to them, grant it in each owner's scope instead.
 
 Without a role store, grant them on your Gate, for instance to everyone you let into Cortex:
 
@@ -315,7 +317,7 @@ Everything is available over the REST API (prefix `cortex` by default):
 
 | Method | URI | Purpose |
 | --- | --- | --- |
-| GET/POST | `/cortex/virtual-agents` | List / create virtual agents (create stores the prompt as version 1, published) |
+| GET/POST | `/cortex/virtual-agents` | List / create virtual agents (create stores the prompt as version 1, published); every virtual agent route takes an owner pair, see [Owned virtual agents](#owned-virtual-agents) |
 | GET/PATCH/DELETE | `/cortex/virtual-agents/{slug}` | Show / update / delete |
 | POST | `/cortex/virtual-agents/{slug}/run` | Run with `{"input": "..."}` — returns `{text, usage}` |
 | GET/POST | `/cortex/virtual-agents/{slug}/versions` | List / create immutable prompt versions |
@@ -368,7 +370,7 @@ Three reads serve a UI's search box, run form and settings panel. Each has an MC
 
 - **Search:** `GET /cortex/search?q=triage` (route `cortex.search.index`, MCP tool `search-agents-tool`). `q` is required, at most 255 characters. It answers up to 5 virtual agents whose name or slug contains `q` (`%` and `_` match themselves), ordered by name, then up to 5 registered concrete agents whose name contains it, case-insensitively, ordered by name. The caller needs `viewAny` on `VirtualAgentModel` or on `ConcreteAgentOverrideModel`; each half is searched only under its own `viewAny`, and each result is kept only when the caller may `view` it.
 - **Runnable agents:** `GET /cortex/runnable-agents` (route `cortex.runnable-agents.index`, MCP tool `list-runnable-agents-tool`). Every virtual agent, then every registered concrete agent, each ordered by name, kept only when the caller may `run` it. Unpaginated. The caller needs `viewAny` on either agent model.
-- **Settings summary:** `GET /cortex/settings-summary` (route `cortex.settings-summary.show`, MCP tool `show-settings-summary-tool`). It answers the providers curated in `cortex.providers` (`[]` when none are) and the counts of registered tools, concrete agents and MCP servers, and says whether the [publication cache](#publication-cache) is on. It needs the `cortex.settings.view` ability.
+- **Settings summary:** `GET /cortex/settings-summary` (route `cortex.settings-summary.show`, MCP tool `show-settings-summary-tool`). It answers the providers curated in `cortex.providers` (`[]` when none are) and the counts of registered tools, concrete agents and MCP servers, and says whether the [publication cache](#publication-cache) is on. `can_list_all_owners` says whether the caller may list every owner's virtual agents with `all_owners`. It needs the `cortex.settings.view` ability.
 
 Search and runnable agents answer the same item shape, where `key` is a virtual agent's slug or a concrete agent's registered name, the name that `virtual-agents.run` or `concrete-agents.run` takes:
 
@@ -385,13 +387,16 @@ Search and runnable agents answer the same item shape, where `key` is a virtual 
     "tool_count": 4,
     "agent_count": 1,
     "server_count": 2,
-    "cache_enabled": true
+    "cache_enabled": true,
+    "can_list_all_owners": false
 }}
 ```
 
+Search and runnable agents take the same owner pair or `all_owners` as the virtual agent list (see [Owned virtual agents](#owned-virtual-agents)); an owned virtual agent's item adds its `owner_type` and `owner_id`.
+
 ### OpenAPI
 
-`openapi.json`, at the package root, describes every `cortex.*` route: its method, its path relative to `cortex.routes.prefix` (the document's server is `/cortex`) and the request and response shapes Scramble infers. Its `info.version` is `3.0.0`. `GET /history` in it is the route Keen serves for Cortex. It is exported from the package's workbench, so it describes Cortex's routes with the default prefix, whatever your application adds.
+`openapi.json`, at the package root, describes every `cortex.*` route: its method, its path relative to `cortex.routes.prefix` (the document's server is `/cortex`) and the request and response shapes Scramble infers. Its `info.version` is `3.1.0`. `GET /history` in it is the route Keen serves for Cortex. It is exported from the package's workbench, so it describes Cortex's routes with the default prefix, whatever your application adds.
 
 Maintainers regenerate it with `composer openapi:export` after changing a route; a test fails while the committed file is stale. `dedoc/scramble` is a dev dependency of Cortex only, so your application does not install it.
 
@@ -430,6 +435,20 @@ Cortex::concreteAgent('triage')->prompt('...');
 ```
 
 Providers, models, and settings fall back to your app's `config/ai.php` defaults when not set on a virtual agent.
+
+## Owned virtual agents
+
+A virtual agent may belong to an owner, any model of your application (a workspace, an organization, a user), so each owner keeps its own agents. An owner's agents are apart from every other owner's and from the unowned ones in listing, lookup, slug uniqueness and authorization: two workspaces may each have a `reviewer`. Calls that name no owner work on unowned agents, as before.
+
+- **Naming the owner.** The API and the MCP tools take the owner as `owner_type` (its morph alias, or its model class name when it has none; at most 64 characters, no `:`) and `owner_id` (its key; at most 128 characters). `POST /cortex/virtual-agents` with the pair creates the agent for that owner. Every route and tool that takes a slug takes the pair as a lookup key, in the query for `GET` and `DELETE` and in the body or the query for `POST` and `PATCH`; without it the slug resolves among unowned agents. An agent's owner never changes. A half-named pair answers 422; an owner the caller may not reach, or that does not exist, 403.
+- **Listing.** `GET /cortex/virtual-agents`, `/cortex/search` and `/cortex/runnable-agents` with the pair answer that owner's agents (search and runnable agents add the concrete agents as before); without it, the unowned ones. The boolean `all_owners` (`all_owners=true`) lists every owner's agents and the unowned ones for callers holding the global `cortex.virtual-agents.view` ability, and the settings summary's `can_list_all_owners` says whether the caller does. Lists order by `slug`, then by owner.
+- **Who may.** Owned agents follow the hybrid rule: the `cortex.virtual-agents.*` ability in the owner's scope, or `view` (to list, view and run) or `update` (to create, update, delete and publish) on the owner by its own policy. A global grant counts for every owner. The Gate is asked the owner-aware abilities `viewAnyOwned`, `createOwned`, `viewOwned`, `runOwned`, `updateOwned`, `deleteOwned` and `publishOwned`, so a policy of yours without them refuses every owned agent.
+- **Sub-agents.** An owned agent may use its owner's agents, unowned agents and concrete agents, resolved within the owner first; an unowned agent may use only unowned and concrete ones.
+- **From code.** Pass the owner to the facade: `Cortex::runVirtualAgent('reviewer', $input, owner: $workspace)` or `Cortex::virtualAgent('reviewer', owner: $workspace)`.
+- **Atrium.** The virtual-agent screens show and filter by owner, and search and the run picker list owned agents for callers allowed to see them. Atrium creates unowned agents only.
+- **Owner deletion.** Nothing cascades: run `php artisan cortex:virtual-agents:orphans` when an owner is deleted to list, `--delete` or reassign (`--reassign-type=`, `--reassign-id=`) its agents, and never reuse a deleted owner's id.
+
+**Full guide:** [Policies](docs/policies.md#owned-virtual-agents). It covers the rule per operation, writes that bypass the model, morph map changes and the orphans command.
 
 ## Providers
 
@@ -597,6 +616,8 @@ Cortex keeps no audit log of its own: it requires refactor-circus/keen and recor
 - **Agent runs.** Each run writes one `virtual_agent.ran` entry, about the virtual agent, or one `concrete_agent.ran` entry. The context holds the run's `invocation_id`, the `provider` and `model` of a virtual agent's run (`null` when the response lacks them) or the registered `agent` of a concrete one, and the token usage as flat `prompt_tokens` and `completion_tokens`, plus `cache_read_tokens` and `reasoning_tokens` when the provider reports them. A failed run writes no entry.
 - **Agent tool calls.** Each agent call to a tool registered with Cortex writes one `agent_tool_call.recorded` entry, with surface `cortex`. The context holds the `tool` (its registered name), the owning `package` (null for a tool of your own), the run's `invocation_id`, the call's `tool_invocation_id`, the `agent` class, `failed`, the exception class as `error` (failures only), `duration_ms` and `argument_keys`, the sorted argument names. Calls to tools Cortex does not hold are not recorded.
 
+- **Owned virtual agents.** Every entry about a virtual agent (its runs and its changes) carries `owner_type` and `owner_id` as top-level context keys, null for an unowned agent, and Keen labels an owned agent `{slug} ({owner_type}:{owner_id})`, such as `reviewer (workspace:12)`.
+
 No entry holds an agent's input, its response text or tool argument values.
 
 If Keen cannot write an entry (its tables are missing, its database is down), the failure is reported through Laravel's `report()` and the run or tool call completes as if nothing happened; that entry is lost. Run Keen's migrations before the first agent run.
@@ -610,7 +631,7 @@ Cortex's history is served by Keen, not by Cortex:
 - `GET /cortex/history` (route `cortex.history.index`), under Cortex's `routes.prefix` and behind its `routes.middleware`;
 - Keen's history tool for `cortex`, which Keen adds to `CortexServer` and which tool search finds beside Cortex's own tools.
 
-Both answer Cortex's entries, newest first, with Keen's filters (see Keen's README, "Package history"). With `cortex.audit.enabled` off the route answers 404 and the tool is not offered. Cortex decides who may read it with `Keen::authorizeHistory('cortex', ...)`: guests are refused; with `cortex.authorization.enabled` off every signed-in user may read it; otherwise the whole history needs `cortex.audit.view`, and one record's history needs `view` on the record, or `viewAny` on its class once it is gone.
+Both answer Cortex's entries, newest first, with Keen's filters (see Keen's README, "Package history"). With `cortex.audit.enabled` off the route answers 404 and the tool is not offered. Cortex decides who may read it with `Keen::authorizeHistory('cortex', ...)`: guests are refused; with `cortex.authorization.enabled` off every signed-in user may read it; otherwise the whole history needs `cortex.audit.view`, and one record's history needs `view` on the record (`viewOwned` for an owned virtual agent), or `viewAny` on its class once it is gone. The history of a virtual agent that is gone, or whose owner is gone, needs `cortex.audit.view`.
 
 ## Events
 
@@ -632,6 +653,16 @@ TriageAgent::fake(['Canned triage.']);
 
 DbAgent::assertPrompted(fn ($prompt) => str_contains($prompt->prompt, 'tickets'));
 ```
+
+## Upgrading to 3.1
+
+Cortex 3.1 adds a migration and changes the publication cache keys. In short (the full steps are in [UPGRADE.md](UPGRADE.md)):
+
+1. **Run the migration, then deploy:** `php artisan migrate` (publish or copy `2026_12_11_000001_add_owner_to_cortex_virtual_agents.php` first) before the new code serves requests. Existing agents stay unowned.
+2. **A cold publication cache once:** virtual agent cache keys now include the owner, so each published prompt is read from the database once after the deploy.
+3. **No old processes once owned agents exist:** code before 3.1 resolves slugs without the owner and uses other cache keys. Restart queue workers and Octane with the deploy, and create owned agents only when no old process is left.
+4. **MySQL:** the (`owner_key`, `slug`) unique index takes up to 2,040 bytes in utf8mb4, so the table needs the `DYNAMIC` (the default since MySQL 5.7.9) or `COMPRESSED` row format.
+5. **Host policies** for `VirtualAgentModel` need the owner-aware `*Owned` abilities to allow owned agents, and middleware reading `$request->route('agent')` now gets the slug string.
 
 ## Changelog
 

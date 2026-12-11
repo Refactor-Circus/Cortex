@@ -18,6 +18,6 @@ final class ShowSettingsSummaryMcpRequest extends Request
 
     protected function handle(array $validated): ResponseFactory
     {
-        return (new SettingsSummaryResource(app(ShowSettingsSummaryAction::class)->execute()))->toStructuredResponse();
+        return (new SettingsSummaryResource(app(ShowSettingsSummaryAction::class)->execute($this->user())))->toStructuredResponse();
     }
 }

@@ -27,6 +27,8 @@ type Schemas = components['schemas']
 export const virtualAgent = {
   name: 'Triage',
   slug: 'triage',
+  owner_type: null,
+  owner_id: null,
   description: 'Sorts incoming tickets',
   instructions: 'You sort tickets.',
   published_version: 2,
@@ -38,6 +40,14 @@ export const virtualAgent = {
   concrete_sub_agents: [],
   created_at: '2026-11-01T10:00:00+00:00',
   updated_at: '2026-11-02T10:00:00+00:00'
+} satisfies Schemas['VirtualAgentResource']
+
+/** `virtualAgent`'s slug under the owner `workspace:12`. */
+export const ownedAgent = {
+  ...virtualAgent,
+  name: 'Workspace triage',
+  owner_type: 'workspace',
+  owner_id: '12'
 } satisfies Schemas['VirtualAgentResource']
 
 export const versions = [
@@ -101,12 +111,19 @@ export const settingsSummary = {
   tool_count: 9,
   agent_count: 4,
   server_count: 1,
-  cache_enabled: true
+  cache_enabled: true,
+  can_list_all_owners: false
 } satisfies CortexSettingsSummary
 
 export const runnableAgents = [
   { type: 'virtual_agent', key: 'triage', name: 'Triage' },
   { type: 'concrete_agent', key: 'support-triage', name: 'support-triage' }
+] satisfies Schemas['AgentReferenceResource'][]
+
+/** The runnable agents with `triage` also under the owner `workspace:12`. */
+export const ownedRunnableAgents = [
+  { type: 'virtual_agent', key: 'triage', name: 'Triage', owner_type: 'workspace', owner_id: '12' },
+  ...runnableAgents
 ] satisfies Schemas['AgentReferenceResource'][]
 
 /** The `atrium.screens.show` answer for a Cortex screen with no extensions. */

@@ -16,7 +16,10 @@ use RefactorCircus\Keystone\Contracts\ActionFinishedEvent;
 /**
  * A virtual agent ran and responded. Keen records it as `virtual_agent.ran`,
  * about the agent, with a fixed list of context keys: never the input or the
- * response text.
+ * response text. The agent's `owner_type` and `owner_id` join them at the top
+ * level from Cortex's context hook, as on every entry about a virtual agent
+ * (`CortexServiceProvider::registerAuditContext()`), and an owned agent is
+ * labelled `{slug} ({owner_type}:{owner_id})`.
  */
 final class VirtualAgentRanActionEvent implements ActionFinishedEvent, Auditable
 {

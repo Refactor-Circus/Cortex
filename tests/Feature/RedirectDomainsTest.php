@@ -16,7 +16,7 @@ use RefactorCircus\Cortex\Domains\RedirectDomain\Mcp\Tools\DeleteRedirectDomainT
 use RefactorCircus\Cortex\Domains\RedirectDomain\Mcp\Tools\ListRedirectDomainsTool;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Models\RedirectDomainModel;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Services\RedirectDomains;
-use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
+use Workbench\App\Models\Organization;
 
 /**
  * Register an MCP client the way a client does, returning the response.
@@ -72,7 +72,7 @@ it('accepts redirect uris on stored domains', function (): void {
 });
 
 it('accepts domains owned by anyone', function (): void {
-    $owner = VirtualAgentModel::factory()->create();
+    $owner = Organization::query()->create(['name' => 'Acme', 'slug' => 'acme']);
 
     app(CreateRedirectDomainAction::class)->execute(new CreateRedirectDomainData(domain: 'https://chatgpt.com'), $owner);
 
@@ -106,7 +106,7 @@ it('ignores stored domains when switched off', function (): void {
 
 it('adds a domain once per owner and fires its action events', function (): void {
     Event::fake([RedirectDomainCreatedActionEvent::class, RedirectDomainDeletedActionEvent::class]);
-    $owner = VirtualAgentModel::factory()->create();
+    $owner = Organization::query()->create(['name' => 'Acme', 'slug' => 'acme']);
 
     $first = app(CreateRedirectDomainAction::class)->execute(new CreateRedirectDomainData(domain: 'claude.ai'), $owner);
     $again = app(CreateRedirectDomainAction::class)->execute(new CreateRedirectDomainData(domain: 'https://claude.ai/'), $owner);
@@ -125,7 +125,7 @@ it('adds a domain once per owner and fires its action events', function (): void
 });
 
 it('manages domains over the json api', function (): void {
-    $owner = VirtualAgentModel::factory()->create();
+    $owner = Organization::query()->create(['name' => 'Acme', 'slug' => 'acme']);
 
     $id = $this->postJson(route('cortex.redirect-domains.store'), ['domain' => 'https://claude.ai/callback'])
         ->assertCreated()
@@ -158,11 +158,14 @@ it('refuses invalid domains and unknown owners over the json api', function (): 
         ->assertUnprocessable()
         ->assertJsonValidationErrors('domain');
 
+    // An owner type that names no model is invalid input; a missing owner
+    // is refused as one the caller may not manage (the shared owner layer).
     $this->postJson(route('cortex.redirect-domains.store'), ['domain' => 'claude.ai', 'owner_type' => 'Nope\\Missing', 'owner_id' => '1'])
-        ->assertNotFound();
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('owner_type');
 
-    $this->postJson(route('cortex.redirect-domains.store'), ['domain' => 'claude.ai', 'owner_type' => VirtualAgentModel::class, 'owner_id' => 'missing'])
-        ->assertNotFound();
+    $this->postJson(route('cortex.redirect-domains.store'), ['domain' => 'claude.ai', 'owner_type' => Organization::class, 'owner_id' => 'missing'])
+        ->assertForbidden();
 });
 
 it('lists domains over mcp with parity to the http payload', function (): void {
@@ -176,7 +179,7 @@ it('lists domains over mcp with parity to the http payload', function (): void {
 });
 
 it('creates and deletes domains over mcp with parity to the http payload', function (): void {
-    $owner = VirtualAgentModel::factory()->create();
+    $owner = Organization::query()->create(['name' => 'Acme', 'slug' => 'acme']);
 
     // Owned domains need a signed-in user who may update the owner.
     $this->actingAs(new GenericUser(['id' => 1]));

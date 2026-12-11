@@ -11,21 +11,32 @@ use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Resources\VirtualAgentResource;
 use RefactorCircus\Cortex\Mcp\Request;
 
+/**
+ * Creates an unowned agent, or one of the owner named by `owner_type` and
+ * `owner_id` (`createOwned` on the owner, D-014), as over HTTP.
+ */
 final class CreateVirtualAgentMcpRequest extends Request
 {
     protected function authorize(): bool
     {
-        return $this->allows('create', VirtualAgentModel::class);
+        $owner = $this->owner();
+
+        return $owner === null
+            ? $this->allows('create', VirtualAgentModel::class)
+            : $this->allows('createOwned', VirtualAgentModel::class, [$owner]);
     }
 
     protected function rules(): array
     {
-        return CreateVirtualAgentData::rules();
+        return $this->ownerRules() + CreateVirtualAgentData::rules($this->owner());
     }
 
     protected function handle(array $validated): ResponseFactory
     {
-        $agent = app(CreateVirtualAgentAction::class)->execute(CreateVirtualAgentData::fromValidated($validated));
+        $agent = app(CreateVirtualAgentAction::class)->execute(CreateVirtualAgentData::fromValidated([
+            ...$validated,
+            ...CreateVirtualAgentData::ownerInput($this->owner()),
+        ]));
 
         return (new VirtualAgentResource($agent))->toStructuredResponse();
     }

@@ -19,7 +19,7 @@ final class IndexVirtualAgentVersionsRequest extends VirtualAgentRequest
 
     public function rules(): array
     {
-        return ListVirtualAgentVersionsData::rules();
+        return $this->ownerRules() + ListVirtualAgentVersionsData::rules();
     }
 
     public function persist(): JsonResponse

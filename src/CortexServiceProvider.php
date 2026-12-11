@@ -17,6 +17,7 @@ use RefactorCircus\Cortex\Domains\DomainServiceProvider;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Models\RedirectDomainModel;
 use RefactorCircus\Cortex\Domains\Tool\Models\ToolDescriptionModel;
 use RefactorCircus\Cortex\Domains\Tool\Models\ToolDescriptionVersionModel;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentVersionModel;
 use RefactorCircus\Cortex\Mcp\CortexServer;
 use RefactorCircus\Cortex\Support\Authorization\CortexAbilities;
@@ -49,6 +50,13 @@ class CortexServiceProvider extends PackageServiceProvider
      * needs `view` on it (`viewAny` on its class once it is gone), the whole
      * history the `cortex.audit.view` ability. Guests are refused. With
      * `cortex.authorization.enabled` off every signed-in user may read it.
+     *
+     * One virtual agent's history (D-018) follows the agent's own view rule:
+     * `view` for an unowned agent, `viewOwned` for an owned one, so an
+     * owner's member reads that owner's agents and no other owner's, even
+     * under the same slug (Keen keys the history on the agent itself). The
+     * history of an agent that is gone, or whose owner is gone, needs
+     * `cortex.audit.view`, which reads every agent's history.
      */
     private function registerHistoryRule(): void
     {
@@ -65,17 +73,49 @@ class CortexServiceProvider extends PackageServiceProvider
                 return app(Permissions::class)->allows($user, 'cortex.audit.view');
             }
 
+            if ($subject instanceof VirtualAgentModel || $subject === VirtualAgentModel::class) {
+                return self::allowsVirtualAgentHistory($user, $subject);
+            }
+
             return Gate::forUser($user)->allows($subject instanceof Model ? 'view' : 'viewAny', $subject);
         });
     }
 
     /**
+     * @param  VirtualAgentModel|class-string<VirtualAgentModel>  $agent  the agent, or its class once it is gone
+     */
+    private static function allowsVirtualAgentHistory(Authenticatable $user, VirtualAgentModel|string $agent): bool
+    {
+        if ($agent instanceof VirtualAgentModel && Gate::forUser($user)->allows($agent->owner_type === null ? 'view' : 'viewOwned', $agent)) {
+            return true;
+        }
+
+        return app(Permissions::class)->allows($user, 'cortex.audit.view');
+    }
+
+    /**
+     * The owner of the virtual agent an entry is about, as top-level context
+     * keys of every such entry (its runs and its model changes, AC 20):
+     * `owner_type` and `owner_id`, both null for an unowned agent. Entries
+     * about anything else get neither.
+     */
+    private function registerAuditContext(): void
+    {
+        $this->app->make(AuditHooks::class)->context(static fn (object $event, ?Model $subject): array => $subject instanceof VirtualAgentModel
+            ? ['owner_type' => $subject->owner_type, 'owner_id' => $subject->owner_id]
+            : []);
+    }
+
+    /**
      * How Keen names Cortex's models in its entries: each override by what it
-     * overrides, each version as `"{parent label} v{version}"`.
+     * overrides, each version as `"{parent label} v{version}"`, and an owned
+     * virtual agent as `"{slug} ({owner_type}:{owner_id})"` (an unowned one
+     * keeps Keen's own naming, its name).
      */
     private function registerAuditLabels(): void
     {
         $this->app->make(AuditHooks::class)
+            ->label(VirtualAgentModel::class, fn (VirtualAgentModel $agent): ?string => $agent->owner_type === null ? null : "{$agent->slug} ({$agent->owner_type}:{$agent->owner_id})")
             ->label(ToolDescriptionModel::class, fn (ToolDescriptionModel $description): string => $description->tool)
             ->label(ToolDescriptionVersionModel::class, fn (ToolDescriptionVersionModel $version): ?string => self::versionLabel($version->toolDescription?->tool, $version->version))
             ->label(McpInstructionModel::class, fn (McpInstructionModel $instruction): string => $instruction->server)
@@ -162,6 +202,8 @@ class CortexServiceProvider extends PackageServiceProvider
         $this->registerHistoryRule();
 
         $this->registerAuditLabels();
+
+        $this->registerAuditContext();
 
         if (! $this->app->runningInConsole()) {
             return;

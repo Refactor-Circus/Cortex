@@ -13,12 +13,12 @@ final class RunVirtualAgentRequest extends VirtualAgentRequest
 {
     public function authorize(): bool
     {
-        return $this->allows('run', $this->agent());
+        return $this->allowsOnAgent('run');
     }
 
     public function rules(): array
     {
-        return RunVirtualAgentData::rules();
+        return $this->ownerRules() + RunVirtualAgentData::rules();
     }
 
     public function persist(): JsonResponse

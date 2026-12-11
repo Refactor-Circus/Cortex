@@ -46,7 +46,7 @@ final class CreateVirtualAgentVersionAction extends Action
 
                 $agent->unsetRelation('publishedVersion');
 
-                DB::afterCommit(fn () => $this->cache->forget($this->cache->virtualAgentKey((string) $agent->getKey())));
+                DB::afterCommit(fn () => $this->cache->forget($this->cache->virtualAgentKey($agent->owner_key, (string) $agent->getKey())));
             }
 
             return $version;

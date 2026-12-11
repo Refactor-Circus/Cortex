@@ -2,17 +2,30 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Laravel\Mcp\Server\Testing\TestResponse as McpTestResponse;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\SearchTools;
 use Laravel\Mcp\Server\Transport\FakeTransporter;
 use RefactorCircus\Cortex\CortexServiceProvider;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Actions\DeleteVirtualAgentAction;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Actions\RunVirtualAgentAction;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Data\RunVirtualAgentData;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Support\DbAgent;
 use RefactorCircus\Cortex\Mcp\CortexServer;
+use RefactorCircus\Cortex\Support\Tables;
+use RefactorCircus\Cortex\Tests\Fixtures\OwnerModel;
 use RefactorCircus\Keen\Domains\Audit\Mcp\Tools\ListHistoryTool;
+use RefactorCircus\Keen\Domains\Audit\Services\AuditRecorder;
 use RefactorCircus\Keen\Facades\Keen;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
+use RefactorCircus\Keystone\Testing\FakePermissions;
 use RefactorCircus\Keystone\Testing\McpTools;
+use Workbench\Database\Factories\UserFactory;
 
 /*
  * Cortex's history is Keen's (criteria 19-21): Keen serves
@@ -65,6 +78,27 @@ function cortexToolSearch(string $query): array
     $found = json_decode($payload['result']['content'][0]['text'], true, 512, JSON_THROW_ON_ERROR);
 
     return array_column($found['tools'], 'name');
+}
+
+/**
+ * The history filter naming one model.
+ *
+ * @return array{subject_type: string, subject_id: string}
+ */
+function historyOf(Model $model): array
+{
+    return ['subject_type' => $model->getMorphClass(), 'subject_id' => (string) $model->getKey()];
+}
+
+/**
+ * The subject id of each history entry, in order.
+ *
+ * @param  list<array{subject: array{id: string}|null}>  $entries
+ * @return list<string|null>
+ */
+function historySubjectIds(array $entries): array
+{
+    return array_map(fn (array $entry): ?string => $entry['subject']['id'] ?? null, $entries);
 }
 
 /**
@@ -129,6 +163,158 @@ it('finds Keen\'s history tool through CortexServer\'s tool search, answering th
 
     expect($mcp)->toEqual($http)
         ->and(array_column($mcp['data'], 'source'))->toBe(['cortex', 'cortex']);
+});
+
+/*
+ * AC 20 (D-018): one owned agent's history needs `view` on that agent (the
+ * owner-aware `viewOwned`); the whole history keeps `cortex.audit.view`, and
+ * so does the history of an agent that is gone or whose owner is gone. The
+ * history of one agent is keyed on the agent itself (Keen's subject), so two
+ * owners' agents sharing a slug never share it.
+ */
+describe('AC 20: owned agents\' history', function (): void {
+    beforeEach(function (): void {
+        $this->permissions = FakePermissions::install();
+
+        $this->first = OwnerModel::query()->create(['name' => 'First', 'slug' => 'first']);
+        $this->second = OwnerModel::query()->create(['name' => 'Second', 'slug' => 'second']);
+
+        DbAgent::fake(['Hello.', 'Hello.', 'Hello.']);
+
+        $this->firstAgent = VirtualAgentModel::factory()->published()->ownedBy($this->first)->create(['slug' => 'reviewer']);
+        $this->secondAgent = VirtualAgentModel::factory()->published()->ownedBy($this->second)->create(['slug' => 'reviewer']);
+        $this->unowned = VirtualAgentModel::factory()->published()->create(['slug' => 'helper']);
+
+        foreach ([$this->firstAgent, $this->secondAgent, $this->unowned] as $agent) {
+            app(RunVirtualAgentAction::class)->execute($agent, new RunVirtualAgentData('Hi'));
+        }
+
+        // A member of the first owner, a signed-in stranger, and an auditor.
+        $this->member = UserFactory::new()->create();
+        $this->stranger = UserFactory::new()->create();
+        $this->admin = UserFactory::new()->create();
+
+        $this->permissions->grant($this->member, 'cortex.virtual-agents.view', $this->first);
+        $this->permissions->grant($this->admin, 'cortex.audit.view');
+    });
+
+    afterEach(function (): void {
+        // The owner migration's down() refuses a slug two owners share.
+        DB::table(Tables::name('virtual_agents'))->where('owner_key', '!=', '')->delete();
+    });
+
+    it('lets an owner\'s member read that owner\'s agent\'s history, and only that agent\'s entries', function (): void {
+        $this->actingAs($this->member);
+
+        $entries = $this->getJson(route('cortex.history.index', historyOf($this->firstAgent)))->assertOk()->json('data');
+
+        expect($entries)->not->toBeEmpty()
+            ->and(array_values(array_unique(historySubjectIds($entries))))->toBe([(string) $this->firstAgent->getKey()])
+            ->and(array_values(array_unique(array_map(fn (array $entry): mixed => $entry['context']['owner_id'] ?? null, $entries))))->toBe([(string) $this->first->getKey()]);
+
+        McpTools::call(CortexServer::class, cortexHistoryTool(), historyOf($this->firstAgent))->assertOk();
+    });
+
+    it('refuses a member the other owner\'s agent with the same slug, over HTTP and MCP', function (): void {
+        $this->actingAs($this->member);
+
+        $this->getJson(route('cortex.history.index', historyOf($this->secondAgent)))->assertForbidden();
+
+        McpTools::call(CortexServer::class, cortexHistoryTool(), historyOf($this->secondAgent))->assertHasErrors();
+    });
+
+    it('refuses a stranger an owned agent\'s history', function (): void {
+        $this->actingAs($this->stranger);
+
+        $this->getJson(route('cortex.history.index', historyOf($this->firstAgent)))->assertForbidden();
+
+        McpTools::call(CortexServer::class, cortexHistoryTool(), historyOf($this->firstAgent))->assertHasErrors();
+    });
+
+    it('lets an auditor read every agent\'s history and the whole history', function (): void {
+        $this->actingAs($this->admin);
+
+        foreach ([$this->firstAgent, $this->secondAgent, $this->unowned] as $agent) {
+            $this->getJson(route('cortex.history.index', historyOf($agent)))->assertOk();
+        }
+
+        $this->getJson(route('cortex.history.index'))->assertOk();
+    });
+
+    it('lets a holder of the global view ability read an owned agent\'s history (D-015)', function (): void {
+        $this->permissions->grant($this->stranger, 'cortex.virtual-agents.view');
+        $this->actingAs($this->stranger);
+
+        $this->getJson(route('cortex.history.index', historyOf($this->secondAgent)))->assertOk();
+        $this->getJson(route('cortex.history.index'))->assertForbidden();
+    });
+
+    it('keeps the whole history on cortex.audit.view, even for an owner\'s member', function (): void {
+        $this->actingAs($this->member);
+
+        $this->getJson(route('cortex.history.index'))->assertForbidden();
+    });
+
+    it('reads a deleted agent\'s history only with cortex.audit.view', function (): void {
+        $about = historyOf($this->firstAgent);
+
+        app(DeleteVirtualAgentAction::class)->execute($this->firstAgent);
+
+        $this->actingAs($this->member);
+        $this->getJson(route('cortex.history.index', $about))->assertForbidden();
+
+        $this->actingAs($this->admin);
+        expect($this->getJson(route('cortex.history.index', $about))->assertOk()->json('data'))->not->toBeEmpty();
+    });
+
+    it('reads a deleted unowned agent\'s history only with cortex.audit.view', function (): void {
+        $about = historyOf($this->unowned);
+        $this->permissions->grant($this->member, 'cortex.virtual-agents.view');
+
+        app(DeleteVirtualAgentAction::class)->execute($this->unowned);
+
+        $this->actingAs($this->member);
+        $this->getJson(route('cortex.history.index', $about))->assertForbidden();
+
+        $this->actingAs($this->admin);
+        $this->getJson(route('cortex.history.index', $about))->assertOk();
+    });
+
+    it('reads an orphaned agent\'s history only with cortex.audit.view', function (): void {
+        $this->first->delete();
+
+        $this->actingAs($this->member);
+        $this->getJson(route('cortex.history.index', historyOf($this->firstAgent)))->assertForbidden();
+
+        $this->actingAs($this->admin);
+        $this->getJson(route('cortex.history.index', historyOf($this->firstAgent)))->assertOk();
+    });
+
+    it('never shows an entry without owner keys about another agent with the slug in an owner\'s agent history', function (): void {
+        // An entry as 3.0 wrote it: no owner keys, about an unowned agent
+        // that has since gone and had the slug the owner's agent now has.
+        $gone = ['subject_type' => (new VirtualAgentModel)->getMorphClass(), 'subject_id' => (string) Str::ulid()];
+
+        app(AuditRecorder::class)->write(
+            source: 'cortex',
+            action: 'virtual_agent.ran',
+            context: ['provider' => 'openai'],
+            subjectType: $gone['subject_type'],
+            subjectId: $gone['subject_id'],
+            subjectLabel: 'reviewer',
+        );
+
+        $this->actingAs($this->member);
+
+        $entries = $this->getJson(route('cortex.history.index', historyOf($this->firstAgent)))->assertOk()->json('data');
+
+        expect(historySubjectIds($entries))->not->toContain($gone['subject_id']);
+
+        $this->getJson(route('cortex.history.index', $gone))->assertForbidden();
+
+        $this->actingAs($this->admin);
+        expect(historySubjectIds($this->getJson(route('cortex.history.index', $gone))->assertOk()->json('data')))->toBe([$gone['subject_id']]);
+    });
 });
 
 it('offers neither the route nor the tool while cortex.audit.enabled is off', function (): void {

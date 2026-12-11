@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace RefactorCircus\Cortex\Database\Factories;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 
@@ -30,6 +31,20 @@ final class VirtualAgentFactory extends Factory
             'tools' => [],
             'concrete_sub_agents' => [],
         ];
+    }
+
+    /**
+     * Make the agent one of this owner's.
+     */
+    public function ownedBy(Model $owner): self
+    {
+        /** @var int|string $id */
+        $id = $owner->getKey();
+
+        return $this->state([
+            'owner_type' => $owner->getMorphClass(),
+            'owner_id' => (string) $id,
+        ]);
     }
 
     /**
