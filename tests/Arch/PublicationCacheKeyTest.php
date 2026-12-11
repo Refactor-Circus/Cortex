@@ -40,7 +40,7 @@ function publicationCacheKeySources(): array
     foreach ($files as $file) {
         /** @var SplFileInfo $file */
         if ($file->getExtension() === 'php') {
-            $sources[substr($file->getPathname(), strlen($root) + 1)] = (string) file_get_contents($file->getPathname());
+            $sources[str_replace(DIRECTORY_SEPARATOR, '/', substr($file->getPathname(), strlen($root) + 1))] = (string) file_get_contents($file->getPathname());
         }
     }
 
