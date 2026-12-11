@@ -17,6 +17,7 @@ AI orchestration for Laravel. Cortex manages **virtual agents, concrete agents, 
 - **Concrete agents** are classes in your code. Register them with Cortex to list, run and attach them as sub-agents, and override their prompt (versioned, publishable) and toolset without a deploy.
 - **Tools** are PHP classes implementing `Laravel\Ai\Contracts\Tool` or extending `Laravel\Mcp\Server\Tool` (wrapped automatically), registered by name in the Cortex tool registry. Their descriptions can be overridden at runtime with versioned, publishable content.
 - **MCP servers** registered with Cortex (concrete servers: classes in your code) get the same treatment for their instructions: versioned, publishable overrides that replace the code-declared instructions served to MCP clients, manageable over HTTP and MCP. Their tool list can be overridden too, picked from the server's own tools and the registered Cortex tools.
+- **Virtual MCP servers** are database records, optionally owned, that expose a chosen set of registered tools, virtual agents and concrete agents to MCP clients, with versioned, published instructions (see [Virtual MCP servers](#virtual-mcp-servers)).
 - **Suite packages** are offered to agents on their own: every Refactor Circus package with an MCP server has its server and tools registered with Cortex, unless it is switched off (see [Suite packages](#suite-packages)).
 
 Run either kind via the API, the MCP server, or the `Cortex` facade. Every change, agent run and agent tool call is recorded in the suite's audit log, [Keen](#auditing).
@@ -111,6 +112,11 @@ return [
             // 'support' => \App\Mcp\SupportServer::class,
         ],
         'warning_ttl' => 3600,
+        'virtual' => [ // virtual MCP servers, served at {route}/{server ULID}
+            'enabled' => filter_var(env('CORTEX_MCP_VIRTUAL_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+            'route' => 'mcp/virtual',
+            'middleware' => [], // must authenticate, e.g. ['api', 'auth:api']; empty = not served
+        ],
     ],
     'authorization' => [
         'enabled' => filter_var(env('CORTEX_AUTHORIZATION_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
@@ -124,12 +130,15 @@ return [
 ];
 ```
 
-The JSON API, the web MCP transport, authorization and auditing are on by default; the local MCP transport (`php artisan mcp:start cortex`) is on only while `APP_ENV` is `local`. Every switch reads `"false"`, `"0"` and the like from `.env` as off, and a published config that leaves a switch out keeps its default (routes, web MCP, authorization and audit on, local MCP off). Cortex has no `cortex` section of its own: the `{key}.cortex.*` sections are other packages', which Cortex reads to [offer them to agents](#suite-packages).
+The JSON API, the web MCP transport, authorization and auditing are on by default; the local MCP transport (`php artisan mcp:start cortex`) is on only while `APP_ENV` is `local`, and the virtual MCP servers' route (`cortex.mcp.virtual`) only once you turn it on. Every switch reads `"false"`, `"0"` and the like from `.env` as off, and a published config that leaves a switch out keeps its default (routes, web MCP, authorization and audit on, local MCP off). Cortex has no `cortex` section of its own: the `{key}.cortex.*` sections are other packages', which Cortex reads to [offer them to agents](#suite-packages).
 
 `tables` names the table each Cortex record lives in. Rename them before running the migrations: the migrations, models, validation rules and queries all read them through `RefactorCircus\Cortex\Support\Tables`. A published config that lists only some tables keeps the defaults for the rest.
 
 > [!WARNING]
 > The API routes and MCP server manage **and execute** agents, so they authenticate by default with Passport's `auth:api` guard: `['api', 'auth:api']` on the routes (the audit history route included) and on the MCP web transport, both on by default. Keep an authentication middleware on both. A request without a Passport token or Passport's `laravel_token` cookie gets 401 before any policy is asked. To keep another guard, replace the entry in your published config, e.g. `'middleware' => ['api', 'auth:sanctum']`. Atrium 2.1 calls the same routes, so its users pass the same middleware.
+
+> [!WARNING]
+> Virtual MCP servers (`cortex.mcp.virtual`) are off by default. They are served only while `enabled` is strictly `true` and `middleware` is not empty; otherwise the route is not registered and a warning says why. The middleware list must authenticate: put an authentication middleware in it, such as `['api', 'auth:api']`. Every request then checks the `connect` ability for the signed-in caller. Each server is served at `{route}/{server}`, where `{server}` is the server's ULID. The ULID is in every client's config, so it is not a secret and must never stand in for authentication. Exposed agents spend model tokens for every caller allowed to `connect` and `run`. There is no rate limit, cost cap or concurrency limit on them, only the agent's own timeout and the prompt length cap `AgentAsMcpTool::MAX_PROMPT_LENGTH`. See [Virtual MCP servers](#virtual-mcp-servers).
 
 ## Authorization
 
@@ -137,7 +146,7 @@ The JSON API, the web MCP transport, authorization and auditing are on by defaul
 
 With authorization on, every API endpoint and MCP tool that touches a model checks it through the Gate, using the policies in `cortex.policies`. It checks as the signed-in user, or as a guest when nobody is signed in. Listing or creating checks `viewAny` or `create` against the model class. Reading, changing, deleting, publishing or running checks `view`, `update`, `delete`, `publish` or `run` against the record.
 
-For a record without an owner, the bundled policies ask a named ability for each check, globally, through the suite's permissions (Keystone's `Permissions`): `view` asks `cortex.virtual-agents.view`, `run` asks `cortex.virtual-agents.run`, and so on (see [Permissions](#permissions)). A role store such as Guardian answers them; without one your Gate does, so an ability you never define is refused. Guests are refused. Virtual agents and redirect domains may belong to an owner; those follow the hybrid rule, asked in the owner's scope or of the owner's own policy (see [Owned virtual agents](#owned-virtual-agents) and [who may manage an owner's domains](#who-may-manage-an-owners-domains)). Version policies defer to their virtual agent or override through the Gate: reading a version needs `view` on it, adding or publishing one needs `update`. Point a model at your own policy class in `cortex.policies` to decide differently.
+For a record without an owner, the bundled policies ask a named ability for each check, globally, through the suite's permissions (Keystone's `Permissions`): `view` asks `cortex.virtual-agents.view`, `run` asks `cortex.virtual-agents.run`, and so on (see [Permissions](#permissions)). A role store such as Guardian answers them; without one your Gate does, so an ability you never define is refused. Guests are refused. Virtual agents, virtual MCP servers and redirect domains may belong to an owner; those follow the hybrid rule, asked in the owner's scope or of the owner's own policy (see [Owned virtual agents](#owned-virtual-agents), [Virtual MCP servers](#virtual-mcp-servers) and [who may manage an owner's domains](#who-may-manage-an-owners-domains)). Version policies defer to their virtual agent, virtual server or override through the Gate: reading a version needs `view` on it, adding or publishing one needs `update`. Point a model at your own policy class in `cortex.policies` to decide differently.
 
 Changing a concrete MCP server's tool list checks its own ability, `updateTools`, which asks `cortex.servers.manage-tools`. Read [who may change a server's tools](#who-may-change-a-servers-tools) before granting it.
 
@@ -166,10 +175,15 @@ Cortex declares these abilities in Keystone's ability registry when it boots, so
 | `cortex.redirect-domains.view` | List redirect domains (in the owner's scope for an owner's) | admin |
 | `cortex.redirect-domains.create` | Add redirect domains (in the owner's scope for an owner's) | nobody |
 | `cortex.redirect-domains.delete` | Remove redirect domains (in the owner's scope for an owner's) | nobody |
+| `cortex.virtual-servers.view` | View virtual MCP servers and their instruction versions; globally, list every owner's servers (`all_owners`) | admin |
+| `cortex.virtual-servers.create` | Create virtual MCP servers (in the owner's scope for an owner's) | admin |
+| `cortex.virtual-servers.update` | Edit virtual MCP servers, and add and publish their instruction versions (in the owner's scope for an owner's) | admin |
+| `cortex.virtual-servers.delete` | Delete virtual MCP servers (in the owner's scope for an owner's) | admin |
+| `cortex.virtual-servers.connect` | Connect to a virtual MCP server as an MCP client, and list and call what it exposes; each exposed agent also asks `run` (in the owner's scope for an owner's) | admin |
 | `cortex.settings.view` | Read the settings summary (`GET /cortex/settings-summary`, `show-settings-summary-tool`) | admin |
 | `cortex.audit.view` | Read Cortex's whole audit history (`GET /cortex/history` without a subject); one record's history needs `view` on it | admin |
 
-A virtual-agent ability granted globally counts for every owner's agents as well. The default `member` role holds `cortex.virtual-agents.view` globally, so its users may view every owner's agents and list them with `all_owners`; where owners' agents must stay private to them, grant it in each owner's scope instead.
+A virtual-agent or virtual-server ability granted globally counts for every owner's agents or servers as well. The default `member` role holds `cortex.virtual-agents.view` globally, so its users may view every owner's agents and list them with `all_owners`; where owners' agents must stay private to them, grant it in each owner's scope instead.
 
 Without a role store, grant them on your Gate, for instance to everyone you let into Cortex:
 
@@ -183,9 +197,9 @@ Gate::before(fn (User $user, string $ability) => str_starts_with($ability, 'cort
 
 ## A UI with Atrium v2
 
-Cortex's PHP is API and MCP only: it ships no views or screens. [Atrium](https://github.com/refactor-circus/atrium) v2 is the optional UI, and Cortex ships its Atrium front-end module: JavaScript only, built from `atrium/` to `dist/atrium/` and declared in `composer.json` under `extra.atrium`, so Atrium's page loads it once Atrium is installed (`php artisan atrium:discover`) and its Cortex integration is on. Hosts never run Node. The module manages virtual agents and their prompt versions, concrete agents and their overrides, runs, tools and MCP servers by calling Cortex's JSON API through [`@refactor-circus/cortex-client`](#typescript-client), and puts an owner's [redirect domains](#oauth-redirect-domains) on that owner's pages. Its Cortex integration is configured on Atrium's side, under `atrium.integrations.cortex.*`; see Atrium's README.
+Cortex's PHP is API and MCP only: it ships no views or screens. [Atrium](https://github.com/refactor-circus/atrium) v2 is the optional UI, and Cortex ships its Atrium front-end module: JavaScript only, built from `atrium/` to `dist/atrium/` and declared in `composer.json` under `extra.atrium`, so Atrium's page loads it once Atrium is installed (`php artisan atrium:discover`) and its Cortex integration is on. Hosts never run Node. The module manages virtual agents and their prompt versions, concrete agents and their overrides, runs, tools, MCP servers and virtual MCP servers by calling Cortex's JSON API through [`@refactor-circus/cortex-client`](#typescript-client), and puts an owner's [redirect domains](#oauth-redirect-domains) on that owner's pages. Its Cortex integration is configured on Atrium's side, under `atrium.integrations.cortex.*`; see Atrium's README.
 
-What the integration adds to Atrium is declared in a static JSON manifest, `atrium/src/integration.json` (no PHP): its Pennant feature flag, the six navigation items, the `cortex` settings panel and search source, the eleven screens under `/cortex/…`, and the redirect-domains hook that puts the `cortex.mcp` tab and the `cortex.redirect-domains` section on other packages' detail screens (by default Roster's organization as a tab and user as an aside; a host replaces that with `atrium.integrations.cortex.redirect_domains.screens`). The build validates it and writes `dist/atrium/integration.json`, which `extra.atrium.integration` points Atrium at. To change it, edit `atrium/src/integration.json` and rebuild as below. The module's components compose Nuxt UI, as Atrium's own do; a guard test enforces it.
+What the integration adds to Atrium is declared in a static JSON manifest, `atrium/src/integration.json` (no PHP): its Pennant feature flag, the seven navigation items, the `cortex` settings panel and search source, the fifteen screens under `/cortex/…`, and the redirect-domains hook that puts the `cortex.mcp` tab and the `cortex.redirect-domains` section on other packages' detail screens (by default Roster's organization as a tab and user as an aside; a host replaces that with `atrium.integrations.cortex.redirect_domains.screens`). The build validates it and writes `dist/atrium/integration.json`, which `extra.atrium.integration` points Atrium at. To change it, edit `atrium/src/integration.json` and rebuild as below. The module's components compose Nuxt UI, as Atrium's own do; a guard test enforces it.
 
 Cortex maintainers rebuild the module after changing `atrium/` (needs Node and pnpm): `pnpm -C atrium install`, `pnpm -C atrium typecheck`, `pnpm -C atrium test`, `pnpm -C atrium build`, then commit `dist/atrium/`. A test fails while the committed build is older than its sources.
 
@@ -344,6 +358,11 @@ Everything is available over the REST API (prefix `cortex` by default):
 | DELETE | `/cortex/servers/{server}/tools` | Clear the tool override and serve the code tools again |
 | GET/POST | `/cortex/servers/{server}/instructions/versions` | List / create immutable override versions |
 | POST | `/cortex/servers/{server}/instructions/versions/{version}/publish` | Publish an override version |
+| GET/POST | `/cortex/virtual-servers` | List / create virtual MCP servers; every virtual server route takes an owner pair, see [Virtual MCP servers](#virtual-mcp-servers) |
+| GET/PATCH/DELETE | `/cortex/virtual-servers/{server}` | Show / update / delete (`{server}` is the slug) |
+| GET/POST | `/cortex/virtual-servers/{server}/versions` | List / create immutable instruction versions (`{"content": "...", "publish": true}` publishes on create) |
+| GET | `/cortex/virtual-servers/{server}/versions/{version}` | Show a version |
+| POST | `/cortex/virtual-servers/{server}/versions/{version}/publish` | Publish a version, an older one included |
 | GET/POST | `/cortex/redirect-domains` | List (optionally one owner's, with `owner_type` and `owner_id`) / add OAuth redirect domains |
 | DELETE | `/cortex/redirect-domains/{id}` | Remove a redirect domain |
 | GET | `/cortex/history` | Cortex's audit history, newest first, served by Keen (see [Auditing](#auditing)); 404 while `cortex.audit.enabled` is off |
@@ -396,7 +415,7 @@ Search and runnable agents take the same owner pair or `all_owners` as the virtu
 
 ### OpenAPI
 
-`openapi.json`, at the package root, describes every `cortex.*` route: its method, its path relative to `cortex.routes.prefix` (the document's server is `/cortex`) and the request and response shapes Scramble infers. Its `info.version` is `3.1.0`. `GET /history` in it is the route Keen serves for Cortex. It is exported from the package's workbench, so it describes Cortex's routes with the default prefix, whatever your application adds.
+`openapi.json`, at the package root, describes every `cortex.*` route: its method, its path relative to `cortex.routes.prefix` (the document's server is `/cortex`) and the request and response shapes Scramble infers. Its `info.version` is `3.2.0`. `GET /history` in it is the route Keen serves for Cortex. It is exported from the package's workbench, so it describes Cortex's routes with the default prefix, whatever your application adds.
 
 Maintainers regenerate it with `composer openapi:export` after changing a route; a test fails while the committed file is stale. `dedoc/scramble` is a dev dependency of Cortex only, so your application does not install it.
 
@@ -462,13 +481,13 @@ A virtual agent may belong to an owner, any model of your application (a workspa
 
 ## Publication Cache
 
-Published virtual agent prompts, tool description overrides, MCP server instruction and tool overrides, concrete agent overrides and the stored OAuth redirect domains are cached so agent runs, tool listings, and MCP handshakes don't hit the database on every request; publishing invalidates explicitly. When Redis is available it is preferred and read via `Cache::flexible()` using the `cache.fresh`/`cache.stale` windows (stale-while-revalidate); any other store caches until invalidation. Pin a store with `cache.store`, or set `cache.enabled` to `false` to read from the database on every pull.
+Published virtual agent prompts, tool description overrides, MCP server instruction and tool overrides, virtual MCP server instructions, concrete agent overrides and the stored OAuth redirect domains are cached so agent runs, tool listings, and MCP handshakes don't hit the database on every request; publishing invalidates explicitly. When Redis is available it is preferred and read via `Cache::flexible()` using the `cache.fresh`/`cache.stale` windows (stale-while-revalidate); any other store caches until invalidation. Pin a store with `cache.store`, or set `cache.enabled` to `false` to read from the database on every pull.
 
 On Redis, a publish clears the cached key, but a read or a `flexible()` background refresh already under way can write the previous content back; the stale value then lives until its `cache.fresh` window ends, so a publish can take up to `cache.fresh` seconds (300 by default) to reach every worker. Lower `cache.fresh`, or pin a non-Redis store with `cache.store`, where publishes must show immediately.
 
 ## MCP Server
 
-The `CortexServer` exposes the virtual agent, concrete agent, tool, and server operations as MCP tools (33 tools: virtual agent CRUD + run + prompt versions + publish, concrete agent list/show/run + prompt versions + publish + tools + remove overrides, list tools, server instructions + versions + publish, server tool override set/clear, OAuth redirect domains list/add/remove, `search-agents-tool`, `list-runnable-agents-tool` and `show-settings-summary-tool`). Keen adds its history tool for Cortex beside them while Cortex audits (see [Auditing](#auditing)). The provider and tool-description endpoints are HTTP-only. Cortex registers the server on two transports:
+The `CortexServer` exposes the virtual agent, concrete agent, tool, and server operations as MCP tools (42 tools: virtual agent CRUD + run + prompt versions + publish, concrete agent list/show/run + prompt versions + publish + tools + remove overrides, list tools, server instructions + versions + publish, server tool override set/clear, OAuth redirect domains list/add/remove, `search-agents-tool`, `list-runnable-agents-tool`, `show-settings-summary-tool`, and the nine [virtual MCP server](#virtual-mcp-servers) tools). Keen adds its history tool for Cortex beside them while Cortex audits (see [Auditing](#auditing)). The provider and tool-description endpoints are HTTP-only. Cortex registers the server on two transports:
 
 ```php
 'mcp' => [
@@ -608,15 +627,61 @@ Registration is anonymous, so every client may register on every allowed origin,
 
 For a domain with an owner, the bundled `RedirectDomainPolicy` lets a signed-in user list, add and remove it when they hold `cortex.redirect-domains.view`, `.create` or `.delete` in the owner's scope (an organization role, say), or when they may update the owner, `$user->can('update', $owner)`, so the owner's own policy decides too. This applies over the JSON API and over MCP, and so in Atrium v2. Guests are refused. So is a domain whose owner row is gone. Domains without an owner need the abilities globally. To decide otherwise, point `RedirectDomainModel` at your own policy class in `cortex.policies`.
 
+## Virtual MCP servers
+
+A virtual MCP server is a database record that exposes a chosen set of registered tools, virtual agents and concrete agents to MCP clients, with its own versioned instructions. It needs no class or deploy. Servers are created and changed through the JSON API, the MCP tools or Atrium, and served on one route for all of them, `mcp/virtual/{server}`, where `{server}` is the server's ULID (the `id` its resource answers).
+
+**Turning it on.** Serving is off by default. Set `cortex.mcp.virtual.enabled` to `true` (`CORTEX_MCP_VIRTUAL_ENABLED=true`) and give `cortex.mcp.virtual.middleware` a list that authenticates, such as `['api', 'auth:api']`. The route is registered only while `enabled` is strictly `true` and the list is not empty; otherwise a warning (`virtual-mcp-route-disabled`) names the reason. `cortex.mcp.virtual.route` (`mcp/virtual`) is the path prefix; the ULID is appended. The middleware list must authenticate: the ULID is not a secret, and a guest the list lets through is refused `connect` by the bundled policy anyway. Read the [warning banner](#configuration) before you turn it on.
+
+**Defining a server.** `POST /cortex/virtual-servers` (`create-virtual-server-tool`):
+
+```json
+{
+    "name": "Support desk",
+    "slug": "support-desk",
+    "description": "Tools and agents for the support team.",
+    "tools": ["search", "billing__list-invoices-tool"],
+    "virtual_agents": ["reviewer"],
+    "concrete_agents": ["triage"]
+}
+```
+
+- `tools` are registered tool names, as virtual agents use them. Only the tools offered to agents are accepted: Cortex's own management tools and the history tool answer 422.
+- `virtual_agents` are slugs, resolved within the server's owner first, then among unowned agents. `concrete_agents` are registered names. Attaching an agent also needs `view` on it (`viewOwned` for an owned agent).
+- Each entry is served under its MCP name: a tool's `name()`, an agent's slug or a concrete agent's registered name. The name must match `^[a-zA-Z0-9_-]{1,64}$`, and a name used in two lists answers 422 on the later list.
+- The lists use sync semantics: `PATCH /cortex/virtual-servers/{server}` replaces each list it is given and leaves the others alone.
+- Instructions are versioned like agent prompts. `POST /cortex/virtual-servers/{server}/versions` with `{"content": "...", "publish": true}` adds and publishes one, and `POST .../versions/{version}/publish` moves the published pointer to any version of the server, an older one included.
+
+The server resource answers `id`, `owner_type`, `owner_id`, `published_version`, the three lists and `missing: {tools, virtual_agents, concrete_agents}`, always present. `missing` names the entries that no longer resolve: a tool no longer registered or offered, the id of a virtual agent deleted since, a concrete agent no longer registered.
+
+**MCP tools.** `list-virtual-servers-tool`, `create-virtual-server-tool`, `show-virtual-server-tool`, `update-virtual-server-tool`, `delete-virtual-server-tool`, `list-virtual-server-versions-tool`, `create-virtual-server-version-tool`, `show-virtual-server-version-tool` and `publish-virtual-server-version-tool` take the same input and answer the same shapes as the routes.
+
+**Owners.** A server may belong to an owner, exactly as a virtual agent may: `owner_type` and `owner_id` on create, as a lookup key on every slug-taking route and tool, `all_owners` on the list, the same 422 / 403 / 404 rules and the hybrid rule. An unowned server may not list an owned virtual agent; an owned server may list its owner's agents and unowned ones, never another owner's. Deleting an owner leaves its servers in place, served to nobody (404, and a `virtual-mcp-orphaned-owner` warning), until you run `php artisan cortex:virtual-agents:orphans --servers` (with `--agents` to handle agents in the same run) to list them, `--delete` them or reassign them with `--reassign-type=` and `--reassign-id=`.
+
+**What a client gets.** Every request (`initialize`, `tools/list`, `tools/call`) checks `connect` on the server for the caller (`connectOwned` for an owned server), so revoked access takes effect on the next call. An unknown ULID, a malformed one, a refused caller and a server whose owner is gone all answer the same 404, so a client cannot tell them apart.
+
+- **Instructions** are the published version's content, read through the [publication cache](#publication-cache) under the server id and forgotten on publish, update and delete. A server with no published version answers "This server has no published version.": a `tools/call` gets a tool error (`isError` true), and `initialize` and `tools/list` a JSON-RPC error.
+- **Registered tools** run as the connecting caller, each with its own authorization, as they do through an agent.
+- **Agents** are served as tools that take one required `prompt` string, at most `AgentAsMcpTool::MAX_PROMPT_LENGTH` characters, and run with the agent's own timeout and its published prompt. `tools/list` leaves out every agent the caller may not `run` (`runOwned` for an owned agent), name and description included, and a call re-checks `run`. A refused call answers `Unauthorized.`, an invalid prompt the field message, and a failed run (a provider error, a sub-agent cycle) `The agent run failed.`, each as a tool error while the server stays served.
+- **Order.** Tools in their list order, then virtual agents by slug, then concrete agents.
+- **Drift.** When a tool and an agent come to share an MCP name (an agent registered after the server was saved), the tool is served and a `virtual-mcp-name-collision` warning is logged. A stale entry is skipped, the rest is served and a `virtual-mcp-stale-entry` warning is logged. Each warning is logged once per server and entry per `cortex.mcp.warning_ttl` seconds.
+
+**Cost.** Exposed agents spend model tokens on every call by a caller allowed to `connect` and `run`. Cortex puts no rate limit, cost cap or concurrency limit on them. Grant `cortex.virtual-servers.connect` and the agents' `run` with that in mind, and add a rate-limiting middleware to `cortex.mcp.virtual.middleware` if you need one.
+
+**Auditing.** Server and version changes are audited like agents' (see [Auditing](#auditing)), and an agent run through a server is the usual run entry with the server's `virtual_server_id`.
+
+**Full guide:** [Policies](docs/policies.md#virtual-mcp-servers). It covers the abilities per operation and the hybrid rule for owned servers.
+
 ## Auditing
 
 Cortex keeps no audit log of its own: it requires refactor-circus/keen and records through it. Keen writes these entries with source `cortex`:
 
-- **Changes.** Every action that changes a Cortex record (agents and their versions, overrides and their versions, redirect domains) writes one entry. Records are named by what identifies them: a tool description by its `tool`, server instructions by their `server`, a concrete agent override by its `agent`, a redirect domain by its `domain`, and each version as `"{parent label} v{version}"`, such as `list-x-tool v3`.
+- **Changes.** Every action that changes a Cortex record (agents and their versions, virtual MCP servers and their versions, overrides and their versions, redirect domains) writes one entry. Records are named by what identifies them: a tool description by its `tool`, server instructions by their `server`, a concrete agent override by its `agent`, a redirect domain by its `domain`, and each version as `"{parent label} v{version}"`, such as `list-x-tool v3`.
 - **Agent runs.** Each run writes one `virtual_agent.ran` entry, about the virtual agent, or one `concrete_agent.ran` entry. The context holds the run's `invocation_id`, the `provider` and `model` of a virtual agent's run (`null` when the response lacks them) or the registered `agent` of a concrete one, and the token usage as flat `prompt_tokens` and `completion_tokens`, plus `cache_read_tokens` and `reasoning_tokens` when the provider reports them. A failed run writes no entry.
 - **Agent tool calls.** Each agent call to a tool registered with Cortex writes one `agent_tool_call.recorded` entry, with surface `cortex`. The context holds the `tool` (its registered name), the owning `package` (null for a tool of your own), the run's `invocation_id`, the call's `tool_invocation_id`, the `agent` class, `failed`, the exception class as `error` (failures only), `duration_ms` and `argument_keys`, the sorted argument names. Calls to tools Cortex does not hold are not recorded.
 
 - **Owned virtual agents.** Every entry about a virtual agent (its runs and its changes) carries `owner_type` and `owner_id` as top-level context keys, null for an unowned agent, and Keen labels an owned agent `{slug} ({owner_type}:{owner_id})`, such as `reviewer (workspace:12)`.
+- **Virtual MCP servers.** Creating, updating and deleting a server, and adding or publishing one of its versions (an older version published again included), each write one entry about the server, with `owner_type` and `owner_id` in context. A server is labelled `{slug}` or `{slug} ({owner_type}:{owner_id})`, and a version `{server label} v{n}`. An agent run through a virtual server writes its usual `virtual_agent.ran` or `concrete_agent.ran` entry, with the server's `virtual_server_id` added to the context.
 
 No entry holds an agent's input, its response text or tool argument values.
 
@@ -631,7 +696,7 @@ Cortex's history is served by Keen, not by Cortex:
 - `GET /cortex/history` (route `cortex.history.index`), under Cortex's `routes.prefix` and behind its `routes.middleware`;
 - Keen's history tool for `cortex`, which Keen adds to `CortexServer` and which tool search finds beside Cortex's own tools.
 
-Both answer Cortex's entries, newest first, with Keen's filters (see Keen's README, "Package history"). With `cortex.audit.enabled` off the route answers 404 and the tool is not offered. Cortex decides who may read it with `Keen::authorizeHistory('cortex', ...)`: guests are refused; with `cortex.authorization.enabled` off every signed-in user may read it; otherwise the whole history needs `cortex.audit.view`, and one record's history needs `view` on the record (`viewOwned` for an owned virtual agent), or `viewAny` on its class once it is gone. The history of a virtual agent that is gone, or whose owner is gone, needs `cortex.audit.view`.
+Both answer Cortex's entries, newest first, with Keen's filters (see Keen's README, "Package history"). With `cortex.audit.enabled` off the route answers 404 and the tool is not offered. Cortex decides who may read it with `Keen::authorizeHistory('cortex', ...)`: guests are refused; with `cortex.authorization.enabled` off every signed-in user may read it; otherwise the whole history needs `cortex.audit.view`, and one record's history needs `view` on the record (`viewOwned` for an owned virtual agent or virtual server), or `viewAny` on its class once it is gone. The history of a virtual agent or virtual server that is gone, or whose owner is gone, needs `cortex.audit.view`; a server version's history follows its server.
 
 ## Events
 
@@ -653,6 +718,14 @@ TriageAgent::fake(['Canned triage.']);
 
 DbAgent::assertPrompted(fn ($prompt) => str_contains($prompt->prompt, 'tickets'));
 ```
+
+## Upgrading to 3.2
+
+Cortex 3.2 adds virtual MCP servers, off by default. In short (the full steps are in [UPGRADE.md](UPGRADE.md)):
+
+1. **Run the migration:** `php artisan migrate` (publish or copy `2026_12_11_000002_create_cortex_virtual_server_tables.php` first).
+2. **Grant the new abilities** `cortex.virtual-servers.{view,create,update,delete,connect}` where you want them; host policies and Gates without them refuse them.
+3. **`CortexServer` serves nine more tools** (42), and a published config keeps working without the new `policies`, `tables` and `mcp.virtual` keys.
 
 ## Upgrading to 3.1
 

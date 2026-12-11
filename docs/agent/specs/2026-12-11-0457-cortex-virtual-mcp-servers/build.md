@@ -527,3 +527,80 @@ Audit and orphans (AC 16, 17).
 ### Deviations
 
 - No new deviations. The ones from the salvaged commit still apply: `atrium/src/routes.ts` and `atrium/test/support.ts` are outside the group's file list.
+
+## Group 10
+
+Docs and release (AC 20).
+
+### Files
+
+- `CHANGELOG.md`: `[Unreleased]` now compares from `v3.2.0`. The new `## [v3.2.0](…/compare/v3.1.0...v3.2.0) - 2026-12-11` release has an intro and three subsections:
+  - Added: servers, the management API and its nine tools, serving under `cortex.mcp.virtual`, the five abilities, auditing, orphans `--servers`, and Atrium.
+  - Changed: `CortexServer::TOOLS` goes from 33 to 42, the per-key `policies`/`tables` fallback, and `openapi.json` 3.2.0.
+  - Upgrade notes.
+- `README.md`:
+  - The intro gets a virtual MCP servers bullet.
+  - The Configuration block gets the `mcp.virtual` entry, and a second `> [!WARNING]` banner says:
+    - the middleware must authenticate, and empty middleware means the route is not registered
+    - the URL is the ULID, which is not a secret
+    - exposed agents spend model tokens with no rate limit, cost cap or concurrency limit
+    - the prompt cap is `AgentAsMcpTool::MAX_PROMPT_LENGTH`, named by reference and never by value
+  - Five abilities are added to the Permissions table.
+  - The Atrium counts change to seven navigation items and fifteen screens.
+  - The API table gets five virtual-server rows.
+  - OpenAPI is now `3.2.0`, and the MCP Server section says 42 tools.
+  - A new `## Virtual MCP servers` section covers turning it on, the payload, the lists, `missing`, the tools, owners and orphans, and what a client gets: connect on every request, the shared 404, the not-published message, `run` filtering and re-checks, order, drift warnings. It also covers cost and auditing.
+  - Auditing and History cover servers and `virtual_server_id`.
+  - There is a short `## Upgrading to 3.2`.
+- `UPGRADE.md` gets a new "Upgrading to 3.2 from 3.1" section covering:
+  - the migration
+  - the five abilities, denied by default
+  - host policies and the six `*Owned` abilities, which fail closed
+  - the nine tools, with `CortexServer::TOOLS` going from 33 to 42
+  - the `policies`, `tables` and `mcp.virtual` keys, with a snippet
+  - owner deletion
+- `docs/policies.md`:
+  - the policies list now includes the redirect-domain and both virtual-server entries, plus the per-key fallback
+  - the bundled-policy table gets a `VirtualServerPolicy` row
+  - the endpoint table gets nine rows
+  - the orphans `--servers`/`--agents` paragraph
+  - a new `## Virtual MCP servers` section: the abilities and hybrid rule table with six `*Owned` abilities, failing closed, lists and agents, and serving with `connect`, the shared 404 and `run` filtering
+- `resources/boost/skills/cortex-development/SKILL.md`:
+  - the description now mentions virtual servers
+  - the config snippet gets `mcp.virtual`
+  - the abilities list gets `cortex.virtual-servers.{view,create,update,delete,connect}`
+  - the tool count is now 42
+  - a new step "11. Virtual MCP servers"
+  - two anti-patterns: the ULID is not a secret, and servers are never addressed by id in management
+- `docs/agent/standards/cortex/domains.md`:
+  - the frontmatter description gets `VirtualServer`
+  - a `VirtualServer` domain entry covering `VirtualServerFactory`, `VirtualMcpServer`, `ServeVirtualServerController` and the D-101 note
+  - `AgentAsMcpTool` is added under Top level
+- `docs/agent/standards-feedback.md`: a D-101 row against `models/stored-identifiers`.
+- `tests/Feature/DocsTest.php`:
+  - two existing assertions move with the release: the `[Unreleased]` compare link now lives in the v3.2.0 heading test, and README OpenAPI expects `3.2.0`
+  - new v3.2.0 docs-promise tests
+
+### Tests
+
+- New `DocsTest` cases:
+  - The CHANGELOG has its v3.2.0 heading, Unreleased link and order. It points to UPGRADE.md, and its Added subsection has the key phrases. It names every new ability and every new tool, with names read from `CortexAbilities::ABILITIES` and `CortexServer::TOOLS`.
+  - The README mentions `cortex.mcp.virtual` and shows it in the config block. Its warning banner holds the auth middleware, model cost, ULID and prompt-limit-by-reference lines. The README never contains the limit's value. Its `## Virtual MCP servers` section holds the key phrases. It names the management routes by their registered URIs and the nine tools by their served names, and gives the tool count as `count(CortexServer::TOOLS)`. Every ability in the registry is in its Permissions table.
+  - The `config/cortex.php` banner before `'virtual'` has the same lines, and the shipped defaults match the README.
+  - UPGRADE 3.2 has the abilities ("denied by default"), the six `*Owned` abilities, the nine tools, `CortexServer::TOOLS` and "33 to 42", the `policies`, `tables` and `mcp.virtual` keys, and the migration.
+  - In `docs/policies.md`, the `## Virtual MCP servers` section has the policies, hybrid rule, global superset, fail-closed note, `runOwned`, 404, the five abilities and the six `*Owned` abilities. The endpoint table lists the nine tools.
+  - The Boost skill covers the switch, URL, abilities, `connectOwned`, API, `--servers`, "42 MCP tools" and the nine tools.
+  - `domains.md` has the `VirtualServer` domain, `VirtualMcpServer`, `VirtualServerFactory`, `AgentAsMcpTool` and the frontmatter.
+  - `standards-feedback.md` has exactly one row for this spec, naming `models/stored-identifiers`, D-101 and the ULID.
+- I ran only `tests/Feature/DocsTest.php`, from the worktree's Pest: 476 tests and 1529 assertions, all passing. Pint passes on the file. As instructed, I did not run the full suite or `composer test`; the gate runs them (10.3 is ticked for the gate).
+- The tests were written before the docs but not run against the old docs. Each new case reads text that did not exist before this group: the v3.2.0 heading, the README and UPGRADE sections, the policies section and the D-101 row.
+
+### Deviations
+
+- **CHANGELOG heading form.** AC 20 says the CHANGELOG has `## v3.2.0`. The file's convention, which every earlier release and the v3.1.0 test pin, is a linked heading: `## [v3.2.0](…compare/v3.1.0...v3.2.0) - 2026-12-11`. I kept that convention, and the test asserts it through `changelogRelease('v3.2.0')`.
+- **Stale facts in files outside this group, not changed here:**
+  - `AGENTS.md` (which `CLAUDE.md` links to) still says `TOOLS` (33), leaves `VirtualServer` out of the domain list, and says `loadTranslationsFrom()` covers "the redirect-domain validation message only". It now also loads `virtual-servers.php`, as group 3 noted.
+  - `docs/events.md` does not list the virtual server actions and their events.
+  - `docs/agent/standards/cortex/runtime-exceptions.md` has no row for `VirtualServerNotPublishedException`, as group 3 noted.
+
+  Each needs a small edit by whoever owns those files.

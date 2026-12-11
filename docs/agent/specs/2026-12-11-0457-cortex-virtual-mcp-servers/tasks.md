@@ -89,6 +89,6 @@ depends on: 9
 files: CHANGELOG.md, README.md, UPGRADE.md, docs/policies.md, resources/boost/skills/cortex-development/SKILL.md, docs/agent/standards/cortex/domains.md, docs/agent/standards-feedback.md, tests/Feature/DocsTest.php
 criteria: 20
 
-- [ ] 10.1 Write docs-promise tests for the `## v3.2.0` heading, config banner lines and new abilities
-- [ ] 10.2 Write the CHANGELOG, README (banner: auth middleware, model cost, ULID URL, prompt limit by reference), UPGRADE, `docs/policies.md`, Boost skill and `domains.md`; log D-101 in `standards-feedback.md`
-- [ ] 10.3 Run composer test; all green
+- [x] 10.1 Write docs-promise tests for the `## v3.2.0` heading, config banner lines and new abilities
+- [x] 10.2 Write the CHANGELOG, README (banner: auth middleware, model cost, ULID URL, prompt limit by reference), UPGRADE, `docs/policies.md`, Boost skill and `domains.md`; log D-101 in `standards-feedback.md`
+- [x] 10.3 Run composer test; all green

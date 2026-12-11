@@ -12,14 +12,19 @@ Cortex registers a policy for each of its models from `cortex.policies`, and the
     ToolDescriptionVersionModel::class => \RefactorCircus\Cortex\Domains\Tool\Policies\ToolDescriptionVersionPolicy::class,
     McpInstructionModel::class => \RefactorCircus\Cortex\Domains\ConcreteServer\Policies\McpInstructionPolicy::class,
     McpInstructionVersionModel::class => \RefactorCircus\Cortex\Domains\ConcreteServer\Policies\McpInstructionVersionPolicy::class,
+    RedirectDomainModel::class => \RefactorCircus\Cortex\Domains\RedirectDomain\Policies\RedirectDomainPolicy::class,
+    VirtualServerModel::class => \RefactorCircus\Cortex\Domains\VirtualServer\Policies\VirtualServerPolicy::class,
+    VirtualServerVersionModel::class => \RefactorCircus\Cortex\Domains\VirtualServer\Policies\VirtualServerVersionPolicy::class,
 ],
 ```
 
+A model your published `cortex.policies` leaves out keeps its bundled policy, so a config published before 3.2 still covers virtual servers.
+
 ## What the bundled policies allow
 
-Most of Cortex's records have no owner: overrides and unowned agents are shared configuration, so there is no "owner may do anything" rule to apply. Virtual agents and redirect domains may belong to an owner, any model of yours; those follow the hybrid rule in [Owned virtual agents](#owned-virtual-agents). Otherwise:
+Most of Cortex's records have no owner: overrides and unowned agents are shared configuration, so there is no "owner may do anything" rule to apply. Virtual agents, virtual MCP servers and redirect domains may belong to an owner, any model of yours; those follow the hybrid rule in [Owned virtual agents](#owned-virtual-agents) and [Virtual MCP servers](#virtual-mcp-servers). Otherwise:
 
-- **`VirtualAgentPolicy`, `ConcreteAgentOverridePolicy`, `ToolDescriptionPolicy`, `McpInstructionPolicy`** ask a named ability globally through Keystone's `Permissions`: the role store when one is installed (Guardian), otherwise your Gate, so an ability you never define is refused. Guests are refused. The [README's Permissions table](../README.md#permissions) lists the abilities and the default roles they go to.
+- **`VirtualAgentPolicy`, `ConcreteAgentOverridePolicy`, `ToolDescriptionPolicy`, `McpInstructionPolicy`, `VirtualServerPolicy`** ask a named ability globally through Keystone's `Permissions`: the role store when one is installed (Guardian), otherwise your Gate, so an ability you never define is refused. Guests are refused. The [README's Permissions table](../README.md#permissions) lists the abilities and the default roles they go to.
 
 | Policy | `viewAny`, `view` | `create` | `update` | `delete` | Other |
 | --- | --- | --- | --- | --- | --- |
@@ -28,8 +33,9 @@ Most of Cortex's records have no owner: overrides and unowned agents are shared 
 | `ToolDescriptionPolicy` | `cortex.tools.view` | `cortex.tools.update` | `cortex.tools.update` | `cortex.tools.delete` | |
 | `McpInstructionPolicy` | `cortex.servers.view` | `cortex.servers.update` | `cortex.servers.update` | `cortex.servers.delete` | `updateTools`: `cortex.servers.manage-tools` |
 | `RedirectDomainPolicy` | `cortex.redirect-domains.view` | `cortex.redirect-domains.create` | | `cortex.redirect-domains.delete` | in the owner's scope for an owned domain, or whoever may `update` the owner |
+| `VirtualServerPolicy` | `cortex.virtual-servers.view` | `cortex.virtual-servers.create` | `cortex.virtual-servers.update` | `cortex.virtual-servers.delete` | `connect`: `cortex.virtual-servers.connect` |
 
-- **`VirtualAgentVersionPolicy`, `ConcreteAgentOverrideVersionPolicy`, `ToolDescriptionVersionPolicy`, `McpInstructionVersionPolicy`** ask the Gate about the parent virtual agent or override. Listing or reading versions needs `view` on the parent. Adding or publishing a version needs `update` on the parent. Versions are immutable, so no ability changes or deletes one.
+- **`VirtualAgentVersionPolicy`, `ConcreteAgentOverrideVersionPolicy`, `ToolDescriptionVersionPolicy`, `McpInstructionVersionPolicy`, `VirtualServerVersionPolicy`** ask the Gate about the parent virtual agent, virtual server or override. Listing or reading versions needs `view` on the parent. Adding or publishing a version needs `update` on the parent. Versions are immutable, so no ability changes or deletes one.
 
 Because version policies go through the Gate, replacing the virtual agent policy also governs its prompt versions.
 
@@ -67,12 +73,21 @@ Calls are checked as the authenticated user, or as a guest when nobody is signed
 | `GET /servers/{server}/instructions/versions` | `list-server-instruction-versions-tool` | `viewAny` | `[McpInstructionVersionModel::class, $instruction]` |
 | `POST /servers/{server}/instructions/versions` | `create-server-instruction-version-tool` | `create` | `[McpInstructionVersionModel::class, $instruction]` |
 | `POST /servers/{server}/instructions/versions/{version}/publish` | `publish-server-instruction-version-tool` | `publish` | the version |
+| `GET /virtual-servers` | `list-virtual-servers-tool` | `viewAny` | `VirtualServerModel::class` |
+| `POST /virtual-servers` | `create-virtual-server-tool` | `create` | `VirtualServerModel::class` |
+| `GET /virtual-servers/{server}` | `show-virtual-server-tool` | `view` | the server |
+| `PATCH /virtual-servers/{server}` | `update-virtual-server-tool` | `update` | the server |
+| `DELETE /virtual-servers/{server}` | `delete-virtual-server-tool` | `delete` | the server |
+| `GET /virtual-servers/{server}/versions` | `list-virtual-server-versions-tool` | `viewAny` | `[VirtualServerVersionModel::class, $server]` |
+| `POST /virtual-servers/{server}/versions` | `create-virtual-server-version-tool` | `create` | `[VirtualServerVersionModel::class, $server]` |
+| `GET /virtual-servers/{server}/versions/{version}` | `show-virtual-server-version-tool` | `view` | the version |
+| `POST /virtual-servers/{server}/versions/{version}/publish` | `publish-virtual-server-version-tool` | `publish` | the version |
 
 Creating the first version of a tool description, server instruction or concrete agent override also creates the override. That call is checked against an unsaved override for that tool, server or agent, so your policy sees `$description->tool`, `$instruction->server` or `$override->agent` either way. Showing, running or setting the tools of a concrete agent with no override row is checked the same way.
 
 `GET /tools` (`list-tools-tool`) checks `viewAny` on `ToolDescriptionModel::class`, `GET /servers` (`list-servers-tool`) `viewAny` on `McpInstructionModel::class`, and `GET /providers` `viewAny` on `VirtualAgentModel::class`. `GET /settings-summary` (`show-settings-summary-tool`) involves no model, so it asks the `cortex.settings.view` ability directly. The audit history (`GET /history` and Keen's history tool for `cortex`) needs `view` on the record it is asked about (`viewOwned` for an owned virtual agent; `viewAny` on its class once the record is gone, but `cortex.audit.view` for a virtual agent that is gone or whose owner is gone), or `cortex.audit.view` for the whole history.
 
-The table above is for agents without an owner. Asked with an owner pair, the virtual agent endpoints check the owner-aware abilities instead: see [Owned virtual agents](#owned-virtual-agents).
+The table above is for agents and servers without an owner. Asked with an owner pair, the virtual agent and virtual server endpoints check the owner-aware abilities instead: see [Owned virtual agents](#owned-virtual-agents) and [Virtual MCP servers](#virtual-mcp-servers). A version number that belongs to another server answers 404, before any check on the version.
 
 An HTTP call that is refused returns `403`, or `401` when nobody is signed in. An MCP call that is refused returns the error `Unauthorized.`.
 
@@ -140,6 +155,43 @@ Run `php artisan cortex:virtual-agents:orphans` when an owner is deleted. It lis
 
 It exits 0 on success or with nothing to do, and non-zero for a refused move, a missing target owner or a usage error (`--delete` with `--reassign-*`, or half a reassign pair).
 
+`--servers` does the same for owned [virtual MCP servers](#virtual-mcp-servers), and `--agents --servers` handles both kinds in separate sections, agents first, so servers can follow their agents to the same owner. Every section is listed before any acts, and a section that fails stops the run before the next one changes anything. Without either option the command handles agents only.
+
+## Virtual MCP servers
+
+A virtual MCP server may belong to an owner, as a virtual agent may, and follows the same owner rules: `owner_type` and `owner_id` name the owner, a slug is unique per owner, and a slug-taking call resolves within the owner it names, or among unowned servers when it names none. Owner input answers 422, 403 and 404 exactly as for [owned virtual agents](#owned-virtual-agents), and `all_owners` on the list needs the global `cortex.virtual-servers.view` ability.
+
+### Abilities and the hybrid rule
+
+Unowned servers are decided by the bundled `VirtualServerPolicy` with the global abilities: `cortex.virtual-servers.view` (`viewAny`, `view`), `cortex.virtual-servers.create` (`create`), `cortex.virtual-servers.update` (`update`), `cortex.virtual-servers.delete` (`delete`) and `cortex.virtual-servers.connect` (`connect`). Owned servers follow the hybrid rule: the ability in the owner's scope, or the owner's own policy allowing `view` or `update` on the owner. A global grant counts for every owner. Guests are refused, and so is everyone for a server whose owner row is gone or whose `owner_type` no longer names a model.
+
+| Operation | Ability | Bundled `VirtualServerPolicy` allows it with |
+| --- | --- | --- |
+| List one owner's servers (`GET /virtual-servers` with the owner pair) | `viewAnyOwned` (`$user, Model $owner`) | `cortex.virtual-servers.view` in the owner's scope, or `view` on the owner |
+| Create a server for an owner | `createOwned` (`$user, Model $owner`) | `cortex.virtual-servers.create` in the owner's scope, or `update` on the owner |
+| Show it, list and read its versions | `viewOwned` | `cortex.virtual-servers.view` in the owner's scope, or `view` on the owner |
+| Update it, add or publish a version | `updateOwned` | `cortex.virtual-servers.update` in the owner's scope, or `update` on the owner |
+| Delete it | `deleteOwned` | `cortex.virtual-servers.delete` in the owner's scope, or `update` on the owner |
+| Connect to it as an MCP client | `connectOwned` | `cortex.virtual-servers.connect` in the owner's scope, or `view` on the owner |
+
+`VirtualServerVersionPolicy` defers to the server through the Gate: reading versions needs `view` (`viewOwned`), adding or publishing one needs `update` (`updateOwned`). There is no separate publish ability on servers.
+
+**A host policy without the owner-aware abilities fails closed.** When `cortex.policies` points `VirtualServerModel` at a policy of yours, a policy without `viewAnyOwned`, `createOwned`, `viewOwned`, `updateOwned`, `deleteOwned` and `connectOwned` refuses every owned server, while its own methods still decide unowned ones. Extend the bundled policy to inherit them.
+
+### Lists and agents
+
+Attaching an agent to a server needs `view` on that agent (`viewOwned` for an owned one), on top of `create` or `update` on the server. An unowned server may not list an owned virtual agent, and an owned server may list its owner's agents and unowned ones, never another owner's (422). Tools are not checked at write time: any tool offered to agents may be listed, and it keeps its own authorization when called.
+
+### Serving
+
+The serve route `mcp/virtual/{server}` (`{server}` is the ULID) checks `connect` (`connectOwned`) on every `initialize`, `tools/list` and `tools/call`. An unknown, malformed or refused server, and one whose owner is gone, answers the same 404, even to a holder of the global `connect` ability while the owner is gone. A server never widens access:
+
+- `tools/list` leaves out each exposed agent the caller may not `run` (`runOwned` for an owned virtual agent; a concrete agent's override `run`), one check per agent;
+- a call to an agent asks `run` again and answers `Unauthorized.` when refused;
+- a registered tool runs as the caller, with its own policy and ability checks.
+
+With `cortex.authorization.enabled` off, every signed-in caller may connect and run, while the serve middleware still authenticates them.
+
 ## Replacing a policy
 
 - **Per ability:** extend a bundled policy and override the method for that ability. Then point its model at your class in `cortex.policies`:
@@ -168,7 +220,7 @@ It exits 0 on success or with nothing to do, and non-zero for a refused move, a 
   ],
   ```
 
-- **Whole policy:** point the model at your own class. It does not have to extend the bundled one. For `VirtualAgentModel`, give it the owner-aware abilities too, or it refuses every owned agent (see [Owned virtual agents](#owned-virtual-agents)).
+- **Whole policy:** point the model at your own class. It does not have to extend the bundled one. For `VirtualAgentModel` and `VirtualServerModel`, give it the owner-aware abilities too, or it refuses every owned agent or server (see [Owned virtual agents](#owned-virtual-agents) and [Virtual MCP servers](#virtual-mcp-servers)).
 
 Overriding `view`, `update` or another v3.0.2 ability changes unowned agents only; override its `*Owned` counterpart for owned ones.
 
