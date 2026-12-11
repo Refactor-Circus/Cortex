@@ -116,7 +116,7 @@ it('no longer ships a history tool of its own', function (): void {
     $names = array_map(fn (string $tool): string => app($tool)->name(), CortexServer::TOOLS);
 
     expect(class_exists('RefactorCircus\Cortex\Mcp\Tools\ListCortexHistoryTool'))->toBeFalse()
-        ->and(CortexServer::TOOLS)->toHaveCount(33)
+        ->and(CortexServer::TOOLS)->toHaveCount(42)
         ->and($names)->not->toContain('list-cortex-history-tool');
 });
 

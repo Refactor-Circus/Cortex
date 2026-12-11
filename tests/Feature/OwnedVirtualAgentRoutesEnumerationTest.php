@@ -276,7 +276,10 @@ it('derives the slug-taking routes and tools, and has a harness for each', funct
         ->flatMap(fn (Route $route): array => array_map(fn (string $method): string => $method.' '.$route->getName(), array_values(array_diff($route->methods(), ['HEAD']))))
         ->sort()->values()->all();
 
+    // Virtual server tools take a server's slug: OwnedVirtualServersTest and
+    // VirtualServerToolsTest cover them.
     $tools = collect(CortexServer::TOOLS)
+        ->filter(fn (string $tool): bool => str_starts_with($tool, 'RefactorCircus\\Cortex\\Domains\\VirtualAgent\\'))
         ->filter(fn (string $tool): bool => array_key_exists('slug', (array) (app($tool)->toArray()['inputSchema']['properties'] ?? [])))
         ->sort()->values()->all();
 
