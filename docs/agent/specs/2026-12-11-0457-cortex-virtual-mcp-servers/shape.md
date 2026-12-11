@@ -45,3 +45,5 @@ New (2026-12-11, user):
 - `cortex/mcp-responses`, `cortex/ulid-keys`: MCP answers and ULID keys (also the D-101 URL).
 - `cortex/domains`, `architecture/domain-modules`, `models/lifecycle-events`: new `VirtualServer` domain with model events.
 - `models/stored-identifiers`: applies to the JSON API and management tools; D-101 is the documented exception for the MCP URL.
+
+- **Write-time name uniqueness (new, not carried).** Same-name entries across a server's three lists fail 422 at write time; D-014 remains the serve-time rule for drift.

@@ -1,0 +1,35 @@
+- id: Q-001
+  source: spec-review
+  question: "What does the serve route answer for a server the caller may not connect to, compared with an unknown or malformed ULID?"
+  options:
+    - "404 for both (a refused caller cannot tell a refused server from a missing one)"
+    - "403 for refused and 404 for unknown or malformed (reveals existence to anyone holding the ULID)"
+    - "403 for both (nothing revealed, but a malformed ULID also answers 403)"
+  recommendation: "404 for both (a refused caller cannot tell a refused server from a missing one)"
+  evidence: "AC 11 says refusal answers 403 and also that 404 must not reveal existence; both cannot hold."
+- id: Q-002
+  source: spec-review
+  question: "Where does the max length of an exposed agent tool's prompt come from?"
+  options:
+    - "A fixed constant in AgentAsMcpTool (for example 10000 characters)"
+    - "A config key cortex.mcp.virtual.max_prompt_length with a default"
+    - "No limit beyond the model's context"
+  recommendation: "A fixed constant in AgentAsMcpTool (for example 10000 characters)"
+  evidence: "AC 12 requires a max length in the schema but gives no value; critics split between constant and config key."
+- id: Q-003
+  source: spec-review
+  question: "Can an older server version be re-published (rollback)?"
+  options:
+    - "Yes, publish accepts any version of the server and the pointer moves"
+    - "No, publish only accepts a version newer than the published one"
+    - "Yes, and an unpublish action is added too"
+  recommendation: "Yes, publish accepts any version of the server and the pointer moves"
+  evidence: "AC 3 lists Publish without rules; cortex/publish-pointer applies; virtual agents allow any version."
+- id: Q-004
+  source: spec-review
+  question: "Should tools/list hide exposed agents the caller cannot run (D-103)?"
+  options:
+    - "Filter tools/list to agents the caller may run, and still re-check at call time"
+    - "List every agent and refuse only at call time"
+  recommendation: "Filter tools/list to agents the caller may run, and still re-check at call time"
+  evidence: "AC 14 checks run only at call time, so agent names and descriptions leak to callers with connect but not run."
