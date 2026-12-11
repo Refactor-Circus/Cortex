@@ -45,7 +45,7 @@ final class AgentAsMcpToolTestServer extends Server
 /**
  * @param  array<string, mixed>  $arguments
  */
-function callAgentTool(AgentAsMcpTool $tool, array $arguments): TestResponse
+function callAgentAsMcpTool(AgentAsMcpTool $tool, array $arguments): TestResponse
 {
     AgentAsMcpToolTestServer::$serving = [$tool];
 
@@ -127,7 +127,7 @@ it('runs a virtual agent with the prompt and answers its text', function (): voi
     DbAgent::fake(['Hello from the agent.']);
     $agent = VirtualAgentModel::factory()->published()->create(['slug' => 'helper']);
 
-    $answer = agentToolAnswer(callAgentTool(AgentAsMcpTool::virtual($agent), ['prompt' => 'Hi']));
+    $answer = agentToolAnswer(callAgentAsMcpTool(AgentAsMcpTool::virtual($agent), ['prompt' => 'Hi']));
 
     expect($answer)->toBe(['isError' => false, 'text' => 'Hello from the agent.']);
     DbAgent::assertPrompted(fn ($prompt): bool => $prompt->prompt === 'Hi');
@@ -137,7 +137,7 @@ it('runs a concrete agent with the prompt and answers its text', function (): vo
     EchoAgent::fake(['Echoed.']);
     app(AgentRegistry::class)->register('echo-agent', EchoAgent::class);
 
-    $answer = agentToolAnswer(callAgentTool(AgentAsMcpTool::concrete('echo-agent'), ['prompt' => 'Say it']));
+    $answer = agentToolAnswer(callAgentAsMcpTool(AgentAsMcpTool::concrete('echo-agent'), ['prompt' => 'Say it']));
 
     expect($answer)->toBe(['isError' => false, 'text' => 'Echoed.']);
     EchoAgent::assertPrompted(fn ($prompt): bool => $prompt->prompt === 'Say it');
@@ -147,7 +147,7 @@ it('accepts a prompt at the limit', function (): void {
     DbAgent::fake(['Long read.']);
     $agent = VirtualAgentModel::factory()->published()->create(['slug' => 'helper']);
 
-    $answer = agentToolAnswer(callAgentTool(AgentAsMcpTool::virtual($agent), ['prompt' => str_repeat('a', AgentAsMcpTool::MAX_PROMPT_LENGTH)]));
+    $answer = agentToolAnswer(callAgentAsMcpTool(AgentAsMcpTool::virtual($agent), ['prompt' => str_repeat('a', AgentAsMcpTool::MAX_PROMPT_LENGTH)]));
 
     expect($answer)->toBe(['isError' => false, 'text' => 'Long read.']);
 });
@@ -156,7 +156,7 @@ it('refuses a prompt over the limit with the field message', function (): void {
     DbAgent::fake(['Never sent.']);
     $agent = VirtualAgentModel::factory()->published()->create(['slug' => 'helper']);
 
-    $answer = agentToolAnswer(callAgentTool(AgentAsMcpTool::virtual($agent), ['prompt' => str_repeat('a', AgentAsMcpTool::MAX_PROMPT_LENGTH + 1)]));
+    $answer = agentToolAnswer(callAgentAsMcpTool(AgentAsMcpTool::virtual($agent), ['prompt' => str_repeat('a', AgentAsMcpTool::MAX_PROMPT_LENGTH + 1)]));
 
     expect($answer)->toBe([
         'isError' => true,
@@ -169,7 +169,7 @@ it('refuses a missing or empty prompt with the field message', function (array $
     DbAgent::fake(['Never sent.']);
     $agent = VirtualAgentModel::factory()->published()->create(['slug' => 'helper']);
 
-    $answer = agentToolAnswer(callAgentTool(AgentAsMcpTool::virtual($agent), $arguments));
+    $answer = agentToolAnswer(callAgentAsMcpTool(AgentAsMcpTool::virtual($agent), $arguments));
 
     expect($answer)->toBe([
         'isError' => true,
@@ -186,7 +186,7 @@ it('answers a runtime failure with a fixed message and reports it', function ():
     DbAgent::fake(fn (): never => throw new RuntimeException('provider down: secret-detail'));
     $agent = VirtualAgentModel::factory()->published()->create(['slug' => 'helper']);
 
-    $answer = agentToolAnswer(callAgentTool(AgentAsMcpTool::virtual($agent), ['prompt' => 'Hi']));
+    $answer = agentToolAnswer(callAgentAsMcpTool(AgentAsMcpTool::virtual($agent), ['prompt' => 'Hi']));
 
     expect($answer)->toBe(['isError' => true, 'text' => 'The agent run failed.']);
     Exceptions::assertReported(RuntimeException::class);
@@ -203,7 +203,7 @@ it('answers a cyclic sub-agent graph as a failed run', function (): void {
         'sub_agent_id' => $a->getKey(),
     ]);
 
-    $answer = agentToolAnswer(callAgentTool(AgentAsMcpTool::virtual($a), ['prompt' => 'Hi']));
+    $answer = agentToolAnswer(callAgentAsMcpTool(AgentAsMcpTool::virtual($a), ['prompt' => 'Hi']));
 
     expect($answer)->toBe(['isError' => true, 'text' => 'The agent run failed.']);
     Exceptions::assertReported(CircularAgentReferenceException::class);
@@ -214,7 +214,7 @@ it('answers Unauthorized. when the caller may not run the agent, before validati
     DbAgent::fake(['Never sent.']);
     $agent = VirtualAgentModel::factory()->published()->create(['slug' => 'helper']);
 
-    $answer = agentToolAnswer(callAgentTool(AgentAsMcpTool::virtual($agent, fn (): bool => false), $arguments));
+    $answer = agentToolAnswer(callAgentAsMcpTool(AgentAsMcpTool::virtual($agent, fn (): bool => false), $arguments));
 
     expect($answer)->toBe(['isError' => true, 'text' => 'Unauthorized.']);
     DbAgent::assertNeverPrompted();
@@ -227,7 +227,7 @@ it('runs the agent when the caller may run it', function (): void {
     DbAgent::fake(['Allowed.']);
     $agent = VirtualAgentModel::factory()->published()->create(['slug' => 'helper']);
 
-    $answer = agentToolAnswer(callAgentTool(AgentAsMcpTool::virtual($agent, fn (): bool => true), ['prompt' => 'Hi']));
+    $answer = agentToolAnswer(callAgentAsMcpTool(AgentAsMcpTool::virtual($agent, fn (): bool => true), ['prompt' => 'Hi']));
 
     expect($answer)->toBe(['isError' => false, 'text' => 'Allowed.']);
 });

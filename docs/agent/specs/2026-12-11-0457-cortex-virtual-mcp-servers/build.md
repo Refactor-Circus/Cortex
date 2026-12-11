@@ -78,3 +78,56 @@ Actions, Data, entries and resources (AC 3, 5, 7, 8).
 - `PublicationCache::virtualServerKey()` comes from group 3 (same wave, owner of `src/Support/PublicationCache.php`). This group depends only on group 1 in `tasks.md`, so on its own branch it needs group 3's merge to go green.
 - `src/Domains/VirtualServer/Support/VirtualServerEntryRule.php` is outside the group's file list. It is the per-entry validation rule the Data's `rules()` use (owner-scoped slug lookup, view check on attached agents, MCP name format, cross-list collision on the later field).
 - `src/Domains/VirtualServer/Exceptions/InvalidVirtualServerOwnerException.php` was already written in group 1, and this group did not change it.
+
+## Group 3
+
+Commit `a15be09` on `ring-master/2026-12-11-0457-cortex-virtual-mcp-servers--g3`.
+
+### Files
+
+- `src/Support/AgentAsMcpTool.php` (new, `@internal`, beside `AiToolAsMcpTool`). `MAX_PROMPT_LENGTH = 10000` (D-107) is the only place the limit lives. `AgentAsMcpTool::virtual(VirtualAgentModel, ?Closure $authorize)` names the tool by slug. `AgentAsMcpTool::concrete(string $name, ?Closure $authorize)` names it by registered name. Each runs through `RunVirtualAgentAction` / `RunConcreteAgentAction`, so `AgentFactory` builds the graph on each call, the agent's own timeout applies and the run is audited as before (AC 16). The tool takes one required `prompt` string: the schema has `minLength` 1 and `maxLength` `MAX_PROMPT_LENGTH`, and the rules are `required|string|max`. `handle()` runs in this order:
+  1. The optional `authorize` callback. A refusal answers `Unauthorized.` before the input is read. Group 7 passes its `run`/`runOwned` check here (AC 14, D-103).
+  2. Validation. A failure answers the field message.
+  3. The run. Any throwable from it (a `CircularAgentReferenceException`, an unpublished sub-agent, the provider) is `report()`ed and answered `The agent run failed.`.
+
+  All three are `Response::error`, so `isError` is true.
+- `src/Support/PublicationCache.php`: adds `virtualServerKey(string $serverId)`, which builds `{cortex.published}.virtual-server.{id}` from the server id alone, as AC 12 says.
+- `src/Domains/VirtualServer/Exceptions/VirtualServerNotPublishedException.php` (new). `forServer($server)` takes its message from `cortex::virtual-servers.not-published` ("This server has no published version."), and `context()` puts `server_id` in the log context.
+- `lang/en/virtual-servers.php` (new): `not-published` and `agent-run-failed`.
+- `tests/Feature/AgentAsMcpToolTest.php` (new) and `tests/Arch/PublicationCacheKeyTest.php` (extended).
+
+### Tests
+
+- `AgentAsMcpToolTest` calls each tool through laravel/mcp's own `tools/call`, using a bare test server declared in the file. It covers:
+  - the constant
+  - name, title and description for virtual agents (with and without a description) and concrete agents
+  - the input schema (`prompt` only, string, `maxLength`, required)
+  - virtual and concrete runs answering the agent text
+  - a prompt at the limit, which passes
+  - a prompt over the limit, and a missing or empty one: `isError` true with the field message, and the agent never prompted
+  - a runtime failure: `The agent run failed.`, no detail leaked, and the exception reported
+  - a sub-agent cycle: the same message, with `CircularAgentReferenceException` reported
+  - the `authorize` callback refusing (`Unauthorized.` with and without a prompt, the agent never prompted) and allowing
+  - the not-published exception: a `CortexException` whose message is the translation and differs from `Unauthorized.` and `Not found.`, with `server_id` in its context
+- `PublicationCacheKeyTest` adds three things:
+  - `.virtual-server.` joins the formats only the key builder may write.
+  - `virtualServerKey` takes exactly one required `serverId`.
+  - The key is in the `{cortex.published}` family, ends with the id, differs per id and differs from the agent key.
+
+  Paths are still normalised with `DIRECTORY_SEPARATOR`, so the test passes on every OS.
+- I ran only the two test files: 24 tests, 55 assertions, all pass. Pint passes on every touched file. I did not run the full suite (the gate runs it). Larastan cannot bootstrap in this worktree for the same local reason as group 1: the symlinked Atrium registers `PennantPlus\Atrium\PennantPlugin`, which is not installed here.
+
+### Deviations
+
+- Translation path: the file is `lang/en/virtual-servers.php`, not the `resources/lang/en/virtual-servers.php` the task names. `CortexServiceProvider` loads the `cortex::` namespace from `lang/` (beside `lang/en/cortex.php`), so `lang/` is the only place `cortex::virtual-servers.not-published` resolves without changing the provider, which another group owns. CLAUDE.md's note that `loadTranslationsFrom()` covers "the redirect-domain validation message only" is now out of date. That is for group 10 (docs) to fix.
+- `AgentAsMcpTool` takes an optional `authorize` callback, which the task text does not list. Group 7 owns the run re-check (AC 14) but cannot edit this file, so the hook is here for it to use.
+- `cortex/runtime-exceptions` asks for a row for each new runtime exception. `VirtualServerNotPublishedException` needs one in `docs/agent/standards/cortex/runtime-exceptions.md` (thrown by `VirtualMcpServer`, group 7). No group owns that file, so the row is left for group 10's docs pass or a review fix.
+- Retry check: the retry re-ran both test files on commit `a15be09` (24 tests, 55 assertions, all pass) and left the code as it was.
+
+## Wave 1 integration
+
+Merged `--g2` (`2a2fe22`) and then `--g3` (`a15be09`) into the job branch with `--no-ff`. Neither merge had a conflict. Two fixes on the merged branch brought `composer test:unit` to green (1470 tests passed):
+
+- `tests/Feature/AgentAsMcpToolTest.php`: group 3's helper `callAgentTool()` clashed with the global helper of the same name in `tests/Feature/AgentToolCallsTest.php`, which stopped the whole suite from loading. The group 3 helper is now `callAgentAsMcpTool()`.
+- `tests/Feature/EventsTest.php`: the action-count guard goes from 41 to 50 for group 2's nine new actions. All of them still pair one start event with one finish event.
+- Group 2's six cache tests, which needed group 3's `PublicationCache::virtualServerKey()`, now pass, so 2.3 holds on the merged branch.

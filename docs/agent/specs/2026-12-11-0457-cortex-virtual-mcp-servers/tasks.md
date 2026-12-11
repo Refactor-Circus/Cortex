@@ -25,9 +25,9 @@ depends on: 1
 files: src/Support/AgentAsMcpTool.php, src/Support/PublicationCache.php, src/Domains/VirtualServer/Exceptions/VirtualServerNotPublishedException.php, resources/lang/en/virtual-servers.php, tests/Feature/AgentAsMcpToolTest.php, tests/Arch/PublicationCacheKeyTest.php
 criteria: 12
 
-- [ ] 3.1 Write tests: `AgentAsMcpTool` wraps virtual and concrete agents (name, description, prompt schema with `MAX_PROMPT_LENGTH`, at and over the limit), runtime failure and cycle errors become MCP errors; the server key in the `PublicationCache` key builder (arch test keeps passing on every OS); the not-published exception and its translation
-- [ ] 3.2 Implement `AgentAsMcpTool`, the server key, the exception and `resources/lang/en/virtual-servers.php`
-- [ ] 3.3 Run vendor/bin/pest; all green
+- [x] 3.1 Write tests: `AgentAsMcpTool` wraps virtual and concrete agents (name, description, prompt schema with `MAX_PROMPT_LENGTH`, at and over the limit), runtime failure and cycle errors become MCP errors; the server key in the `PublicationCache` key builder (arch test keeps passing on every OS); the not-published exception and its translation
+- [x] 3.2 Implement `AgentAsMcpTool`, the server key, the exception and `resources/lang/en/virtual-servers.php`
+- [x] 3.3 Run vendor/bin/pest; all green
 
 ## Group 4: HTTP management API
 depends on: 2
