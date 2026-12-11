@@ -380,13 +380,15 @@ it('publishes any version of the server, an older one included, and forgets the 
     $create->execute($server, new CreateVirtualServerVersionData(content: 'v2'));
     $publish = app(PublishVirtualServerVersionAction::class);
 
-    $v2 = $publish->execute($server, 2);
+    // The action answers the server it was given, so read each published
+    // version before the next publish moves the pointer again.
+    $v2 = $publish->execute($server, 2)->publishedVersion;
     vsaCacheStale($server);
-    $v1 = $publish->execute($server, 1);
+    $v1 = $publish->execute($server, 1)->publishedVersion;
 
-    expect($v2->publishedVersion?->version)->toBe(2)
-        ->and($v1->publishedVersion?->version)->toBe(1)
-        ->and($v1->publishedVersion?->content)->toBe('v1')
+    expect($v2?->version)->toBe(2)
+        ->and($v1?->version)->toBe(1)
+        ->and($v1?->content)->toBe('v1')
         ->and($server->refresh()->publishedVersion?->version)->toBe(1)
         ->and(vsaCacheForgotten($server))->toBeTrue();
 

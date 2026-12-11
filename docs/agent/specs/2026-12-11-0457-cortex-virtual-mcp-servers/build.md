@@ -49,3 +49,32 @@ Schema, models, policies and abilities (AC 1, 2, 9).
 ### Deviations
 
 - None beyond those listed for group 1 above.
+
+## Group 2
+
+Actions, Data, entries and resources (AC 3, 5, 7, 8).
+
+### Files
+
+- `src/Domains/VirtualServer/Actions/*.php`: Create, Update (partial, `Missing`), Delete, List (paginated, `all_owners`), Show, and for versions Create (next number after `lockForUpdate()`, one retry on a unique violation), List, Show and Publish (any version of the server, `firstOrFail()` on the server's own versions). Each action dispatches its starting and finished events around one `DB::transaction()`. Update, Delete, version Create with publish, and Publish forget the server's `PublicationCache` entry after commit.
+- `src/Domains/VirtualServer/Data/*.php`: `CreateVirtualServerData`, `UpdateVirtualServerData`, `CreateVirtualServerVersionData`, `ListVirtualServersData`, `ListVirtualServerVersionsData`, with `rules()` on each and `pagination()` on the lists.
+- `src/Domains/VirtualServer/Events/*ActionEvent.php`: 18 starting/finished action events.
+- `src/Domains/VirtualServer/Exceptions/DuplicateVirtualServerEntryException.php`.
+- `src/Domains/VirtualServer/Concerns/ResolvesOwnedVirtualServer.php`: the owner concern for group 4's and group 5's requests.
+- `src/Domains/VirtualServer/Resources/VirtualServerResource.php`, `VirtualServerVersionResource.php`, each with `schema()` and the `missing` markers.
+- `src/Domains/VirtualServer/Support/VirtualServerEntries.php`: resolves a server's entries into MCP names.
+- `src/Domains/VirtualServer/Support/VirtualServerEntryRule.php`: not in the group's file list (see Deviations).
+- Tests: `tests/Feature/VirtualServerActionsTest.php`, `VirtualServerEntriesTest.php`, `VirtualServerResourcesTest.php`.
+
+### Tests
+
+- Actions: create, partial update, delete (versions and agent links go, the agents stay), list with `all_owners`, show, version numbering (two sequential creates give n and n+1; a simulated unique violation is retried once), publishing v2 then v1 (`published_version` is v1 and the cache entry is forgotten), and a version number only another server has (404). Data input rules: registered tools, owner-first then unowned slugs, concrete names, MCP name format, a cross-list collision refused on the later field. An unowned server refuses an owned agent, and an owned server refuses another owner's agent. Resources: `schema()` and `missing`.
+- Retry fix: the re-publish test read `publishedVersion` from both `execute()` results after the second publish. The action returns the server instance it was given, so both results were the same object and showed v1. The test now reads each published version right after its own call.
+- Run in this retry: the group's three test files plus `tests/ArchTest.php`, with group 3's `PublicationCache` (from `ring-master/...--g3`) temporarily checked out: 61 passed. That file was restored before the commit. On this branch alone, the 6 tests that touch the cache fail with `Call to undefined method PublicationCache::virtualServerKey()`. That method is group 3's: its branch adds `virtualServerKey(string $serverId)` with the same signature, so the tests pass once the wave is merged. Pint passes on the group's files. The full suite was not run, as instructed; the gate runs it.
+
+### Deviations
+
+- Action events are in `src/Domains/VirtualServer/Events/`, not `Events/Action/`. Keystone's `Arch::actionEventGaps()` only matches `...\Events\{Class}` (see group 1).
+- `PublicationCache::virtualServerKey()` comes from group 3 (same wave, owner of `src/Support/PublicationCache.php`). This group depends only on group 1 in `tasks.md`, so on its own branch it needs group 3's merge to go green.
+- `src/Domains/VirtualServer/Support/VirtualServerEntryRule.php` is outside the group's file list. It is the per-entry validation rule the Data's `rules()` use (owner-scoped slug lookup, view check on attached agents, MCP name format, cross-list collision on the later field).
+- `src/Domains/VirtualServer/Exceptions/InvalidVirtualServerOwnerException.php` was already written in group 1, and this group did not change it.
