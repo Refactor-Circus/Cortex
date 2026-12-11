@@ -188,3 +188,9 @@ HTTP management API (AC 4, 6).
 - **Listing scope.** The `all_owners` / owner scope logic sits in `IndexVirtualServersRequest`, because group 2 left no `ListsVirtualServersByOwner` concern beside `ResolvesOwnedVirtualServer`. Group 5's list tool will need the same logic. A shared concern in `Concerns/` would avoid a second copy.
 - **`tests/Feature/OpenApiTest.php` fails until group 9 regenerates `openapi.json` and the client.** The new `cortex.virtual-servers.*` routes are not in the committed document yet (`documents every cortex route and no other`, `matches a fresh export`). Group 9 owns those files.
 - **The tests went in after the code, not before it.** The code was drafted first. All three test files fail without the routes.
+
+### Retry
+
+- No code or test changes. On `9067e8e`, I re-ran the group's three test files plus `tests/ArchTest.php`: 128 tests and 571 assertions, all passing.
+- The first attempt ticked `tasks.md` and wrote this section only in this branch's copy of the spec folder. This retry also ticks the tasks and appends this section in the job worktree.
+- `tests/Feature/OpenApiTest.php` has 2 failures (`matches a fresh export`, `documents every cortex route and no other`) because `openapi.json` does not list the new routes yet. `composer client:generate` fixes it (11 of 11 pass). The regenerated `client/src/schema.d.ts`, however, is one of the Atrium build's inputs (`dist/atrium/build.json`), so `AtriumModuleTest` (`was built from the sources as they are now`) fails until `dist/atrium` is rebuilt. That rebuild needs pnpm, which is not installed in this shell, and the GitHub-pinned Atrium SDK. All three artifacts belong to group 9, so I reverted the regeneration and returned the sequencing question as a decision.
