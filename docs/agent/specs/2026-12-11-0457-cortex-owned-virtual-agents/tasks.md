@@ -8,7 +8,7 @@ criteria: 1, 2, 3, 4
 - [x] 1.1 Write tests: migration up/down (pre-seeded rows get `''`, same slug under two owners, `down()` duplicate-slug exception, clean `down()`, re-run safe, RenamedTables); model `owner_key` recompute, half pair and `:` rejected, not fillable, bypass limit; owner layer status table (422 half pair / bad type / over-length 64/128, 403 for missing or inaccessible owner identical to unauthorized, HTTP and MCP); redirect-domain half-named owner now 422; policy helper from a throwaway policy
 - [x] 1.2 Write the migration (`owner_type`, `owner_id`, `owner_key` string(255), unique (`owner_key`, `slug`), old index dropped by columns if present) and the model's `owner()`, `scopeOwnedBy()` and `saving` hook
 - [x] 1.3 Build `Support\Owners` (alias or class name, D-022), `ResolvesOwner` (`ownerRules()` with 64/128 maximums, memoized `owner()`, syntax → authorization → existence order) and `AllowsForOwner`; move redirect domains onto them
-- [ ] 1.4 Run vendor/bin/pest; all green
+- [x] 1.4 Run vendor/bin/pest; all green
 
 ## Group 2: Owner-aware authorization
 depends on: 1

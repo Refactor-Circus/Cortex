@@ -13,3 +13,11 @@ Checked: the unchanged redirect-domain subclasses (`IndexRedirectDomainsRequest`
 Committed: the group's listed paths, with 1.1 to 1.3 ticked.
 
 Left: 1.4 (the suite run, done by the gate). `tests/Feature/RedirectDomainsTest.php` is also modified in the tree (two assertions moved from 404 to 422 and 403 for the new owner rule, D-012/D-021); it is not in group 1's file list, so it is left uncommitted. The suite needs that change, so it has to be committed with this group (or whichever round fixes it).
+
+## Group 1
+
+Retry finishing 1.4. Tasks 1.1 to 1.3 were already committed (3fac04c) and are kept as they are.
+
+- Files: `tests/Feature/RedirectDomainsTest.php` (outside the group's file list): the leftover change from the salvaged build is now committed. A store with an `owner_type` that names no model now expects 422 on `owner_type` instead of 404 (D-012, D-022), and a store naming a missing owner of a valid type expects 403 instead of 404 (D-021). Without this change the existing suite contradicts the shared owner layer.
+- Tests: 1.4 is ticked. As instructed, the suite was not run here. The gate runs `vendor/bin/pest`.
+- Deviations: one file outside the list (`tests/Feature/RedirectDomainsTest.php`), changed only to match decisions D-012 and D-021.

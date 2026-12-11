@@ -158,11 +158,14 @@ it('refuses invalid domains and unknown owners over the json api', function (): 
         ->assertUnprocessable()
         ->assertJsonValidationErrors('domain');
 
+    // An owner type that names no model is invalid input; a missing owner
+    // is refused as one the caller may not manage (the shared owner layer).
     $this->postJson(route('cortex.redirect-domains.store'), ['domain' => 'claude.ai', 'owner_type' => 'Nope\\Missing', 'owner_id' => '1'])
-        ->assertNotFound();
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('owner_type');
 
     $this->postJson(route('cortex.redirect-domains.store'), ['domain' => 'claude.ai', 'owner_type' => VirtualAgentModel::class, 'owner_id' => 'missing'])
-        ->assertNotFound();
+        ->assertForbidden();
 });
 
 it('lists domains over mcp with parity to the http payload', function (): void {
