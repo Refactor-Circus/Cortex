@@ -82,7 +82,7 @@ criteria: 18, 19
 - [x] 9.1 Write vitest cases: list and owner filter requests, owner pair on detail calls, `missing` markers, versions and publish; screens declared in integration.json and the screens map
 - [x] 9.2 Regenerate `openapi.json` (`info.version` 3.2.0) and the client with `composer client:generate`
 - [x] 9.3 Build the screens with Nuxt UI only; `pnpm -C atrium install`, `typecheck`, `test`, `build`; commit `dist/atrium`
-- [ ] 9.4 Run vendor/bin/pest; all green
+- [x] 9.4 Run vendor/bin/pest; all green
 
 ## Group 10: Docs and release
 depends on: 9

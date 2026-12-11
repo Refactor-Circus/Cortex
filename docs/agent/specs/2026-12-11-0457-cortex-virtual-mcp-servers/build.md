@@ -511,3 +511,19 @@ Audit and orphans (AC 16, 17).
 ### Left
 
 - 9.4: I did not run `vendor/bin/pest`, as instructed. The gate runs it.
+
+## Group 9
+
+### Files
+
+- `docs/agent/specs/2026-12-11-0457-cortex-virtual-mcp-servers/tasks.md`: 9.4 is ticked.
+- `docs/agent/specs/2026-12-11-0457-cortex-virtual-mcp-servers/build.md`: this section.
+- No code changed. Tasks 9.1 to 9.3 were finished and committed in `1e2ddb1` (see "Group 9 (salvaged)" above), and the worktree was clean when this retry started.
+
+### Tests
+
+- 9.4 (`vendor/bin/pest`): not run here, as instructed. The gate runs it after the build and covers AC 18 (`tests/Feature/OpenApiTest.php`) and AC 19 (`tests/Feature/AtriumModuleTest.php`, plus the vitest cases already run in the salvaged commit).
+
+### Deviations
+
+- No new deviations. The ones from the salvaged commit still apply: `atrium/src/routes.ts` and `atrium/test/support.ts` are outside the group's file list.
