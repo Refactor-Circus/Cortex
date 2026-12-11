@@ -225,3 +225,11 @@ Deviations:
   - the shared fixtures need `owner_type` and `owner_id`, now required in `VirtualAgentResource`, and `can_list_all_owners`, or typecheck fails;
   - it also gains the `ownedAgent` and `ownedRunnableAgents` fixtures.
 - The five group 3 request files listed above (outside the group's list), committed with the regenerated `openapi.json`.
+
+## Group 6
+
+This retry keeps the salvaged work in b8902c0 and ac5d63a, which finished tasks 6.1 to 6.4 (see "Group 6 (salvaged)" above). Only 6.5 was left.
+
+- Files: no code changed. `tasks.md` ticks 6.5, and this section was added.
+- Tests: the full `vendor/bin/pest` run (6.5) was not run here, because the instructions leave it to the gate. 6.5 is ticked so the gate's run covers it. The checks recorded for the salvaged commits still stand: `OpenApiTest` 11 passed, `AtriumModuleTest` 6 passed, and Atrium `typecheck`, `test` (148 passed) and `build` all pass.
+- Deviations: none new. The two in "Group 6 (salvaged)" still apply: `atrium/test/support.ts`, and the five group 3 request files.

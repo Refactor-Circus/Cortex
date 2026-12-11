@@ -56,7 +56,7 @@ criteria: 22, 23, 24, 25
 - [x] 6.2 Regenerate `openapi.json` (`info.version` 3.1.0, workbench pin) and `client/src/schema.d.ts` with `composer client:generate`
 - [x] 6.3 Bump the Atrium SDK pin to v3.1.1, adapt the module to the SDK changes, build the owner column, filter, detail and search/picker changes with Nuxt UI only
 - [x] 6.4 `pnpm -C atrium install`, `typecheck`, `test`, `build`; commit `dist/atrium` (`build.json` `shared_api` 2.0)
-- [ ] 6.5 Run vendor/bin/pest; all green
+- [x] 6.5 Run vendor/bin/pest; all green
 
 ## Group 7: Docs and release
 depends on: 6
