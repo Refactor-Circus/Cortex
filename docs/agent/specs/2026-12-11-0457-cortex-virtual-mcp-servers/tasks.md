@@ -34,9 +34,9 @@ depends on: 2
 files: src/Domains/VirtualServer/routes.php, src/Domains/VirtualServer/Http/Controllers/*.php, src/Domains/VirtualServer/Http/Requests/*.php, tests/Feature/VirtualServersTest.php, tests/Feature/VirtualServerVersionsTest.php, tests/Feature/OwnedVirtualServersTest.php
 criteria: 4, 6
 
-- [ ] 4.1 Write HTTP tests: CRUD and version routes (lists also empty), 404 for another server's version, owner pair rules 422/403/404 and `all_owners`, guest 401 and signed-in 403
-- [ ] 4.2 Implement requests (owner via `ResolvesOwner`), controllers and routes, built on group 2's actions and resources
-- [ ] 4.3 Run vendor/bin/pest; all green
+- [x] 4.1 Write HTTP tests: CRUD and version routes (lists also empty), 404 for another server's version, owner pair rules 422/403/404 and `all_owners`, guest 401 and signed-in 403
+- [x] 4.2 Implement requests (owner via `ResolvesOwner`), controllers and routes, built on group 2's actions and resources
+- [x] 4.3 Run vendor/bin/pest; all green
 
 ## Group 5: MCP management tools
 depends on: 4

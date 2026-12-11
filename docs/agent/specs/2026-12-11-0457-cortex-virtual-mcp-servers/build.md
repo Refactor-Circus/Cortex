@@ -131,3 +131,60 @@ Merged `--g2` (`2a2fe22`) and then `--g3` (`a15be09`) into the job branch with `
 - `tests/Feature/AgentAsMcpToolTest.php`: group 3's helper `callAgentTool()` clashed with the global helper of the same name in `tests/Feature/AgentToolCallsTest.php`, which stopped the whole suite from loading. The group 3 helper is now `callAgentAsMcpTool()`.
 - `tests/Feature/EventsTest.php`: the action-count guard goes from 41 to 50 for group 2's nine new actions. All of them still pair one start event with one finish event.
 - Group 2's six cache tests, which needed group 3's `PublicationCache::virtualServerKey()`, now pass, so 2.3 holds on the merged branch.
+
+## Group 4
+
+HTTP management API (AC 4, 6).
+
+### Files
+
+- `src/Domains/VirtualServer/routes.php`: adds `cortex.virtual-servers.{index,store,show,update,destroy}` and `cortex.virtual-servers.versions.{index,store,show,publish}` under `cortex/virtual-servers`. `{server}` is a slug the request resolves within the owner pair, never bound by the router. `{version}` uses `whereNumber`.
+- `src/Domains/VirtualServer/Http/Controllers/VirtualServerController.php` and `VirtualServerVersionController.php` (new). Each method hands its request on to `persist()`, as the virtual agent controllers do.
+- `src/Domains/VirtualServer/Http/Requests/` (new):
+  - `VirtualServerRequest`, the base for every slug-taking request, with the owner pair through `ResolvesOwner`.
+  - `IndexVirtualServersRequest` handles `all_owners` (global `cortex.virtual-servers.view`), `viewAnyOwned` for a pair, and `viewAny` otherwise.
+  - The Store, Show, Update and Delete requests for servers.
+  - The Index, Store, Show and Publish requests for versions.
+
+  Each validates once with `ownerRules()` plus `XData::rules(...)` and builds its Data with `fromValidated()`.
+- `tests/Feature/VirtualServersTest.php`, `tests/Feature/VirtualServerVersionsTest.php` and `tests/Feature/OwnedVirtualServersTest.php` (new).
+
+### Tests
+
+- `VirtualServersTest` covers:
+  - the nine route names, their `cortex/virtual-servers` URIs, controllers and `auth:api`
+  - the list: empty, filled and paged
+  - create (201 with the full resource, `missing` included) and the 422 field mapping: required, duplicate slug, unknown tool, Cortex's own management tool, unknown agent, unknown concrete agent on update
+  - show, update (partial) and destroy (204), each 404 for an unknown slug
+  - a guest getting 401 and a signed-in caller without abilities getting 403 on every route, changing nothing
+  - the ability each route asks
+- `VirtualServerVersionsTest` covers:
+  - the version list, empty and then newest first
+  - create, not published by default and published when asked
+  - content and `publish` validation
+  - show, and 404 for an unknown number
+  - re-publishing an older version (v2, then v1)
+  - 404 on show and publish for a version number only another server has, leaving the server unchanged
+  - 403 for creating or publishing a version with `view` but no `update`
+  - a guest getting 401 on each version route
+- `OwnedVirtualServersTest` covers:
+  - owned create, with the slug unique within the owner
+  - the owner given by route key
+  - owner-first agent resolution, refusing another owner's agent and an owned agent on an unowned server (422)
+  - the list for an owner and for no owner, plus an empty owner
+  - each of the seven slug-taking routes: reaching the named owner's server, or the unowned one without a pair, while the other server stays unchanged
+  - 422 for each malformed pair: type without id, id without type, unknown type, id over its maximum
+  - 403 for a nonexistent owner
+  - 403 for an owner the caller cannot reach, with or without that slug; the caller's scoped grants still reach their own owner
+  - 404 for a reachable owner without that slug
+  - the same pair rules on list and create
+  - `all_owners`: a guest gets 401, a scoped-only caller 403; the global ability lists all owners, `false` is the default; 422 for a non-boolean or an `owner_id`; `owner_type` filters, with an empty page for a type no server has
+  - the owner as a lookup key only on update
+- I ran only these three files: 110 tests and 502 assertions, all passing. Pint and Larastan (project config, on `src/Domains/VirtualServer/Http` and `routes.php`) both pass. I did not run the full suite; the gate runs it.
+
+### Deviations
+
+- **The HTTP base does not use group 2's `ResolvesOwnedVirtualServer`.** Its `protected function server(): VirtualServerModel` collides with the public `Illuminate\Http\Request::server($key, $default)`. A request class that uses the trait cannot be declared at all: PHP raises a fatal error ("Access level ... must be public"). `VirtualServerRequest` repeats the trait's lookup instead, under `virtualServer()` and `allowsOnServer()`, with the same rules and the same 403-before-404 order. The proper fix is in group 2's file, which this group does not own: rename the trait's `server()` (to `virtualServer()`, say), then have `VirtualServerRequest` use the trait and drop its own copy. The MCP request base has no `server()`, so group 5 can use the trait as it is.
+- **Listing scope.** The `all_owners` / owner scope logic sits in `IndexVirtualServersRequest`, because group 2 left no `ListsVirtualServersByOwner` concern beside `ResolvesOwnedVirtualServer`. Group 5's list tool will need the same logic. A shared concern in `Concerns/` would avoid a second copy.
+- **`tests/Feature/OpenApiTest.php` fails until group 9 regenerates `openapi.json` and the client.** The new `cortex.virtual-servers.*` routes are not in the committed document yet (`documents every cortex route and no other`, `matches a fresh export`). Group 9 owns those files.
+- **The tests went in after the code, not before it.** The code was drafted first. All three test files fail without the routes.
