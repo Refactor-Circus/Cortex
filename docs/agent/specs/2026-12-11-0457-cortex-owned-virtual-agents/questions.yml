@@ -93,14 +93,13 @@
   },
   {
     "id": "Q-009",
-    "question": "What is the request shape for listing across owners (AC 7)?",
+    "question": "Who may read Keen history entries for owned agents?",
     "options": [
-      "Sentinel value `owner=any` on the existing `owner` parameter",
-      "Separate boolean parameter such as `all_owners=true`",
-      "Dedicated route or MCP tool for cross-owner listing"
+      "Keep Cortex's existing global history rule and document it as admin-only",
+      "Filter history entries for owned agents by the owner-scoped view check"
     ],
-    "recommendation": "Separate boolean parameter such as `all_owners=true`",
-    "evidence": "The spec's own risks section flags the sentinel as new API that review may prefer as a boolean. A boolean is a typed field in the OpenAPI and MCP schemas, and the cases it conflicts with the owner pair (`all_owners` plus `owner_type`) can be validated and tested without parsing a magic string. D-004 only says 'e.g. `owner=any`', so the shape is open.",
+    "recommendation": "Filter history entries for owned agents by the owner-scoped view check",
+    "evidence": "AC 19 adds owner data to entries that `GET /cortex/history` serves under a single `Keen::authorizeHistory('cortex', ...)` rule, with no owner scoping.",
     "source": "spec-review"
   },
   {
