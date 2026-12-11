@@ -34,9 +34,9 @@ depends on: 2
 files: src/Domains/VirtualServer/routes.php, src/Domains/VirtualServer/Http/Controllers/*.php, src/Domains/VirtualServer/Http/Requests/*.php, tests/Feature/VirtualServersTest.php, tests/Feature/VirtualServerVersionsTest.php, tests/Feature/OwnedVirtualServersTest.php
 criteria: 4, 6
 
-- [ ] 4.1 Write HTTP tests: CRUD and version routes (lists also empty), 404 for another server's version, owner pair rules 422/403/404 and `all_owners`, guest 401 and signed-in 403
-- [ ] 4.2 Implement requests (owner via `ResolvesOwner`), controllers and routes, built on group 2's actions and resources
-- [ ] 4.3 Run vendor/bin/pest; all green
+- [x] 4.1 Write HTTP tests: CRUD and version routes (lists also empty), 404 for another server's version, owner pair rules 422/403/404 and `all_owners`, guest 401 and signed-in 403
+- [x] 4.2 Implement requests (owner via `ResolvesOwner`), controllers and routes, built on group 2's actions and resources
+- [x] 4.3 Run vendor/bin/pest; all green
 
 ## Group 5: MCP management tools
 depends on: 4
@@ -52,9 +52,9 @@ depends on: 2
 files: src/Domains/VirtualServer/VirtualServerServiceProvider.php, src/Domains/VirtualServer/Support/VirtualMcpServer.php, tests/Feature/VirtualServerRouteTest.php, tests/Feature/VirtualServerAccessTest.php
 criteria: 10, 11
 
-- [ ] 6.1 Write tests: route registration for `enabled` false/null/'true'/true and empty middleware (warning), `route` key and `route:cache`; `connect`/`connectOwned` checked on initialize, tools/list and tools/call (revoked access, call without list); identical 404 bodies for unknown, malformed, refused and orphaned-owner servers on all three request types; middleware guest 401
-- [ ] 6.2 Implement the serve-route registration and `VirtualMcpServer`'s server resolution and connect check (its tools come in group 7)
-- [ ] 6.3 Run vendor/bin/pest; all green
+- [x] 6.1 Write tests: route registration for `enabled` false/null/'true'/true and empty middleware (warning), `route` key and `route:cache`; `connect`/`connectOwned` checked on initialize, tools/list and tools/call (revoked access, call without list); identical 404 bodies for unknown, malformed, refused and orphaned-owner servers on all three request types; middleware guest 401
+- [x] 6.2 Implement the serve-route registration and `VirtualMcpServer`'s server resolution and connect check (its tools come in group 7)
+- [x] 6.3 Run vendor/bin/pest; all green
 
 ## Group 7: Serving tools, publication and serve-time rules
 depends on: 3, 6

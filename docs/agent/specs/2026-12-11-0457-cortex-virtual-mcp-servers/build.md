@@ -131,3 +131,96 @@ Merged `--g2` (`2a2fe22`) and then `--g3` (`a15be09`) into the job branch with `
 - `tests/Feature/AgentAsMcpToolTest.php`: group 3's helper `callAgentTool()` clashed with the global helper of the same name in `tests/Feature/AgentToolCallsTest.php`, which stopped the whole suite from loading. The group 3 helper is now `callAgentAsMcpTool()`.
 - `tests/Feature/EventsTest.php`: the action-count guard goes from 41 to 50 for group 2's nine new actions. All of them still pair one start event with one finish event.
 - Group 2's six cache tests, which needed group 3's `PublicationCache::virtualServerKey()`, now pass, so 2.3 holds on the merged branch.
+
+## Group 6
+
+Serve route and connect checks (AC 10, 11). Commit `cf8678a` on `ring-master/2026-12-11-0457-cortex-virtual-mcp-servers--g6`.
+
+### Files
+
+- `src/Domains/VirtualServer/VirtualServerServiceProvider.php`: `registerServeRoute()` runs from `boot()` and is skipped while routes are cached. It registers `POST {cortex.mcp.virtual.route}/{server}` only when `enabled === true` and `middleware` is a non-empty array. The default prefix is `mcp/virtual`, and slashes around a custom `route` are trimmed. The route gets laravel/mcp's transport middleware (`ValidateOrigin`, `ReorderJsonAccept`, `ValidateMcpHeaders`, `AddWwwAuthenticateHeader`, the same as `Mcp::web()`) and then the configured list. It is named `SERVE_ROUTE = 'cortex-mcp.virtual-servers.serve'`. That name has no `cortex.` prefix, so Scramble and the OpenAPI export leave the route out. When the route is not registered, `WarningLimiter` logs `virtual-mcp-route-disabled` with `reason` `not-enabled` or `empty-middleware` (plus a `detail` sentence). Each reason is limited separately. `{server}` has no `where` constraint, so a malformed id reaches the code and gets the shared 404.
+- `src/Domains/VirtualServer/Support/VirtualMcpServer.php` (new). It extends `Laravel\Mcp\Server`, not Keystone's server: under the Cortex namespace, Keystone's server would pick up Cortex's hook tools. Its constructor is `(Transport $transport, VirtualServerModel $virtualServer)`, and `boot()` sets the server name. `connectable(string $id, ?Authenticatable $user): ?VirtualServerModel` returns null in four cases:
+  - the id is not a ULID (`Str::isUlid`)
+  - no server has that id
+  - the server is orphaned: it has an `owner_type` but that type names no model or the owner row is gone. This case logs `virtual-mcp-orphaned-owner` through `WarningLimiter` with `server`, `owner_type` and `owner_id`. It is checked before the Gate, so it holds for global `connect` holders and with `cortex.authorization.enabled` off.
+  - the Gate refuses `connect` (unowned server) or `connectOwned` (owned server) for the caller.
+
+  `notFound()` is the single 404 body, `{"message": "Not found."}`. Group 7 adds tools, instructions and caching to this class.
+- `src/Domains/VirtualServer/Http/Controllers/ServeVirtualServerController.php` (new, not in the group's list; see Deviations). This invokable is the route action. It calls `connectable()` with `$request->user()` and answers `notFound()` on null. Otherwise it builds `VirtualMcpServer` through the container on an `HttpTransport`, starts it and returns `$transport->run()`, the same steps as laravel/mcp's `startServer()`.
+- `tests/Feature/VirtualServerRouteTest.php`, `tests/Feature/VirtualServerAccessTest.php` (new).
+
+### Tests
+
+- Route: these cases are checked with a log spy (message key and `reason`):
+  - `enabled` set to `false`, `null` or `'true'`: not registered, `not-enabled` warning.
+  - Empty or null middleware: not registered, `empty-middleware` warning.
+  - `true` with middleware: one POST route with the expected URI, name and middleware order, and no warning.
+  - A custom `route` (`/agents/mcp/`): URI `agents/mcp/{server}`, `route()` URL ending in the ULID, and the server is served.
+  - Every serve route's action is the controller class (a string, not a closure) and survives `prepareForSerialization()` plus serialize/unserialize.
+  - Repeated `registerServeRoute()`, a full `boot()` and a request: one warning per reason.
+- Access: these cases use Keystone's `FakePermissions` and a `Gate::after` recorder for `connect`/`connectOwned`:
+  - On each of `initialize`, `tools/list` and `tools/call`: an unowned server asks `connect`. An owned server asks `connectOwned`: a grant in another owner's scope is refused, a grant in the owner's scope is served, and a global grant is served.
+  - `initialize` answers the server name, and `tools/list` answers a tools array.
+  - `connect` revoked after `tools/list`: the next `tools/call` gets 404.
+  - A direct `tools/call` with no prior list is checked for unowned and owned servers.
+  - A guest stopped by `auth:api` gets an exact 401 `{"message":"Unauthenticated."}` with `WWW-Authenticate`, on all three types.
+  - A guest that reaches the policy under `['web']` gets the 404 on all three types.
+  - One comparison test per request type gets identical 404 bodies for: a policy-refused guest, an unknown ULID, a malformed id, a 26-character non-ULID, an orphaned owner (the caller holds every grant) and a refused signed-in user. In the same test a connect holder is served.
+  - Orphaned owner: 404 for a global holder and with authorization off, and the warning is logged once over four requests.
+  - An owner type that no longer names a model: 404.
+- Run: only this group's two test files plus `tests/ArchTest.php`, 47 tests, all pass. Pint passes on the changed files. The full suite was not run, as instructed. Larastan cannot bootstrap here for the same local reason as groups 1 and 3 (the symlinked Atrium's `PennantPlugin`).
+
+### Deviations
+
+- New file outside the list: `src/Domains/VirtualServer/Http/Controllers/ServeVirtualServerController.php`. AC 10 requires a class route action so `route:cache` works, and `VirtualMcpServer` cannot be one: the router resolves controllers from the container, and the server's constructor needs a `Transport` built from the request. Group 4 owns `Http/Controllers/*.php`, but this file has its own name, so the merge cannot conflict. Group 4's or 5's parity and arch checks that list controllers in this domain must skip it: it reaches no action, and it is registered only while `cortex.mcp.virtual` is on.
+- The route-disabled warning fires for every case where the route is not registered, including the default `enabled = false`, as AC 10 reads literally. In practice an install that never turns on virtual servers logs one warning per `cortex.mcp.warning_ttl` window, and each boot costs one cache `add()`. If that is too noisy, reviewers could restrict it to a non-`false` `enabled` or to empty middleware. Doing so would change AC 10's wording.
+- AC 10's README sentence ("the middleware list must authenticate") is group 10's (docs). `config/cortex.php` already says it.
+
+## Group 4
+
+HTTP management API (AC 4, 6). Commit `9067e8e` and the retry commit on `ring-master/2026-12-11-0457-cortex-virtual-mcp-servers--g4`.
+
+### Files
+
+- `src/Domains/VirtualServer/routes.php`: adds `cortex.virtual-servers.{index,store,show,update,destroy}` and `cortex.virtual-servers.versions.{index,store,show,publish}` under `cortex/virtual-servers`. `{server}` is a slug the request resolves within the owner pair, never bound by the router. `{version}` uses `whereNumber`.
+- `src/Domains/VirtualServer/Http/Controllers/VirtualServerController.php` and `VirtualServerVersionController.php` (new). Each method hands its request on to `persist()`, as the virtual agent controllers do.
+- `src/Domains/VirtualServer/Http/Requests/` (new):
+  - `VirtualServerRequest`, the base for every slug-taking request, with the owner pair through `ResolvesOwner`.
+  - `IndexVirtualServersRequest` handles `all_owners` (global `cortex.virtual-servers.view`), `viewAnyOwned` for a pair, and `viewAny` otherwise.
+  - The Store, Show, Update and Delete requests for servers.
+  - The Index, Store, Show and Publish requests for versions.
+
+  Each validates once with `ownerRules()` plus `XData::rules(...)` and builds its Data with `fromValidated()`.
+- `tests/Feature/VirtualServersTest.php`, `tests/Feature/VirtualServerVersionsTest.php` and `tests/Feature/OwnedVirtualServersTest.php` (new).
+
+### Tests
+
+- `VirtualServersTest` covers:
+  - the nine route names, their `cortex/virtual-servers` URIs, controllers and `auth:api`
+  - the list: empty, filled and paged
+  - create (201 with the full resource, `missing` included) and the 422 field mapping
+  - show, update (partial) and destroy (204), each 404 for an unknown slug
+  - a guest getting 401 and a signed-in caller without abilities getting 403 on every route, changing nothing
+  - the ability each route asks
+- `VirtualServerVersionsTest` covers:
+  - the version list, empty and then newest first
+  - create, with and without publish
+  - show, and 404 for an unknown number
+  - re-publishing an older version
+  - 404 on show and publish for a version number only another server has, leaving the server unchanged
+  - 403 for creating or publishing a version with `view` but no `update`
+  - a guest getting 401 on each version route
+- `OwnedVirtualServersTest` covers:
+  - owned create, with the slug unique within the owner
+  - owner-first agent resolution, refusing another owner's agent and an owned agent on an unowned server (422)
+  - each of the seven slug-taking routes reaching the named owner's server, or the unowned one without a pair
+  - 422 for a malformed pair, 403 for an owner that does not exist or that the caller cannot reach, 404 for a reachable owner without that slug
+  - `all_owners`: guest 401, scoped-only caller 403, global holder listing all owners, 422 for a non-boolean or an `owner_id`, and `owner_type` as a filter
+- Retry run on `9067e8e`: the three files plus `tests/ArchTest.php` give 128 tests and 571 assertions, all passing. I did not run the full suite; the gate runs it.
+
+### Deviations
+
+- **The HTTP base does not use group 2's `ResolvesOwnedVirtualServer`.** The trait's `protected function server()` collides with the public `Illuminate\Http\Request::server($key, $default)`, so PHP refuses to declare a request class that uses it. `VirtualServerRequest` repeats the lookup as `virtualServer()` and `allowsOnServer()`, with the same rules and the same 403-before-404 order. The fix belongs in group 2's file: rename the trait's `server()`, then have this base use the trait.
+- **Listing scope.** The `all_owners` / owner scope logic is in `IndexVirtualServersRequest`. Group 5's list tool needs the same logic, and a shared concern in `Concerns/` would avoid a second copy.
+- **`tests/Feature/OpenApiTest.php` fails (2 tests) until `openapi.json` and the client are regenerated.** That is group 9's work. `composer client:generate` fixes OpenApiTest, but the new `client/src/schema.d.ts` is an Atrium build input, so `AtriumModuleTest` then fails until `dist/atrium` is rebuilt. That rebuild needs pnpm, which is not installed in this shell. I reverted the regeneration and returned the question as a decision.
+- **The tests went in after the code, not before it**, in the first attempt. All three test files fail without the routes.
