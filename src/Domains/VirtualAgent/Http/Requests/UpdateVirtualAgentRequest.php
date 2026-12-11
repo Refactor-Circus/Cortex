@@ -18,7 +18,7 @@ final class UpdateVirtualAgentRequest extends VirtualAgentRequest
 
     public function rules(): array
     {
-        return UpdateVirtualAgentData::rules($this->agent());
+        return $this->ownerRules() + UpdateVirtualAgentData::rules($this->agent());
     }
 
     public function persist(): JsonResponse

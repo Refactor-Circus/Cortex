@@ -18,6 +18,17 @@ abstract class VirtualAgentRequest extends Request
 {
     use ResolvesOwnedVirtualAgent;
 
+    /**
+     * The owner pair the agent is looked up within, so it is validated with
+     * the request's input and documented with its parameters.
+     *
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        return $this->ownerRules();
+    }
+
     protected function agentSlug(): mixed
     {
         return $this->route('agent');

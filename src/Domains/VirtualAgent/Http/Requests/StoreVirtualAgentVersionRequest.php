@@ -19,7 +19,7 @@ final class StoreVirtualAgentVersionRequest extends VirtualAgentRequest
 
     public function rules(): array
     {
-        return CreateVirtualAgentVersionData::rules();
+        return $this->ownerRules() + CreateVirtualAgentVersionData::rules();
     }
 
     public function persist(): JsonResponse

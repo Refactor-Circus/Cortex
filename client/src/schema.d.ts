@@ -1,4 +1,4 @@
-// openapi.json sha256: c50b771895249bf6ca482647bcc484163e81bb072ca65d67227a977b3ff8773c; generated, do not edit. Regenerate with: composer client:generate
+// openapi.json sha256: c46d0e0cf72fb52f2efb65855932fff271161ff08d47bab2f6bc16848712f43b; generated, do not edit. Regenerate with: composer client:generate
 export interface paths {
     "/search": {
         parameters: {
@@ -473,6 +473,8 @@ export interface components {
             type: string;
             key: string;
             name: string;
+            owner_type?: string | null;
+            owner_id?: string | null;
         };
         /** AgentRunResource */
         AgentRunResource: {
@@ -529,12 +531,28 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** PublishVirtualAgentVersionRequest */
+        PublishVirtualAgentVersionRequest: {
+            owner_type?: string | null;
+            owner_id?: string | null;
+        };
+        /** RedirectDomainResource */
+        RedirectDomainResource: {
+            id: string;
+            domain: string;
+            owner_type: string | null;
+            owner_id: string | null;
+            created_at: string | null;
+            updated_at: string | null;
+        };
         /** RunConcreteAgentRequest */
         RunConcreteAgentRequest: {
             input: string;
         };
         /** RunVirtualAgentRequest */
         RunVirtualAgentRequest: {
+            owner_type?: string | null;
+            owner_id?: string | null;
             input: string;
         };
         /** SettingsSummaryResource */
@@ -544,6 +562,7 @@ export interface components {
             agent_count: string;
             server_count: string;
             cache_enabled: string;
+            can_list_all_owners: string;
         };
         /** StoreConcreteAgentVersionRequest */
         StoreConcreteAgentVersionRequest: {
@@ -566,8 +585,15 @@ export interface components {
             content: string;
             publish?: boolean;
         };
-        /** StoreVirtualAgentRequest */
+        /**
+         * StoreVirtualAgentRequest
+         * @description Creates an unowned agent, or one of the owner named by `owner_type` and
+         *     `owner_id` in the body (`createOwned` on the owner, D-014); its slug is
+         *     unique within that owner.
+         */
         StoreVirtualAgentRequest: {
+            owner_type?: string | null;
+            owner_id?: string | null;
             name: string;
             slug: string;
             description?: string | null;
@@ -586,6 +612,8 @@ export interface components {
         };
         /** StoreVirtualAgentVersionRequest */
         StoreVirtualAgentVersionRequest: {
+            owner_type?: string | null;
+            owner_id?: string | null;
             content: string;
             publish?: boolean;
         };
@@ -610,27 +638,12 @@ export interface components {
             schema: string;
             tags: string;
         };
-        /** UpdateVirtualAgentRequest */
-        UpdateVirtualAgentRequest: {
-            name?: string;
-            description?: string | null;
-            instructions?: string;
-            provider?: string | null;
-            model?: string | null;
-            settings?: {
-                temperature?: number;
-                max_steps?: number;
-                max_tokens?: number;
-                top_p?: number;
-            };
-            tools?: ("lookup-order" | "refund-order" | "search-knowledge-base" | "create-ticket" | "check-inventory" | "current-time" | "keen__list-audit-entries-tool" | "keen__show-audit-entry-tool" | "keen__record-audit-event-tool" | "keen__list-audited-packages-tool")[];
-            sub_agents?: string[];
-            concrete_sub_agents?: ("support-triage" | "refund-agent" | "catalog-agent" | "summarizer")[];
-        };
         /** VirtualAgentResource */
         VirtualAgentResource: {
             name: string;
             slug: string;
+            owner_type: string | null;
+            owner_id: string | null;
             description: string | null;
             instructions?: string | null;
             published_version?: number | null;
@@ -693,18 +706,6 @@ export interface components {
                 };
             };
         };
-        /** @description Not found */
-        ModelNotFoundException: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": {
-                    /** @description Error overview. */
-                    message: string;
-                };
-            };
-        };
     };
     parameters: never;
     requestBodies: never;
@@ -717,6 +718,9 @@ export interface operations {
         parameters: {
             query: {
                 q: string;
+                all_owners?: string;
+                owner_type?: string | null;
+                owner_id?: string;
             };
             header?: never;
             path?: never;
@@ -1259,12 +1263,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Array of `RedirectDomainResource` */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": string;
+                    "application/json": {
+                        data: components["schemas"]["RedirectDomainResource"][];
+                    };
                 };
             };
             401: components["responses"]["AuthenticationException"];
@@ -1285,12 +1292,15 @@ export interface operations {
             };
         };
         responses: {
-            200: {
+            /** @description `RedirectDomainResource` */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": string;
+                    "application/json": {
+                        data: components["schemas"]["RedirectDomainResource"];
+                    };
                 };
             };
             401: components["responses"]["AuthenticationException"];
@@ -1323,7 +1333,11 @@ export interface operations {
     };
     "cortex.runnable-agents.index": {
         parameters: {
-            query?: never;
+            query?: {
+                all_owners?: string;
+                owner_type?: string | null;
+                owner_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1539,6 +1553,9 @@ export interface operations {
             query?: {
                 per_page?: number | null;
                 page?: number | null;
+                all_owners?: string;
+                owner_type?: string | null;
+                owner_id?: string;
             };
             header?: never;
             path?: never;
@@ -1593,10 +1610,12 @@ export interface operations {
     };
     "cortex.virtual-agents.show": {
         parameters: {
-            query?: never;
+            query?: {
+                owner_type?: string | null;
+                owner_id?: string | null;
+            };
             header?: never;
             path: {
-                /** @description The agent slug */
                 agent: string;
             };
             cookie?: never;
@@ -1616,16 +1635,17 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
-            404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
     };
     "cortex.virtual-agents.destroy": {
         parameters: {
-            query?: never;
+            query?: {
+                owner_type?: string | null;
+                owner_id?: string | null;
+            };
             header?: never;
             path: {
-                /** @description The agent slug */
                 agent: string;
             };
             cookie?: never;
@@ -1641,7 +1661,6 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
-            404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -1650,16 +1669,11 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The agent slug */
                 agent: string;
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["UpdateVirtualAgentRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description `VirtualAgentResource` */
             200: {
@@ -1674,7 +1688,6 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
-            404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -1683,7 +1696,6 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The agent slug */
                 agent: string;
             };
             cookie?: never;
@@ -1707,19 +1719,19 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
-            404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
     };
     "cortex.virtual-agents.versions.index": {
         parameters: {
             query?: {
+                owner_type?: string | null;
+                owner_id?: string | null;
                 per_page?: number | null;
                 page?: number | null;
             };
             header?: never;
             path: {
-                /** @description The agent slug */
                 agent: string;
             };
             cookie?: never;
@@ -1739,7 +1751,6 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
-            404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -1748,7 +1759,6 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The agent slug */
                 agent: string;
             };
             cookie?: never;
@@ -1772,18 +1782,19 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
-            404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
     };
     "cortex.virtual-agents.versions.show": {
         parameters: {
-            query?: never;
+            query?: {
+                owner_type?: string | null;
+                owner_id?: string | null;
+            };
             header?: never;
             path: {
-                /** @description The agent slug */
                 agent: string;
-                version: number;
+                version: string;
             };
             cookie?: never;
         };
@@ -1802,7 +1813,6 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
-            404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -1811,13 +1821,16 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The agent slug */
                 agent: string;
-                version: number;
+                version: string;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PublishVirtualAgentVersionRequest"];
+            };
+        };
         responses: {
             /** @description `VirtualAgentResource` */
             200: {
@@ -1832,7 +1845,6 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
-            404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
     };

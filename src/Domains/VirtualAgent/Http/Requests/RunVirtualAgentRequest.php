@@ -18,7 +18,7 @@ final class RunVirtualAgentRequest extends VirtualAgentRequest
 
     public function rules(): array
     {
-        return RunVirtualAgentData::rules();
+        return $this->ownerRules() + RunVirtualAgentData::rules();
     }
 
     public function persist(): JsonResponse

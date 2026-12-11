@@ -12,6 +12,8 @@ use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Http\Requests\VirtualAgentRequest;
+use RefactorCircus\Cortex\Http\Request;
 use Workbench\App\Ai\Agents\CatalogAgent;
 use Workbench\App\Ai\Agents\RefundAgent;
 use Workbench\App\Ai\Agents\SummarizerAgent;
@@ -145,13 +147,20 @@ class WorkbenchServiceProvider extends ServiceProvider
         // is a symlink out of vendor/, so read the suite packages by
         // reflection always: the export is then the same however they are
         // installed.
+        //
+        // Cortex's request bases are read by reflection too: they memoize the
+        // owner and the agent in private properties, which Scramble's source
+        // reading turns into class templates that it then substitutes into
+        // the controllers' response types, losing every resource of a route
+        // whose request resolves an owner.
         Scramble::infer()->configure()->buildDefinitionsUsingReflectionFor([
             new class implements DefinitionMatcher
             {
                 public function matches(string $class): bool
                 {
                     return str_starts_with($class, 'RefactorCircus\\Keystone\\')
-                        || str_starts_with($class, 'RefactorCircus\\Keen\\');
+                        || str_starts_with($class, 'RefactorCircus\\Keen\\')
+                        || in_array($class, [Request::class, VirtualAgentRequest::class], true);
                 }
             },
         ]);
@@ -160,7 +169,7 @@ class WorkbenchServiceProvider extends ServiceProvider
             ->useConfig(array_replace_recursive((array) config('scramble'), [
                 'api_path' => $prefix,
                 'info' => [
-                    'version' => '3.0.0',
+                    'version' => '3.1.0',
                     'description' => 'The Cortex JSON API: virtual and concrete agents, tools, MCP servers, redirect domains and the agent directory. Paths are relative to the `cortex.routes.prefix` of the host application.',
                 ],
                 'ui' => ['title' => 'Cortex API'],

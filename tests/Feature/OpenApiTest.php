@@ -98,8 +98,25 @@ it('matches a fresh export of the workbench', function (): void {
     }
 });
 
-it('documents version 3.0.0', function (): void {
-    expect(openApiJson('openapi.json')['info']['version'])->toBe('3.0.0');
+it('documents version 3.1.0', function (): void {
+    expect(openApiJson('openapi.json')['info']['version'])->toBe('3.1.0');
+});
+
+it('pins the same version in the workbench export', function (): void {
+    expect((string) file_get_contents(openApiPath('workbench/app/Providers/WorkbenchServiceProvider.php')))
+        ->toContain("'version' => '3.1.0'");
+});
+
+it('documents the owner pair, all_owners and can_list_all_owners', function (): void {
+    $document = (string) file_get_contents(openApiPath('openapi.json'));
+    /** @var array<string, array<string, mixed>> $schemas */
+    $schemas = openApiJson('openapi.json')['components']['schemas'];
+
+    expect($document)->toContain('"all_owners"')
+        ->and($schemas['VirtualAgentResource']['properties'])->toHaveKeys(['owner_type', 'owner_id'])
+        ->and($schemas['VirtualAgentResource']['required'])->toContain('owner_type', 'owner_id')
+        ->and($schemas['SettingsSummaryResource']['properties'])->toHaveKey('can_list_all_owners')
+        ->and($schemas['SettingsSummaryResource']['required'])->toContain('can_list_all_owners');
 });
 
 it('documents the history route Keen serves for Cortex', function (): void {
