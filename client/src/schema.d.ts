@@ -1,4 +1,4 @@
-// openapi.json sha256: 76c1cd0b359aef15e2ea677a987376888b03ba05f78163a59c748c253b612ce5; generated, do not edit. Regenerate with: composer client:generate
+// openapi.json sha256: 8f7150c04a2271345fc158ad48a7109385a303f20d6191a3b2f5bfe74a57d5cc; generated, do not edit. Regenerate with: composer client:generate
 export interface paths {
     "/search": {
         parameters: {
@@ -788,9 +788,9 @@ export interface components {
             owner_id: string | null;
             description: string | null;
             published_version: number | null;
-            tools: unknown[];
+            tools: string[];
             virtual_agents: string;
-            concrete_agents: unknown[];
+            concrete_agents: string[];
             missing: string;
             created_at: string | null;
             updated_at: string | null;

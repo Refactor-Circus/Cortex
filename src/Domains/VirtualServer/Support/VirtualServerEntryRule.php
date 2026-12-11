@@ -182,8 +182,8 @@ final class VirtualServerEntryRule implements DataAwareRule, ValidationRule
         }
 
         $entries = $this->entries();
-        $tools = $this->given('tools') ?? $this->server?->tools ?? [];
-        $concrete = $this->given('concrete_agents') ?? $this->server?->concrete_agents ?? [];
+        $tools = $this->given('tools') ?? $this->server->tools ?? [];
+        $concrete = $this->given('concrete_agents') ?? $this->server->concrete_agents ?? [];
         $slugs = $this->given('virtual_agents');
 
         return $this->names = [

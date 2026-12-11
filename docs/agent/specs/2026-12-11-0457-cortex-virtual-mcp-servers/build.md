@@ -604,3 +604,24 @@ Docs and release (AC 20).
   - `docs/agent/standards/cortex/runtime-exceptions.md` has no row for `VirtualServerNotPublishedException`, as group 3 noted.
 
   Each needs a small edit by whoever owns those files.
+
+## Rework round 1
+
+Fixes for the round 1 gate findings.
+
+### Fixes
+
+- **PHPStan (blocker), 7 errors.**
+  - The redundant `array_values()` calls are gone. They wrapped values already typed `list<string>`: in `CreateVirtualServerAction` (`tools`, `concrete_agents`), in `VirtualServerResource::toArray()` (`tools`, `concrete_agents`) and in `VirtualServerEntries::names()` (the non-tool lists).
+  - `VirtualServerEntryRule::names()` now uses `->` instead of `?->` on the left of `??`, because `??` already covers a null server.
+  - `composer analyse` now reports 0 errors.
+- **Generated files (blocker).** I ran `vendor/bin/ringside sync`, and `ringside check` passes now. The files it writes (`.agents/`, `docs/agent/standards.index.yml`, `docs/agent/standards.summary.md`) are git-ignored, so the commit has nothing from it.
+- **Knock-on from the resource change.** Without `array_values()`, Scramble infers `tools` and `concrete_agents` on `VirtualServerResource` as `string[]` instead of `unknown[]`, so `OpenApiTest` flagged `openapi.json` as stale. I ran `composer client:generate` to regenerate `openapi.json` and `client/src/schema.d.ts`. Then I ran `pnpm -C atrium typecheck`, which passes, and `pnpm -C atrium build`, which updates `dist/atrium/build.json` so `AtriumModuleTest` passes. No module chunk changed.
+
+### Tests
+
+- `composer test:unit`: 1985 tests and 8565 assertions, all passing. `composer analyse` and `composer lint:check` pass too.
+
+### Notes
+
+- Scramble still describes `virtual_agents` and `missing` on `VirtualServerResource` as `string`, but they are a list and an object. This was already the case before this round, and the findings did not ask to change it.

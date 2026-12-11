@@ -3762,14 +3762,18 @@
                     },
                     "tools": {
                         "type": "array",
-                        "items": {}
+                        "items": {
+                            "type": "string"
+                        }
                     },
                     "virtual_agents": {
                         "type": "string"
                     },
                     "concrete_agents": {
                         "type": "array",
-                        "items": {}
+                        "items": {
+                            "type": "string"
+                        }
                     },
                     "missing": {
                         "type": "string"

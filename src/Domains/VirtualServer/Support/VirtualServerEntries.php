@@ -208,7 +208,7 @@ final class VirtualServerEntries
         foreach ($lists as $list => $entries) {
             $names[$list] = $list === 'tools'
                 ? array_values(array_map($this->toolName(...), array_filter($entries, $this->tools->has(...))))
-                : array_values($entries);
+                : $entries;
         }
 
         return $names;

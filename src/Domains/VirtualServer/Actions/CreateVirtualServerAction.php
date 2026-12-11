@@ -41,8 +41,8 @@ final class CreateVirtualServerAction extends Action
                 'name' => $data->name,
                 'slug' => $data->slug,
                 'description' => $data->description,
-                'tools' => array_values($data->tools),
-                'concrete_agents' => array_values($data->concreteAgents),
+                'tools' => $data->tools,
+                'concrete_agents' => $data->concreteAgents,
             ]);
 
             // The owner is not fillable: it is set here, once, and never changed.
