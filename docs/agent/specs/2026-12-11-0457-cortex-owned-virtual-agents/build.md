@@ -48,3 +48,61 @@ The group's work from 9771b5d is kept unchanged. 2.1 to 2.3 were already ticked,
   - `OwnerLayerTest` "answers a missing owner exactly as an owner the caller may not reach": the compared answers include exception traces, which differ by line.
   - `OwnedVirtualAgentModelTest` (2), `OwnerMigrationTest` (2), `Modes/RenamedTables/OwnedVirtualAgentsRenamedTablesTest` (2): the teardown problem noted above (`TestCase` rolls back, and the owner migration's `down()` throws on a slug shared by two owners).
 - Deviations: none. These are not fixed here: they are group 1's files and the shared `tests/TestCase.php`, outside this group's list. They need a fix round on group 1.
+
+## Group 4
+
+Runtime, cache and auditing (AC 18, 19, 20). Committed on `ring-master/2026-12-11-0457-cortex-owned-virtual-agents--g4` (b225b33). A previous attempt had left the work uncommitted in the worktree. It was reviewed against the spec, decisions and Keen's hooks, one test import was fixed, and it was committed.
+
+- Files:
+  - `src/Cortex.php`, `src/Facades/Cortex.php`: `virtualAgent($slug, ?Model $owner = null)` and `runVirtualAgent($slug, $input, ?Model $owner = null)` resolve through `ownedBy($owner)`. Without `owner:` the slug resolves among unowned agents, and neither falls back to the other. The facade docblock gives the new signatures and an `owner:` example. Positional calls are unchanged.
+  - `src/Support/PublicationCache.php`: `virtualAgentKey(string $ownerKey, string $agentId)` is the one key builder. The key is `{cortex.published}.virtual-agent.{xxh128(owner_key)}.{id}`. The owner key is hashed because it may be up to 255 characters and the key must stay short for every store. The Redis hash tag is unchanged.
+  - `src/Domains/VirtualAgent/Services/AgentFactory.php`: reads its key with the agent's `owner_key`. Sub-agents are still followed by their stored id. The actions (group 3) resolve slugs owner-first and then among unowned agents when they write the link. At run time the factory refuses a link to another owner's agent, or from an unowned agent to an owned one (AC 11, D-017), with `ForeignSubAgentException`.
+  - `src/CortexServiceProvider.php`:
+    - Context hook: `AuditHooks::context()` adds `owner_type`/`owner_id` as top-level context keys to every entry whose subject is a virtual agent. That covers `virtual_agent.ran` and the model-change entries (created, updated, deleted). Both values are null for an unowned agent, and other subjects get neither key.
+    - Label hook: `AuditHooks::label()` names an owned agent `{slug} ({owner_type}:{owner_id})`. It returns null for an unowned agent, so Keen's v3.0.2 naming (the name) still applies.
+    - History rule: `Keen::authorizeHistory('cortex', ...)` now handles virtual agents itself. An existing unowned agent needs `view` and an owned one `viewOwned` (so D-015's global superset and the orphan refusal apply), otherwise `cortex.audit.view`. A gone agent (Keen hands over only its class) needs `cortex.audit.view`. The whole history still needs `cortex.audit.view`.
+  - `src/Domains/VirtualAgent/Events/VirtualAgentRanActionEvent.php`: docblock only. The owner keys come from the context hook.
+- Tests:
+  - `tests/Feature/RuntimeTest.php`: facade `owner:` and the unowned default, positional calls, no cross-owner or unowned fallback, the docblock, and run-time sub-agents. For sub-agents: the owner's agent wins over an unowned one with the same slug, the unowned one is the fallback, and foreign links are refused (direct, unowned→owned, and through an unowned middle agent).
+  - `tests/Feature/PublicationCacheTest.php`: two owners and an unowned agent share a slug, each is published and run through the facade, none gets another's prompt, and there are 3 distinct warm keys. Also: invalidation on publish and on delete for owned and unowned agents, the other owner's key left untouched, the longest owner key fits, and both key kinds keep the hash tag.
+  - `tests/Arch/PublicationCacheKeyTest.php`: `{cortex.published}` and `.virtual-agent.` appear only in `src/Support/PublicationCache.php`. `virtualAgentKey()` requires both arguments, and every caller in `src/` passes `owner_key`.
+  - `tests/Feature/AgentRunAuditTest.php`: owner keys in the `virtual_agent.ran`, `virtual_agent.updated` and `virtual_agent.deleted` context, null for unowned, absent elsewhere.
+  - `tests/Feature/AuditLabelsTest.php`: the owned label on a ran entry and on a model-change entry, and the unowned label unchanged.
+  - `tests/Feature/HistoryTest.php`: owner member, stranger, admin, global holder, two owners sharing `reviewer` (the member is refused the other's, over HTTP and MCP), and the whole history kept on `cortex.audit.view`. Deleted owned, deleted unowned and orphaned agents need `cortex.audit.view`. An entry written without owner keys about a gone agent never shows in an owner's agent history.
+  - `tests/Feature/CortexAbilitiesTest.php` (outside the list): the existing "gone record → `viewAny`" case is split. A gone virtual agent now needs `cortex.audit.view` (AC 20), and other gone records keep `viewAny`.
+- Checks run: Pint passes on every changed file. PHPStan could not bootstrap in this environment: the locally symlinked Atrium names a missing `RefactorCircus\PennantPlus\Atrium\PennantPlugin`, which is unrelated to this change. As instructed, the suite was not run here (the gate runs it).
+- Deviations:
+  - Files outside the group's list:
+    - `src/Domains/VirtualAgent/Actions/{CreateVirtualAgentVersion,PublishVirtualAgentVersion,DeleteVirtualAgent}Action.php` (group 3's files): one-line change each, so every invalidation goes through the owner-aware key builder (AC 19).
+    - `src/Domains/VirtualAgent/Exceptions/ForeignSubAgentException.php` (new): the run-time guard.
+    - `tests/Feature/CortexAbilitiesTest.php`: the history rule change above.
+    - Group 3 builds beside this group and edits the three action files, so expect a small merge there.
+  - AC 20's "per-agent filter keys on slug plus owner": Keen's history filter keys on `subject_type`/`subject_id`, which is stricter, because one agent's id is never another's. This needs no Keen change. Entries written before 3.1.0 can only be about unowned agents. They never appear in an owned agent's history. For a gone agent they need `cortex.audit.view`. For an unowned agent that still exists they stay readable with `view`, as in v3.0.2, since Keen's hook decides per subject, not per entry.
+  - Teardown: tests that leave one slug under two owners delete the owned rows in `afterEach`, working around the `down()` duplicate-slug teardown issue noted under Group 2. The shared fix still belongs to group 1 or `tests/TestCase.php`.
+
+## Group 3 (salvaged)
+
+Found: no `index.lock`, no merge or rebase in progress. The previous build agent left group 3 uncommitted on `ring-master/2026-12-11-0457-cortex-owned-virtual-agents--g3`. The code and all six test files were complete (none cut off mid-write). The helpers they call (`Owners::keyFor/key/modelClass/typeRule`, `TYPE_LENGTH`/`ID_LENGTH`, `ResolvesOwner::owner()/ownerRules()/refuseOwner()`, `scopeOwnedBy`, `VirtualAgentFactory::ownedBy`) exist from groups 1 and 2.
+
+- Routes and requests (AC 8, 10): `{agent:slug}` is now `{agent}`, and controllers no longer type-hint the model. `ResolvesOwnedVirtualAgent` (new concern) resolves the slug in both request bases within `owner()`, or among unowned agents without a pair. The owner pair is read from the query or the body. If the caller may reach the owner but it has no agent of that slug, the answer is 404 (MCP `Not found.`). If the caller cannot reach the owner, the answer is 403 (`Unauthorized.`, D-021). `allowsOnAgent()` asks the v3.0.2 ability for an unowned agent and `{ability}Owned` for an owned one (D-020). Every slug-taking tool schema takes `owner_type`/`owner_id` (`DescribesVirtualAgentPayload::ownerLookupSchema()`).
+- Create (AC 5, 11): `CreateVirtualAgentData` gains `ownerType`/`ownerId`, and `rules($owner)` scopes slug uniqueness to the owner's `owner_key`. Create authorizes with `createOwned` on the owner, and the action sets the non-fillable owner pair once.
+- Lists (AC 6, 7, 16): list, search and runnable take `?Model $owner` and `all_owners`/`owner_type`. The rules are in `ListVirtualAgentsData::ownerScopeRules()`: a boolean that also accepts `true`/`false` from a query string, and `owner_id` prohibited when `all_owners` is accepted. Authorization is in the new concern `ListsVirtualAgentsByOwner`: `viewAnyOwned` on the owner, or the global `cortex.virtual-agents.view` ability for `all_owners`. The new concern `ScopesVirtualAgentsToOwners` scopes the queries. A listed owner scope skips the per-agent `view`/`run` checks. Every list orders by `slug` then `owner_key`; search and runnable order by name, then slug, then `owner_key`. `ListRunnableAgentsData` is new.
+- Resources (AC 9, 12): `VirtualAgentResource` has `owner_type`/`owner_id`, nullable and required. `AgentReferenceResource` gives the pair for owned agents only. `ShowSettingsSummaryAction` takes the user and returns `can_list_all_owners`, which is true exactly when the caller holds the global `cortex.virtual-agents.view`. `SettingsSummaryResource` declares the field as required.
+- Sub-agents (AC 11, D-017): `subAgentIds($slugs, $ownerKey)` resolves owner-first, then among unowned agents. `SubAgentSlugsExist($ownerKey)` refuses other owners' agents, and refuses owned agents for an unowned parent. It also has `notShadowing()` (slug rule on create) and `notShadowed()` (each `sub_agents.*` on update) for the shadowing 422s.
+- Tests: `OwnedVirtualAgentsTest`, `OwnedVirtualAgentRoutesEnumerationTest` (derived from the router and `CortexServer::TOOLS`, with no-change assertions on rows, versions, sub-agent links, the cache store, the audit count and events after refused writes), `OwnedVirtualAgentsParityTest`, `OwnedSubAgentsTest`, `OwnedAuthorizationCountTest` (a `Gate::before` probe plus a spy `Permissions`, N=1 vs N=25), `ShowSettingsSummaryActionsTest` additions, and the new `tests/ArchTest.php` rule (each controller and its tool reach the same action).
+- What this salvage changed: Pint fixed `tests/ArchTest.php` (imports for the new rule only). Pint passes on every other touched file. The suite was not run here (the gate runs it).
+- Committed (ef7caa4): the group's listed paths, plus four files outside the list:
+  - `src/Domains/VirtualAgent/Concerns/{ResolvesOwnedVirtualAgent,ListsVirtualAgentsByOwner,ScopesVirtualAgentsToOwners}.php` (new, used only by this group's files, which cannot load without them).
+  - `tests/Feature/Http/SettingsSummaryTest.php`: its exact-JSON assertion now includes `can_list_all_owners`.
+- Left: 3.4 (the suite run, done by the gate). Watch for:
+  - Merge: group 4 also edited `CreateVirtualAgentVersionAction`, `PublishVirtualAgentVersionAction` and `DeleteVirtualAgentAction` (cache key builder). This group did not touch them, so expect a clean merge or a small one.
+  - Ordering: the plain list changed from name order to `slug`, `owner_key` order (AC 7). An existing test that expects name order would need updating.
+  - Routes: AC 8 names "update PUT and PATCH", but only a PATCH route exists (unchanged). The router-derived enumeration covers exactly what is registered.
+
+## Group 4 (retry)
+
+The work committed in b225b33 is kept. 4.1 to 4.3 were already ticked.
+
+- Files: `tests/Arch/PublicationCacheKeyTest.php` (759a979). The test "passes the agent's owner key wherever a virtual agent key is read or forgotten" always failed. Pest's `toContain()` is variadic, so the failure message was read as a second needle. It now asserts `str_contains($arguments, 'owner_key')` with `toBeTrue($message)`.
+- Tests: the group's files were run alone, together with `tests/Feature/CortexAbilitiesTest.php` and `tests/ArchTest.php`: 146 passed, 457 assertions. Pint passes on the changed file. As instructed, the full suite was not run (the gate runs it).
+- Deviations: none new. The open point about entries written before 3.1.0 is raised as a decision: Keen's history hook decides per subject, not per entry. Those entries need `cortex.audit.view` when their agent is gone. When their unowned agent still exists, they stay readable with `view`, as in v3.0.2.
