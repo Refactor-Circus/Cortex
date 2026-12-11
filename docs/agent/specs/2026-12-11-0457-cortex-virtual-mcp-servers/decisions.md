@@ -37,3 +37,9 @@ D-001 to D-009 are not used in this spec; carried decisions (D-002, D-007, D-008
 - Rationale: group 9 must build dist/atrium; the shell had no pnpm or corepack.
 - Date: 2026-12-11
 - Raised by: build (group 4)
+
+## D-112: Does delete-virtual-server-tool answer with structured content?
+- Choice: No. It answers the text "Virtual server deleted." and declares no outputSchema(), like the other delete tools and the HTTP 204 with no body. AC 4 reads "each tool that answers with structured content declares outputSchema()".
+- Rationale: matches the existing delete tools and keeps HTTP/MCP parity.
+- Date: 2026-12-11
+- Raised by: build (group 5)

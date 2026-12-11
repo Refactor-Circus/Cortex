@@ -67,3 +67,6 @@ Remote MCP proxying, MCP resources and prompts, stdio transport, versioned tool 
 - Exposed agents spend model tokens for any caller with `connect` and `run`; the README must say so.
 - ULID URLs leak nothing about owners but are stable secrets-by-obscurity only if middleware is weak; D-015 forbids empty middleware.
 - Per-request tool building cost grows with list size; no cache of built tools in this spec.
+
+## Addendum 2026-12-11 (D-112)
+AC 4: "each of the nine tools declares `outputSchema()`" means each tool that answers with structured content. `delete-virtual-server-tool` answers the text "Virtual server deleted." with no output schema, like the other delete tools and the body-less HTTP 204.
