@@ -452,3 +452,30 @@ Audit and orphans (AC 16, 17).
 - **Audit context key name.** The server id on run entries is `virtual_server_id`. It is added by Cortex's context hook, not by the run events, so their own `auditContext()` is unchanged, which AC 16's condition allows. It is carried through Laravel's hidden `Context` (`Context::scope()`), so it never reaches log context and is gone once the message is handled.
 - **Owner keys** for server entries come from each `Auditable` event's `auditContext()` (AC 16 says those events are `Auditable` with owner keys), not from the context hook that adds them to virtual agent entries.
 - **Docs.** The README, UPGRADE and Boost skill lines for `--servers`/`--agents` and the new audit context key belong to group 10.
+
+## Group 8 (retry)
+
+### Files
+
+- No code or test changes. Commit `2d4e392` already holds the group's work. I reviewed it against AC 16 and 17 and found no gap:
+  - the five `Auditable` server events with owner keys, and the slug labels
+  - a re-publish asserted in the audit test
+  - the history rule for servers and their versions
+  - `virtual_server_id` on agent runs through a server, with the run events' context shape unchanged
+  - `--servers` mirroring the agents cases (list, delete, reassign, bad target, no owner), alone and with `--agents`
+
+### Tests
+
+- The group's four files with `EventsTest`, `AgentRunAuditTest` and `ArchTest`: 167 tests, 684 assertions, all pass.
+- The files that touch the same areas (`tests/Arch`, `tests/Feature/Integration`, `tests/Feature/Mcp`, `tests/Modes`, the virtual server files of groups 1 to 7, and the policy, abilities, config, docs, tool-call and virtual agent action tests): 873 tests, all pass.
+- `composer lint:check` passes, and `composer test:types` reports 100.0 %.
+- I did not run the full suite, as instructed.
+- `composer analyse` now bootstraps in this worktree. It reports 7 errors, none in this group's files, and all are the ones group 7 listed in group 2's files:
+  - `arrayValues.list` in `CreateVirtualServerAction.php:44,45`, `VirtualServerResource.php:67,69` and `VirtualServerEntries.php:211`
+  - `nullsafe.neverNull` in `VirtualServerEntryRule.php:185,186`
+
+  `composer test` runs `analyse` first, so the gate fails on these errors until group 2's files are fixed.
+
+### Deviations
+
+- None beyond those listed for group 8 above.
