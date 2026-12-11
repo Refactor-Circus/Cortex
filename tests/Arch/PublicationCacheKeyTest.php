@@ -79,7 +79,7 @@ it('passes the agent\'s owner key wherever a virtual agent key is read or forgot
         preg_match_all('/->virtualAgentKey\((.*)$/m', $source, $calls);
 
         foreach ($calls[1] as $arguments) {
-            expect($arguments)->toContain('owner_key', "{$path} builds a virtual agent key without the owner key: virtualAgentKey({$arguments})");
+            expect(str_contains($arguments, 'owner_key'))->toBeTrue("{$path} builds a virtual agent key without the owner key: virtualAgentKey({$arguments})");
         }
     }
 });
