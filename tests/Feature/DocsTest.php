@@ -8,6 +8,9 @@ use RefactorCircus\Cortex\Domains\ConcreteServer\Mcp\Tools\UpdateServerToolsTool
 use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\ListRunnableAgentsTool;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\SearchAgentsTool;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\ShowSettingsSummaryTool;
+use RefactorCircus\Cortex\Mcp\CortexServer;
+use RefactorCircus\Cortex\Support\AgentAsMcpTool;
+use RefactorCircus\Cortex\Support\Authorization\CortexAbilities;
 
 /*
  * AC 21 (D-040): the docs name the concrete server tool override's routes,
@@ -662,7 +665,6 @@ describe('CHANGELOG v3.1.0', function (): void {
         $changelog = packageDocument('CHANGELOG.md');
 
         expect($changelog)->toMatch('/^## \[v3\.1\.0\]\(https:\/\/github\.com\/Refactor-Circus\/Cortex\/compare\/v3\.0\.2\.\.\.v3\.1\.0\) - \d{4}-\d{2}-\d{2}$/m')
-            ->toContain('## [Unreleased](https://github.com/Refactor-Circus/Cortex/compare/v3.1.0...HEAD)')
             ->and(strpos($changelog, '## [v3.1.0]'))->toBeLessThan((int) strpos($changelog, '## [v3.0.2]'));
     });
 
@@ -721,7 +723,8 @@ describe('Cortex v3.1.0 README', function (): void {
     })->with(ownedAgentsUpgradeNotes());
 
     it('names the OpenAPI document at its new version', function (): void {
-        expect(markdownSection(packageDocument('README.md'), 'OpenAPI'))->toContain('`3.1.0`')
+        expect(markdownSection(packageDocument('README.md'), 'OpenAPI'))->toContain('`3.2.0`')
+            ->not->toContain('`3.1.0`')
             ->not->toContain('`3.0.0`');
     });
 });
@@ -782,4 +785,338 @@ it('no longer says Cortex records have no owner', function (string $document): v
 it('logs the missing cortex/atrium-screens standard in standards-feedback.md', function (): void {
     expect(packageDocument('docs/agent/standards-feedback.md'))->toContain('2026-12-11-0457-cortex-owned-virtual-agents')
         ->toContain('cortex/atrium-screens');
+});
+
+/*
+ * Cortex v3.2.0, virtual MCP servers (AC 20): the CHANGELOG has the release;
+ * the README mentions `cortex.mcp.virtual` and its banner says the serve
+ * middleware must authenticate, exposed agents spend model tokens with no
+ * limit, and the URL carries the server's ULID, naming the prompt limit by
+ * its constant only; the config banner says the same; the new abilities, the
+ * nine tools and the new config keys are documented where a host looks for
+ * them. The rest of the prose is reviewed with the diff.
+ */
+
+/**
+ * The CHANGELOG's `[v3.2.0]` section.
+ */
+function docsVirtualServersRelease(): string
+{
+    return changelogRelease('v3.2.0');
+}
+
+/**
+ * UPGRADE.md's 3.2 guide.
+ */
+function docsVirtualServersUpgrade(): string
+{
+    return markdownSection(packageDocument('UPGRADE.md'), 'Upgrading to 3.2 from 3.1');
+}
+
+/**
+ * The README's warning banner about virtual MCP servers: the `> [!WARNING]`
+ * blockquote of the Configuration section that names `cortex.mcp.virtual`.
+ */
+function docsVirtualServersBanner(): string
+{
+    $configuration = markdownSection(packageDocument('README.md'), 'Configuration');
+
+    preg_match_all('/^> \[!WARNING\]\n(?:^>.*\n?)+/m', $configuration, $matches);
+
+    $banners = array_values(array_filter($matches[0], fn (string $banner): bool => str_contains($banner, 'cortex.mcp.virtual')));
+
+    expect($banners)->toHaveCount(1, 'README.md has no warning banner naming cortex.mcp.virtual in its Configuration section.');
+
+    return $banners[0];
+}
+
+/**
+ * A config banner as one line of prose, without the comment's `|` gutters.
+ */
+function docsFlatBanner(string $banner): string
+{
+    return (string) preg_replace('/\s+/', ' ', (string) preg_replace('/^\s*\|/m', '', $banner));
+}
+
+/**
+ * The abilities the release adds, read from the registry.
+ *
+ * @return array<string, array{string}>
+ */
+function docsVirtualServerAbilities(): array
+{
+    $abilities = array_filter(array_keys(CortexAbilities::ABILITIES), fn (string $ability): bool => str_starts_with($ability, 'cortex.virtual-servers.'));
+
+    return collect($abilities)->mapWithKeys(fn (string $ability): array => [$ability => [$ability]])->all();
+}
+
+/**
+ * The owner-aware abilities a host policy implements to allow owned virtual
+ * servers (D-102).
+ *
+ * @return array<string, array{string}>
+ */
+function docsOwnedServerAbilities(): array
+{
+    return [
+        'list' => ['`viewAnyOwned`'],
+        'create' => ['`createOwned`'],
+        'view' => ['`viewOwned`'],
+        'update' => ['`updateOwned`'],
+        'delete' => ['`deleteOwned`'],
+        'connect' => ['`connectOwned`'],
+    ];
+}
+
+/**
+ * The nine virtual server management tools on `CortexServer`, by class.
+ *
+ * @return array<string, array{class-string}>
+ */
+function docsVirtualServerTools(): array
+{
+    $tools = array_filter(CortexServer::TOOLS, fn (string $tool): bool => str_contains($tool, '\\Domains\\VirtualServer\\'));
+
+    return collect($tools)->mapWithKeys(fn (string $tool): array => [class_basename($tool) => [$tool]])->all();
+}
+
+it('finds the nine virtual server tools and the five new abilities', function (): void {
+    expect(docsVirtualServerTools())->toHaveCount(9)
+        ->and(docsVirtualServerAbilities())->toHaveCount(5)
+        ->and(CortexServer::TOOLS)->toHaveCount(42);
+});
+
+describe('CHANGELOG v3.2.0', function (): void {
+    it('has the release heading, first after Unreleased', function (): void {
+        $changelog = packageDocument('CHANGELOG.md');
+
+        expect($changelog)->toMatch('/^## \[v3\.2\.0\]\(https:\/\/github\.com\/Refactor-Circus\/Cortex\/compare\/v3\.1\.0\.\.\.v3\.2\.0\) - \d{4}-\d{2}-\d{2}$/m')
+            ->toContain('## [Unreleased](https://github.com/Refactor-Circus/Cortex/compare/v3.2.0...HEAD)')
+            ->and(strpos($changelog, '## [Unreleased]'))->toBeLessThan((int) strpos($changelog, '## [v3.2.0]'))
+            ->and(strpos($changelog, '## [v3.2.0]'))->toBeLessThan((int) strpos($changelog, '## [v3.1.0]'));
+    });
+
+    it('points to UPGRADE.md', function (): void {
+        expect(docsVirtualServersRelease())->toContain('UPGRADE.md')
+            ->toContain('Upgrading to 3.2 from 3.1');
+    });
+
+    it('lists the additions', function (string $phrase): void {
+        expect(changelogSubsection(docsVirtualServersRelease(), 'Added'))->toContain($phrase);
+    })->with([
+        'virtual MCP servers' => ['Virtual MCP servers'],
+        'the serve switch' => ['`cortex.mcp.virtual`'],
+        'the serve URL' => ['mcp/virtual/{server}'],
+        'the ULID' => ['ULID'],
+        'the API' => ['/cortex/virtual-servers'],
+        'the connect ability' => ['`cortex.virtual-servers.connect`'],
+        'the prompt limit' => ['`AgentAsMcpTool::MAX_PROMPT_LENGTH`'],
+        'the orphans option' => ['--servers'],
+        'the run context key' => ['`virtual_server_id`'],
+        'the not-published error' => ['`VirtualServerNotPublishedException`'],
+    ]);
+
+    it('names every new ability', function (string $ability): void {
+        expect(docsVirtualServersRelease())->toContain("`{$ability}`");
+    })->with(docsVirtualServerAbilities());
+
+    it('names every new tool by the name it is served under', function (string $tool): void {
+        expect(docsVirtualServersRelease())->toContain('`'.app($tool)->name().'`');
+    })->with(docsVirtualServerTools());
+});
+
+describe('Cortex v3.2.0 README', function (): void {
+    it('mentions cortex.mcp.virtual and shows it in the config', function (): void {
+        $readme = packageDocument('README.md');
+
+        expect($readme)->toContain('cortex.mcp.virtual')
+            ->and(markdownSection($readme, 'Configuration'))->toContain("'virtual' => [")
+            ->toContain('CORTEX_MCP_VIRTUAL_ENABLED');
+    });
+
+    it('warns in the config banner', function (string $phrase): void {
+        expect(docsFlatBanner(docsVirtualServersBanner()))->toContain($phrase);
+    })->with([
+        'auth middleware required' => ['must authenticate'],
+        'empty middleware' => ['not registered'],
+        'model cost' => ['model tokens'],
+        'no limits' => ['no rate limit, cost cap or concurrency limit'],
+        'the ULID URL' => ['ULID'],
+        'the ULID is no secret' => ['not a secret'],
+        'the prompt limit by reference' => ['`AgentAsMcpTool::MAX_PROMPT_LENGTH`'],
+    ]);
+
+    it('names the prompt limit by its constant only, never its value', function (): void {
+        $limit = (string) AgentAsMcpTool::MAX_PROMPT_LENGTH;
+
+        expect(packageDocument('README.md'))->not->toContain($limit)
+            ->not->toContain(number_format((int) $limit));
+    });
+
+    it('documents virtual MCP servers', function (string $phrase): void {
+        expect(markdownSection(packageDocument('README.md'), 'Virtual MCP servers'))->toContain($phrase);
+    })->with([
+        'the serve URL' => ['mcp/virtual/{server}'],
+        'the ULID' => ['ULID'],
+        'the connect ability' => ['`connect`'],
+        'the run re-check' => ['`run`'],
+        'the hidden agents' => ['tools/list'],
+        'unknown and refused alike' => ['404'],
+        'the not-published error' => ['This server has no published version.'],
+        'the missing markers' => ['`missing`'],
+        'tool wins' => ['the tool is served'],
+        'the owner pair' => ['`owner_type`'],
+        'the orphans option' => ['--servers'],
+        'the prompt limit' => ['`AgentAsMcpTool::MAX_PROMPT_LENGTH`'],
+        'the full guide' => ['docs/policies.md'],
+    ]);
+
+    it('names the management routes by their registered paths', function (string $name): void {
+        $route = Route::getRoutes()->getByName($name);
+
+        expect($route)->not->toBeNull()
+            ->and(packageDocument('README.md'))->toContain('`/'.$route?->uri().'`');
+    })->with([
+        'cortex.virtual-servers.index',
+        'cortex.virtual-servers.show',
+        'cortex.virtual-servers.versions.index',
+        'cortex.virtual-servers.versions.show',
+        'cortex.virtual-servers.versions.publish',
+    ]);
+
+    it('names every new tool by the name it is served under', function (string $tool): void {
+        expect(packageDocument('README.md'))->toContain('`'.app($tool)->name().'`');
+    })->with(docsVirtualServerTools());
+
+    it('counts the MCP server tools', function (): void {
+        $count = count(CortexServer::TOOLS);
+
+        expect(markdownSection(packageDocument('README.md'), 'MCP Server'))->toContain("({$count} tools")
+            ->not->toContain('(33 tools');
+    });
+
+    it('lists every Cortex ability in the Permissions table', function (string $ability): void {
+        expect(markdownSection(packageDocument('README.md'), 'Permissions'))->toContain("| `{$ability}` |");
+    })->with(fn (): array => array_keys(CortexAbilities::ABILITIES));
+});
+
+describe('Cortex v3.2.0 config banner', function (): void {
+    it('says the same as the README banner', function (string $phrase): void {
+        expect(docsFlatBanner(configBanner('virtual')))->toContain($phrase);
+    })->with([
+        'auth middleware required' => ['must authenticate'],
+        'empty middleware' => ['not registered'],
+        'model cost' => ['model tokens'],
+        'no limits' => ['no rate limit, cost cap or concurrency limit'],
+        'the ULID URL' => ['ULID'],
+        'the prompt limit by reference' => ['AgentAsMcpTool::MAX_PROMPT_LENGTH'],
+        'the env switch' => ['CORTEX_MCP_VIRTUAL_ENABLED'],
+    ]);
+
+    it('ships the documented defaults', function (): void {
+        $config = require dirname(__DIR__, 2).'/config/cortex.php';
+
+        expect($config['mcp']['virtual']['route'])->toBe('mcp/virtual')
+            ->and($config['mcp']['virtual']['middleware'])->toBe([])
+            ->and(markdownSection(packageDocument('README.md'), 'Configuration'))->toContain("'route' => 'mcp/virtual'")
+            ->toContain("'middleware' => [], // must authenticate");
+    });
+});
+
+describe('Cortex v3.2.0 UPGRADE.md', function (): void {
+    it('names the new abilities and says host policies deny them by default', function (string $ability): void {
+        expect(docsVirtualServersUpgrade())->toContain("`{$ability}`")
+            ->toContain('denied by default');
+    })->with(docsVirtualServerAbilities());
+
+    it('names the owner-aware abilities a host policy needs', function (string $ability): void {
+        expect(docsVirtualServersUpgrade())->toContain($ability);
+    })->with(docsOwnedServerAbilities());
+
+    it('names the nine new tools and the tool count', function (string $tool): void {
+        expect(docsVirtualServersUpgrade())->toContain('`'.app($tool)->name().'`')
+            ->toContain('`CortexServer::TOOLS`')
+            ->toContain('33 to 42');
+    })->with(docsVirtualServerTools());
+
+    it('names the new config keys and the migration', function (string $phrase): void {
+        expect(docsVirtualServersUpgrade())->toContain($phrase);
+    })->with([
+        'policies' => ['`policies`'],
+        'tables' => ['`tables`'],
+        'mcp.virtual' => ['`mcp.virtual`'],
+        'the migration' => ['2026_12_11_000002_create_cortex_virtual_server_tables.php'],
+        'migrate' => ['php artisan migrate'],
+    ]);
+});
+
+describe('Cortex v3.2.0 docs/policies.md', function (): void {
+    it('documents the virtual server abilities and the hybrid rule', function (string $phrase): void {
+        expect(markdownSection(packageDocument('docs/policies.md'), 'Virtual MCP servers'))->toContain($phrase);
+    })->with([
+        'the policy' => ['`VirtualServerPolicy`'],
+        'the version policy' => ['`VirtualServerVersionPolicy`'],
+        'the hybrid rule' => ['hybrid rule'],
+        'the global superset' => ['every owner'],
+        'host policies fail closed' => ['fails closed'],
+        'the run re-check' => ['`runOwned`'],
+        'the serve answer' => ['404'],
+    ]);
+
+    it('names every new ability', function (string $ability): void {
+        expect(markdownSection(packageDocument('docs/policies.md'), 'Virtual MCP servers'))->toContain("`{$ability}`");
+    })->with(docsVirtualServerAbilities());
+
+    it('names every owner-aware server ability', function (string $ability): void {
+        expect(markdownSection(packageDocument('docs/policies.md'), 'Virtual MCP servers'))->toContain($ability);
+    })->with(docsOwnedServerAbilities());
+
+    it('lists the virtual server endpoints with their tools', function (string $tool): void {
+        expect(markdownSection(packageDocument('docs/policies.md'), 'What each endpoint checks'))->toContain('`'.app($tool)->name().'`');
+    })->with(docsVirtualServerTools());
+});
+
+describe('Cortex v3.2.0 Boost skill, domains standard and standards feedback', function (): void {
+    it('the Boost skill covers virtual MCP servers', function (string $phrase): void {
+        expect(packageDocument('resources/boost/skills/cortex-development/SKILL.md'))->toContain($phrase);
+    })->with([
+        'the serve switch' => ['cortex.mcp.virtual'],
+        'the serve URL' => ['mcp/virtual/{server}'],
+        'the abilities' => ['`cortex.virtual-servers.{view,create,update,delete,connect}`'],
+        'the owner-aware connect' => ['`connectOwned`'],
+        'the API' => ['/cortex/virtual-servers'],
+        'the orphans option' => ['--servers'],
+        'the tool count' => ['42 MCP tools'],
+    ]);
+
+    it('the Boost skill names every new tool', function (string $tool): void {
+        expect(packageDocument('resources/boost/skills/cortex-development/SKILL.md'))->toContain('`'.app($tool)->name().'`');
+    })->with(docsVirtualServerTools());
+
+    it('domains.md lists the VirtualServer domain', function (string $phrase): void {
+        expect(markdownSection(packageDocument('docs/agent/standards/cortex/domains.md'), 'Domains'))->toContain($phrase);
+    })->with([
+        'the domain' => ['`VirtualServer`'],
+        'the served server' => ['VirtualMcpServer'],
+        'the factory' => ['VirtualServerFactory'],
+    ]);
+
+    it('domains.md names the package-wide agent wrapper and the domain in its description', function (): void {
+        $domains = packageDocument('docs/agent/standards/cortex/domains.md');
+
+        expect(markdownSection($domains, 'Top level'))->toContain('AgentAsMcpTool')
+            ->and($domains)->toMatch('/^description: .*VirtualServer/m');
+    });
+
+    it('standards-feedback.md logs the D-101 departure from models/stored-identifiers', function (): void {
+        $rows = array_filter(
+            explode("\n", packageDocument('docs/agent/standards-feedback.md')),
+            fn (string $row): bool => str_contains($row, '2026-12-11-0457-cortex-virtual-mcp-servers'),
+        );
+
+        expect($rows)->toHaveCount(1)
+            ->and(implode('', $rows))->toContain('models/stored-identifiers')
+            ->toContain('D-101')
+            ->toContain('ULID');
+    });
 });

@@ -3,6 +3,7 @@
 // - Redirect domains: the read-only list of domains configured in `cortex.redirect_domains` (config); the API lists stored domains only.
 // - Redirect domains: paging of the stored domains; `redirect-domains.index` answers every stored domain at once.
 // - Redirect domains: the "redirect domains are turned off" warning; no route reports whether they are enabled.
+// Left out on purpose (NEX-12): deleting a virtual server, which stays an HTTP and MCP action only.
 import type { AtriumSearchResult } from '@refactor-circus/atrium'
 import { atriumRouter, hasAtriumRouter, integrationData, useAtriumIntegration } from '@refactor-circus/atrium'
 import { listOwnerParams, ownerFromQuery, ownerLabel, ownerOfAgent, virtualAgentPath, type CortexAgentReference } from './components/cortex'
@@ -16,8 +17,10 @@ import { routes } from './routes'
 
 /**
  * The Cortex integration (AC 55, 61, 62): the `cortex` settings panel, the
- * `cortex` search source and the eleven screens under `/cortex/…`. Every
- * action of the v1 screens has a v2 route except those listed above.
+ * `cortex` search source and the screens under `/cortex/…`: the eleven v1
+ * screens, and the virtual MCP servers' list, create, detail (with their
+ * instructions versions) and history screens (NEX-12 AC 18). Every action of
+ * the v1 screens has a v2 route except those listed above.
  */
 
 /** Each Cortex screen key, to the name of the layer route that renders it. */
@@ -32,7 +35,11 @@ export const screens: Record<string, string> = {
   'cortex.servers': 'cortex-servers',
   'cortex.server-instructions': 'cortex-servers-server-instructions',
   'cortex.redirect-domains': 'cortex-redirect-domains',
-  'cortex.run': 'cortex-run'
+  'cortex.run': 'cortex-run',
+  'cortex.virtual-servers': 'cortex-virtual-servers',
+  'cortex.virtual-server-create': 'cortex-virtual-servers-create',
+  'cortex.virtual-server': 'cortex-virtual-servers-slug',
+  'cortex.virtual-server-history': 'cortex-virtual-servers-slug-history'
 }
 
 /**

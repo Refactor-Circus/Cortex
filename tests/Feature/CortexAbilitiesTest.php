@@ -16,6 +16,8 @@ use RefactorCircus\Cortex\Domains\Tool\Models\ToolDescriptionVersionModel;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Tools\ShowSettingsSummaryTool;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentVersionModel;
+use RefactorCircus\Cortex\Domains\VirtualServer\Models\VirtualServerModel;
+use RefactorCircus\Cortex\Domains\VirtualServer\Models\VirtualServerVersionModel;
 use RefactorCircus\Cortex\Support\Authorization\CortexAbilities;
 use RefactorCircus\Cortex\Tests\TestCase;
 use RefactorCircus\Keen\Audit\History;
@@ -53,6 +55,11 @@ function expectedCortexAbilities(): array
         'cortex.redirect-domains.delete' => 'Remove redirect domains.',
         'cortex.settings.view' => "View Cortex's settings summary: providers, models and registry counts.",
         'cortex.audit.view' => "Read Cortex's whole history in the audit log.",
+        'cortex.virtual-servers.view' => 'View virtual MCP servers and their instruction versions.',
+        'cortex.virtual-servers.create' => 'Create virtual MCP servers.',
+        'cortex.virtual-servers.update' => 'Edit virtual MCP servers, and add and publish their instruction versions.',
+        'cortex.virtual-servers.delete' => 'Delete virtual MCP servers.',
+        'cortex.virtual-servers.connect' => 'Connect to virtual MCP servers as an MCP client, and list and call the tools and agents they expose.',
     ];
 }
 
@@ -80,6 +87,17 @@ it('defines every Cortex ability in Keystone\'s abilities, with its description'
     expect(array_map(fn (array $ability): string => $ability['description'], $cortex))
         ->toEqualCanonicalizing(expectedCortexAbilities())
         ->and(CortexAbilities::ABILITIES)->toBe(expectedCortexAbilities());
+});
+
+it('declares the virtual server abilities, admin\'s by default and denied to every other role (AC 9)', function (): void {
+    $servers = ['view', 'create', 'update', 'delete', 'connect'];
+
+    foreach ($servers as $action) {
+        $ability = 'cortex.virtual-servers.'.$action;
+
+        expect(app(Abilities::class)->has($ability))->toBeTrue()
+            ->and(CortexAbilities::grantTo($ability))->toBe(['admin']);
+    }
 });
 
 it('grants admin everything but the install-wide trust settings', function (): void {
@@ -118,6 +136,7 @@ function cortexPolicyChecks(): array
     $override = fn (): ConcreteAgentOverrideModel => ConcreteAgentOverrideModel::factory()->create();
     $description = fn (): ToolDescriptionModel => ToolDescriptionModel::factory()->create();
     $instruction = fn (): McpInstructionModel => McpInstructionModel::factory()->create();
+    $virtualServer = fn (): VirtualServerModel => VirtualServerModel::factory()->published()->create();
 
     return [
         'virtual agents: viewAny' => ['viewAny', fn (): array => [VirtualAgentModel::class], 'cortex.virtual-agents.view'],
@@ -153,6 +172,16 @@ function cortexPolicyChecks(): array
         'servers: updateTools' => ['updateTools', fn (): array => [new McpInstructionModel(['server' => 'echo'])], 'cortex.servers.manage-tools'],
         'server versions: viewAny' => ['viewAny', fn (): array => [McpInstructionVersionModel::class, $instruction()], 'cortex.servers.view'],
         'server versions: create' => ['create', fn (): array => [McpInstructionVersionModel::class, $instruction()], 'cortex.servers.update'],
+        'virtual servers: viewAny' => ['viewAny', fn (): array => [VirtualServerModel::class], 'cortex.virtual-servers.view'],
+        'virtual servers: view' => ['view', fn (): array => [$virtualServer()], 'cortex.virtual-servers.view'],
+        'virtual servers: create' => ['create', fn (): array => [VirtualServerModel::class], 'cortex.virtual-servers.create'],
+        'virtual servers: update' => ['update', fn (): array => [$virtualServer()], 'cortex.virtual-servers.update'],
+        'virtual servers: delete' => ['delete', fn (): array => [$virtualServer()], 'cortex.virtual-servers.delete'],
+        'virtual servers: connect' => ['connect', fn (): array => [$virtualServer()], 'cortex.virtual-servers.connect'],
+        'virtual server versions: viewAny' => ['viewAny', fn (): array => [VirtualServerVersionModel::class, $virtualServer()], 'cortex.virtual-servers.view'],
+        'virtual server versions: view' => ['view', fn (): array => [$virtualServer()->versions()->firstOrFail()], 'cortex.virtual-servers.view'],
+        'virtual server versions: create' => ['create', fn (): array => [VirtualServerVersionModel::class, $virtualServer()], 'cortex.virtual-servers.update'],
+        'virtual server versions: publish' => ['publish', fn (): array => [$virtualServer()->versions()->firstOrFail()], 'cortex.virtual-servers.update'],
     ];
 }
 

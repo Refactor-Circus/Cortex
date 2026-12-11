@@ -11,9 +11,10 @@ use RefactorCircus\Keystone\Authorization\Abilities;
  * `Abilities` registry from `CortexServiceProvider::boot()`, so a role store
  * can list and grant them.
  *
- * Cortex records have no owner, so every ability is asked globally (no
- * scope), except a redirect domain's, which is asked in the domain's owner
- * (an organization, a user) when it has one.
+ * Most Cortex records have no owner, so their abilities are asked globally
+ * (no scope). A redirect domain's, a virtual agent's and a virtual server's
+ * are asked in the record's owner (an organization, a user) when it has one,
+ * where a global grant counts too.
  *
  * `grantTo` names the default roles a role store may seed with each ability:
  * `admin` gets every ability but the install-wide trust settings (changing an
@@ -50,6 +51,11 @@ final class CortexAbilities
         'cortex.redirect-domains.delete' => 'Remove redirect domains.',
         'cortex.settings.view' => "View Cortex's settings summary: providers, models and registry counts.",
         'cortex.audit.view' => "Read Cortex's whole history in the audit log.",
+        'cortex.virtual-servers.view' => 'View virtual MCP servers and their instruction versions.',
+        'cortex.virtual-servers.create' => 'Create virtual MCP servers.',
+        'cortex.virtual-servers.update' => 'Edit virtual MCP servers, and add and publish their instruction versions.',
+        'cortex.virtual-servers.delete' => 'Delete virtual MCP servers.',
+        'cortex.virtual-servers.connect' => 'Connect to virtual MCP servers as an MCP client, and list and call the tools and agents they expose.',
     ];
 
     /**

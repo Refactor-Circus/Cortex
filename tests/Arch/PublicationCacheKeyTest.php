@@ -9,7 +9,9 @@ use RefactorCircus\Cortex\Support\PublicationCache;
  * prompt's included, is built by `Support\PublicationCache`. Everything else
  * asks it for the key (to read it and to invalidate it), so the key format
  * appears nowhere else in src/, and no caller can build a virtual agent key
- * without the agent's owner key.
+ * without the agent's owner key. A virtual server's published instructions
+ * are keyed by the server id alone (NEX-12 AC 12): the ULID is unique across
+ * owners, and a server never moves to another owner.
  */
 
 /**
@@ -22,6 +24,7 @@ function publicationCacheKeyFormats(): array
     return [
         'the publication key family' => ['{cortex.published}'],
         'the virtual agent prompt key' => ['.virtual-agent.'],
+        'the virtual server instructions key' => ['.virtual-server.'],
     ];
 }
 
@@ -63,6 +66,23 @@ it('needs the owner key to build a virtual agent key', function (): void {
 
     expect(array_map(fn (ReflectionParameter $parameter): string => $parameter->getName(), $parameters))->toBe(['ownerKey', 'agentId'])
         ->and(array_filter($parameters, fn (ReflectionParameter $parameter): bool => $parameter->isOptional()))->toBe([]);
+});
+
+it('needs the server id to build a virtual server key', function (): void {
+    $parameters = (new ReflectionMethod(PublicationCache::class, 'virtualServerKey'))->getParameters();
+
+    expect(array_map(fn (ReflectionParameter $parameter): string => $parameter->getName(), $parameters))->toBe(['serverId'])
+        ->and(array_filter($parameters, fn (ReflectionParameter $parameter): bool => $parameter->isOptional()))->toBe([]);
+});
+
+it('keys a virtual server\'s instructions by its id, in the publication key family', function (): void {
+    $cache = new PublicationCache;
+
+    expect($cache->virtualServerKey('01JZ0000000000000000000000'))
+        ->toStartWith('{cortex.published}.')
+        ->toEndWith('01JZ0000000000000000000000')
+        ->not->toBe($cache->virtualServerKey('01JZ0000000000000000000001'))
+        ->not->toBe($cache->virtualAgentKey('', '01JZ0000000000000000000000'));
 });
 
 it('passes the agent\'s owner key wherever a virtual agent key is read or forgotten', function (): void {

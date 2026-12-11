@@ -1,4 +1,4 @@
-// openapi.json sha256: c46d0e0cf72fb52f2efb65855932fff271161ff08d47bab2f6bc16848712f43b; generated, do not edit. Regenerate with: composer client:generate
+// openapi.json sha256: 8f7150c04a2271345fc158ad48a7109385a303f20d6191a3b2f5bfe74a57d5cc; generated, do not edit. Regenerate with: composer client:generate
 export interface paths {
     "/search": {
         parameters: {
@@ -464,6 +464,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/virtual-servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["cortex.virtual-servers.index"];
+        put?: never;
+        post: operations["cortex.virtual-servers.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/virtual-servers/{server}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["cortex.virtual-servers.show"];
+        put?: never;
+        post?: never;
+        delete: operations["cortex.virtual-servers.destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["cortex.virtual-servers.update"];
+        trace?: never;
+    };
+    "/virtual-servers/{server}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["cortex.virtual-servers.versions.index"];
+        put?: never;
+        post: operations["cortex.virtual-servers.versions.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/virtual-servers/{server}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["cortex.virtual-servers.versions.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/virtual-servers/{server}/versions/{version}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cortex.virtual-servers.versions.publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -533,6 +613,15 @@ export interface components {
         };
         /** PublishVirtualAgentVersionRequest */
         PublishVirtualAgentVersionRequest: {
+            owner_type?: string | null;
+            owner_id?: string | null;
+        };
+        /**
+         * PublishVirtualServerVersionRequest
+         * @description Points the server at any of its own versions, an older one included
+         *     (D-108); a version of another server is not found under this one (404).
+         */
+        PublishVirtualServerVersionRequest: {
             owner_type?: string | null;
             owner_id?: string | null;
         };
@@ -617,6 +706,32 @@ export interface components {
             content: string;
             publish?: boolean;
         };
+        /**
+         * StoreVirtualServerRequest
+         * @description Creates an unowned server, or one of the owner named by `owner_type` and
+         *     `owner_id` in the body (`createOwned` on the owner); its slug is unique
+         *     within that owner.
+         */
+        StoreVirtualServerRequest: {
+            owner_type?: string | null;
+            owner_id?: string | null;
+            name: string;
+            slug: string;
+            description?: string | null;
+            tools?: ("lookup-order" | "refund-order" | "search-knowledge-base" | "create-ticket" | "check-inventory" | "current-time" | "keen__list-audit-entries-tool" | "keen__show-audit-entry-tool" | "keen__record-audit-event-tool" | "keen__list-audited-packages-tool")[];
+            virtual_agents?: string[];
+            concrete_agents?: ("support-triage" | "refund-agent" | "catalog-agent" | "summarizer")[];
+        };
+        /**
+         * StoreVirtualServerVersionRequest
+         * @description Adds the next instructions version to a server the caller may update.
+         */
+        StoreVirtualServerVersionRequest: {
+            owner_type?: string | null;
+            owner_id?: string | null;
+            content: string;
+            publish?: boolean;
+        };
         /** ToolDescriptionResource */
         ToolDescriptionResource: {
             tool: string;
@@ -660,6 +775,28 @@ export interface components {
         };
         /** VirtualAgentVersionResource */
         VirtualAgentVersionResource: {
+            version: number;
+            content: string;
+            created_at: string | null;
+        };
+        /** VirtualServerResource */
+        VirtualServerResource: {
+            id: string;
+            name: string;
+            slug: string;
+            owner_type: string | null;
+            owner_id: string | null;
+            description: string | null;
+            published_version: number | null;
+            tools: string[];
+            virtual_agents: string;
+            concrete_agents: string[];
+            missing: string;
+            created_at: string | null;
+            updated_at: string | null;
+        };
+        /** VirtualServerVersionResource */
+        VirtualServerVersionResource: {
             version: number;
             content: string;
             created_at: string | null;
@@ -1840,6 +1977,275 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["VirtualAgentResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "cortex.virtual-servers.index": {
+        parameters: {
+            query?: {
+                per_page?: number | null;
+                page?: number | null;
+                all_owners?: string;
+                owner_type?: string | null;
+                owner_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `VirtualServerResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["VirtualServerResource"][];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "cortex.virtual-servers.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreVirtualServerRequest"];
+            };
+        };
+        responses: {
+            /** @description `VirtualServerResource` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["VirtualServerResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "cortex.virtual-servers.show": {
+        parameters: {
+            query?: {
+                owner_type?: string | null;
+                owner_id?: string | null;
+            };
+            header?: never;
+            path: {
+                server: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `VirtualServerResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["VirtualServerResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "cortex.virtual-servers.destroy": {
+        parameters: {
+            query?: {
+                owner_type?: string | null;
+                owner_id?: string | null;
+            };
+            header?: never;
+            path: {
+                server: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "cortex.virtual-servers.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `VirtualServerResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["VirtualServerResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "cortex.virtual-servers.versions.index": {
+        parameters: {
+            query?: {
+                owner_type?: string | null;
+                owner_id?: string | null;
+                per_page?: number | null;
+                page?: number | null;
+            };
+            header?: never;
+            path: {
+                server: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Array of `VirtualServerVersionResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["VirtualServerVersionResource"][];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "cortex.virtual-servers.versions.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreVirtualServerVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description `VirtualServerVersionResource` */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["VirtualServerVersionResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "cortex.virtual-servers.versions.show": {
+        parameters: {
+            query?: {
+                owner_type?: string | null;
+                owner_id?: string | null;
+            };
+            header?: never;
+            path: {
+                server: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `VirtualServerVersionResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["VirtualServerVersionResource"];
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "cortex.virtual-servers.versions.publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PublishVirtualServerVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description `VirtualServerResource` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["VirtualServerResource"];
                     };
                 };
             };

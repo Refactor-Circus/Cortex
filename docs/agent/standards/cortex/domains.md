@@ -1,5 +1,5 @@
 ---
-description: "Cortex's domains (VirtualAgent, ConcreteAgent, Tool, ConcreteServer, RedirectDomain, Integration), its Mcp/{Tools,Requests} domain subdirectory, top-level package-wide classes, and the stored names it must keep."
+description: "Cortex's domains (VirtualAgent, ConcreteAgent, Tool, ConcreteServer, VirtualServer, RedirectDomain, Integration), its Mcp/{Tools,Requests} domain subdirectory, top-level package-wide classes, and the stored names it must keep."
 tags: [cortex, domains, layout, mcp]
 kind: architectural
 ---
@@ -13,6 +13,7 @@ Complements [[domain-modules]]: this is the list of Cortex's domains and the Cor
 - `ConcreteAgent`: class-based agents, their registry and overrides.
 - `Tool`: the tool registry, tool description overrides, and agent tool calls (`Services\AgentToolCalls`, which enters the `cortex` surface for a call to a registered tool, and `RecordAgentToolCallAction`, which audits it through Keen).
 - `ConcreteServer`: class-based (concrete) MCP servers, their registry, instruction overrides and tool overrides. It was called `McpServer`; its class stems (`McpInstruction*`, `McpServer*`) keep that name, and only the namespace and `ConcreteServerServiceProvider` changed.
+- `VirtualServer`: database-defined (virtual) MCP servers, optionally owned, their instruction versions, their tool and agent lists, and serving them. `Services\VirtualServerFactory` builds a server's instructions (through `PublicationCache`) and its tools per request; `Support\VirtualMcpServer` (on `Laravel\Mcp\Server`) is the served server, resolved by ULID on the serve route `mcp/virtual/{server}` and checking `connect` on every request; `Http\Controllers\ServeVirtualServerController` is that route's action. The management routes and tools address servers by slug plus owner, never by id; only the serve URL carries the ULID (spec D-101, logged in `standards-feedback.md`).
 - `RedirectDomain`: stored OAuth redirect domains and the dynamic client registration controller that accepts them.
 - `Integration`: the suite packages Cortex pulls from Keystone's `PackageRegistry`. `Services\PackageIntegrations` (the singleton behind `Cortex::packages()`) holds them and feeds the server and tool registries; `Support\PackageIntegration` reads one package's `{key}.cortex.*`; `IntegrationServiceProvider` adds every package and registers the `McpHooks` instructions and description callbacks. It has no models, routes or MCP tools.
 
@@ -23,7 +24,7 @@ Complements [[domain-modules]]: this is the list of Cortex's domains and the Cor
 
 ## Top level
 
-- Package-wide: `Cortex`, `CortexServiceProvider`, `Facades\Cortex`, the base `Http\Request` and `Mcp\Request`, `Mcp\CortexServer`, `Http\Resources\AgentRunResource`, and `Support\` (`PublicationCache`, `WarningLimiter`, `AiToolAsMcpTool`, `Policies\Policy`).
+- Package-wide: `Cortex`, `CortexServiceProvider`, `Facades\Cortex`, the base `Http\Request` and `Mcp\Request`, `Mcp\CortexServer`, `Http\Resources\AgentRunResource`, and `Support\` (`PublicationCache`, `WarningLimiter`, `AiToolAsMcpTool`, `AgentAsMcpTool`, `Policies\Policy`). `AgentAsMcpTool` wraps a virtual or concrete agent as an MCP tool taking one `prompt`, capped by its `MAX_PROMPT_LENGTH`; it sits beside `AiToolAsMcpTool` because any domain may serve agents as tools.
 - `CortexServiceProvider` also keeps the `Cortex` singleton, the translations, the Cortex MCP server, Cortex's history rule (`Keen::authorizeHistory('cortex', ...)`) and the audit labels of its models (Keen's `AuditHooks::label()`). Keen serves the history route and tool; Cortex declares neither.
 - Cortex has no UI layer: no views, screens or UI controllers. What a UI needs is an endpoint with an MCP tool in a domain, as the three `VirtualAgent` reads above are, never a top-level UI folder.
 

@@ -46,7 +46,11 @@ const PAGES: Record<string, string> = {
   'cortex.servers': 'servers/index.vue',
   'cortex.server-instructions': 'servers/[server]/instructions.vue',
   'cortex.redirect-domains': 'redirect-domains.vue',
-  'cortex.run': 'run.vue'
+  'cortex.run': 'run.vue',
+  'cortex.virtual-servers': 'virtual-servers/index.vue',
+  'cortex.virtual-server-create': 'virtual-servers/create.vue',
+  'cortex.virtual-server': 'virtual-servers/[slug].vue',
+  'cortex.virtual-server-history': 'virtual-servers/history.vue'
 }
 
 /** A route's path as declared in PHP: Nuxt's `:slug()` param form becomes `:slug`. */
@@ -55,7 +59,7 @@ function declared(path: string): string {
 }
 
 describe('the cortex integration', () => {
-  it('declares the eleven v1 screens', () => {
+  it('declares the eleven v1 screens and the four virtual server screens', () => {
     expect(fixture.screens.map(screen => screen.key)).toEqual([
       'cortex.virtual-agents',
       'cortex.virtual-agent-create',
@@ -67,8 +71,27 @@ describe('the cortex integration', () => {
       'cortex.servers',
       'cortex.server-instructions',
       'cortex.redirect-domains',
-      'cortex.run'
+      'cortex.run',
+      'cortex.virtual-servers',
+      'cortex.virtual-server-create',
+      'cortex.virtual-server',
+      'cortex.virtual-server-history'
     ])
+  })
+
+  it('gives the virtual server history screen its subject, so Keen\'s history section narrows to the server', () => {
+    const history = fixture.screens.find(screen => screen.key === 'cortex.virtual-server-history')
+
+    expect(history).toMatchObject({
+      kind: 'detail',
+      path: '/cortex/virtual-servers/:slug/history',
+      subject_type: 'cortex.virtual-server',
+      subject_model: 'RefactorCircus\\Cortex\\Domains\\VirtualServer\\Models\\VirtualServerModel'
+    })
+  })
+
+  it('links the virtual servers from the Cortex navigation', () => {
+    expect((manifest.navigation ?? []).map(item => item.path)).toContain('/cortex/virtual-servers')
   })
 
   it.each(fixture.screens.map(screen => [screen.key, screen.path] as const))('has a page for %s at %s, named in the screens map', (key, path) => {

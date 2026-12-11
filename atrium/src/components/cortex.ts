@@ -24,6 +24,7 @@ export type CortexConcreteAgentOverride = Schemas['ConcreteAgentOverrideResource
 export type CortexToolDescription = Schemas['ToolDescriptionResource']
 export type CortexServerInstruction = Schemas['McpInstructionResource']
 export type CortexAgentRun = Schemas['AgentRunResource']
+export type CortexVirtualServerVersion = Schemas['VirtualServerVersionResource']
 
 /** A version of a versioned text: a virtual agent's prompt, or an override. */
 export interface CortexVersion {
@@ -61,6 +62,49 @@ export interface CortexServer {
   tools_overridden: boolean
   missing_tools: string[]
   ambiguous_tools: string[]
+}
+
+/** The three lists of a virtual server, by their input and resource keys. */
+export const VIRTUAL_SERVER_LISTS = ['tools', 'virtual_agents', 'concrete_agents'] as const
+
+export type CortexVirtualServerList = typeof VIRTUAL_SERVER_LISTS[number]
+
+/**
+ * The stale entries of a virtual server, per list (D-016): tools no longer
+ * offered to agents, virtual agents deleted since (by id, the only trace
+ * left of them) and concrete agents no longer registered. Always present,
+ * each list empty when nothing is stale.
+ */
+export type CortexVirtualServerMissing = Record<CortexVirtualServerList, string[]>
+
+/** `VirtualServerResource` (the schema types its lists and `missing` as `string`). */
+export interface CortexVirtualServer {
+  id: string
+  name: string
+  slug: string
+  owner_type: string | null
+  owner_id: string | null
+  description: string | null
+  published_version: number | null
+  tools: string[]
+  virtual_agents: string[]
+  concrete_agents: string[]
+  missing: CortexVirtualServerMissing
+  created_at: string | null
+  updated_at: string | null
+}
+
+/** How many stale entries a virtual server has, across its three lists. */
+export function missingCount(server: Pick<CortexVirtualServer, 'missing'>): number {
+  return VIRTUAL_SERVER_LISTS.reduce((count, list) => count + (server.missing[list]?.length ?? 0), 0)
+}
+
+/**
+ * A virtual server's page (`suffix` '' for its detail, `/history` for its
+ * history), its owner pair in the query so links to owned servers are stable.
+ */
+export function virtualServerPath(slug: string, owner: CortexOwner | null, suffix: '' | '/history' = ''): string {
+  return `/cortex/virtual-servers/${encodeURIComponent(slug)}${suffix}${ownerSearch(owner)}`
 }
 
 /** One entry of `providers.index` (the schema types the list as `string`). */

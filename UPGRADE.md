@@ -1,5 +1,30 @@
 # Upgrade Guide
 
+## Upgrading to 3.2 from 3.1
+
+Cortex 3.2 adds virtual MCP servers: MCP servers defined in the database, owned or not, that expose a chosen set of registered tools, virtual agents and concrete agents to MCP clients. Serving them is off by default, so an install that does not turn it on behaves as in 3.1 once the migration has run.
+
+1. `composer require refactor-circus/cortex:^3.2`. Keystone, Keen and Atrium constraints are unchanged.
+2. **Run the migration.** Publish it (`php artisan vendor:publish --tag="cortex-migrations"`; if you published Cortex's migrations before, copy just `2026_12_11_000002_create_cortex_virtual_server_tables.php` from `vendor/refactor-circus/cortex/database/migrations` instead, as publishing again re-stamps every migration) and run `php artisan migrate`. It creates the `virtual_servers`, `virtual_server_versions` and `virtual_server_agents` tables under the names in `cortex.tables`, and is safe to run again. The (`owner_key`, `slug`) unique index has the same MySQL row format requirement as the virtual agents' one in 3.1.
+3. **New abilities, denied by default.** Cortex declares `cortex.virtual-servers.view`, `cortex.virtual-servers.create`, `cortex.virtual-servers.update`, `cortex.virtual-servers.delete` and `cortex.virtual-servers.connect`. A role store such as Guardian gives them to the default `admin` role for roles it creates from now on (`php artisan guardian:sync-permissions`, then grant them to your existing roles). Without a role store, your Gate refuses them until it grants them. `connect` lets an MCP client list and call what a server exposes, and so spend model tokens, so grant it as you grant `cortex.virtual-agents.run`.
+4. **Host policies.** The Gate asks `VirtualServerModel`'s policy for `viewAny`, `create`, `view`, `update`, `delete` and `connect` on unowned servers. For owned servers it asks the owner-aware `viewAnyOwned`, `createOwned`, `viewOwned`, `updateOwned`, `deleteOwned` and `connectOwned`. A policy of your own in `cortex.policies` for `VirtualServerModel` that lacks one of them refuses it: owned servers fail closed, as owned agents do. Extend the bundled `VirtualServerPolicy` to inherit them. `VirtualServerVersionPolicy` defers to the server's policy.
+5. **Nine new MCP tools.** `CortexServer::TOOLS` goes from 33 to 42 with `list-virtual-servers-tool`, `create-virtual-server-tool`, `show-virtual-server-tool`, `update-virtual-server-tool`, `delete-virtual-server-tool`, `list-virtual-server-versions-tool`, `create-virtual-server-version-tool`, `show-virtual-server-version-tool` and `publish-virtual-server-version-tool`. Tests or clients that pin the tool count, or list `CortexServer::TOOLS`, need updating.
+6. **New config keys.** A published `config/cortex.php` needs nothing to keep working: `policies` and `tables` fall back to the bundled entry for each key they leave out, and a missing `mcp.virtual` section means serving is off. To serve virtual servers, add the section and set it:
+
+   ```php
+   'mcp' => [
+       // ...
+       'virtual' => [
+           'enabled' => filter_var(env('CORTEX_MCP_VIRTUAL_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+           'route' => 'mcp/virtual',
+           'middleware' => ['api', 'auth:api'], // must authenticate
+       ],
+   ],
+   ```
+
+   The route is registered only while `enabled` is strictly `true` and `middleware` is not empty. The list must authenticate, because the URL holds the server's ULID, which is not a secret. If you name your own policies or tables, add `VirtualServerModel` / `VirtualServerVersionModel` to `policies` and `virtual_servers` / `virtual_server_versions` / `virtual_server_agents` to `tables` when you want to replace them.
+7. **Owner deletion.** As with agents, deleting an owner leaves its servers in place, served to nobody. Run `php artisan cortex:virtual-agents:orphans --agents --servers` when an owner is deleted.
+
 ## Upgrading to 3.1 from 3.0
 
 Cortex 3.1 adds owned virtual agents: a virtual agent may belong to an owner, any model of yours, and is kept apart from other owners' agents and from the unowned ones. Calls that name no owner behave as in 3.0. The release adds a migration and changes the publication cache keys, so follow these steps in order.

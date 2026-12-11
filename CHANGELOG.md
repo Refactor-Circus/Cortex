@@ -1,6 +1,32 @@
 # Release Notes
 
-## [Unreleased](https://github.com/Refactor-Circus/Cortex/compare/v3.1.0...HEAD)
+## [Unreleased](https://github.com/Refactor-Circus/Cortex/compare/v3.2.0...HEAD)
+
+## [v3.2.0](https://github.com/Refactor-Circus/Cortex/compare/v3.1.0...v3.2.0) - 2026-12-11
+
+Hosts and Atrium users can now define MCP servers in the database. A virtual MCP server exposes a chosen set of registered tools, virtual agents and concrete agents to MCP clients, with versioned, published instructions, and may belong to an owner like a virtual agent. Serving is off by default and needs an authenticating middleware list. Nothing changes for an install that does not turn it on, but the release adds a migration, nine MCP tools on `CortexServer` and five abilities. Read [UPGRADE.md](UPGRADE.md), "Upgrading to 3.2 from 3.1", before deploying.
+
+### Added
+
+- **Virtual MCP servers.** A new migration, `2026_12_11_000002_create_cortex_virtual_server_tables.php`, adds three tables: `virtual_servers`, `virtual_server_versions` and the `virtual_server_agents` pivot. A server has a `name`, a `slug` unique within its owner, an optional `description`, and three lists: `tools` (registered tool names), `virtual_agents` (slugs, resolved within the server's owner first, then among unowned agents) and `concrete_agents` (registered names). Only its instructions are versioned. Each entry's MCP name must match `^[a-zA-Z0-9_-]{1,64}$`, and the same name in two lists answers 422 on the later field. `tools` takes only the tools offered to agents: Cortex's own management tools and the history tool answer 422. Attaching an agent also needs `view` (`viewOwned` for an owned one) on it.
+- **The management API and tools.** `GET|POST /cortex/virtual-servers`, `GET|PATCH|DELETE /cortex/virtual-servers/{server}`, `GET|POST /cortex/virtual-servers/{server}/versions`, `GET /cortex/virtual-servers/{server}/versions/{version}` and `POST /cortex/virtual-servers/{server}/versions/{version}/publish` (routes `cortex.virtual-servers.*`). The matching MCP tools are `list-virtual-servers-tool`, `create-virtual-server-tool`, `show-virtual-server-tool`, `update-virtual-server-tool`, `delete-virtual-server-tool`, `list-virtual-server-versions-tool`, `create-virtual-server-version-tool`, `show-virtual-server-version-tool` and `publish-virtual-server-version-tool`, so `CortexServer` serves 42 tools. Every slug-taking route and tool takes the owner pair with the same rules as owned virtual agents (422, 403, then 404), and the list takes `all_owners`. Publishing accepts any version of the server, so an older one can be published again. `VirtualServerResource` answers the three lists and `missing: {tools, virtual_agents, concrete_agents}`, which names the entries that no longer resolve.
+- **Serving, under the new `cortex.mcp.virtual` config section.** With `cortex.mcp.virtual.enabled` strictly `true` (`CORTEX_MCP_VIRTUAL_ENABLED`) and a non-empty `cortex.mcp.virtual.middleware`, Cortex registers one Streamable HTTP route, `mcp/virtual/{server}`, where `{server}` is the server's ULID. `cortex.mcp.virtual.route` changes the prefix. While either condition fails, the route is not registered and a warning says why. Every `initialize`, `tools/list` and `tools/call` checks the new `connect` ability (`connectOwned` for an owned server). An unknown id, a malformed id, a refused caller and a server whose owner is gone all answer the same 404. Registered tools run as the connecting caller with their own authorization. Each exposed agent takes one required `prompt`, at most `AgentAsMcpTool::MAX_PROMPT_LENGTH` characters, and runs with its own timeout. `tools/list` leaves out the agents the caller may not `run` (`runOwned`), and a call re-checks `run`. A server with no published version answers `VirtualServerNotPublishedException`'s message, "This server has no published version.". The instructions are cached through the publication cache under the server id and forgotten on publish, update and delete. When a tool and an agent share a name, the tool is served. Stale entries are skipped. Both cases log a warning through the MCP warning limiter.
+- **Abilities.** `cortex.virtual-servers.view`, `cortex.virtual-servers.create`, `cortex.virtual-servers.update`, `cortex.virtual-servers.delete` and `cortex.virtual-servers.connect`, granted to the default `admin` role. The bundled `VirtualServerPolicy` asks them globally for unowned servers. For owned servers it applies the hybrid rule through `viewAnyOwned`, `createOwned`, `viewOwned`, `updateOwned`, `deleteOwned` and `connectOwned`. `VirtualServerVersionPolicy` defers to the server.
+- **Auditing.** Server create, update and delete, version create and publish write Keen entries with `owner_type` and `owner_id` in context. Keen labels a server `{slug}` or `{slug} ({owner_type}:{owner_id})`, and a version `{server label} v{n}`. Agent runs through a virtual server are the usual `virtual_agent.ran` and `concrete_agent.ran` entries, plus `virtual_server_id`. One server's history follows its `view` rule.
+- **Orphans.** `cortex:virtual-agents:orphans --servers` lists, deletes or reassigns owned servers whose owner is gone, through the new `ReassignVirtualServersAction`. `--agents --servers` handles both as separate sections. Without either option the command handles agents only, as before.
+- Atrium: virtual server screens (index with an owner column and filter, create, show and edit with the `missing` markers, versions with publish, history). `dist/atrium/` is rebuilt.
+
+### Changed
+
+- `CortexServer::TOOLS` goes from 33 to 42.
+- `cortex.policies` and `cortex.tables` fall back to the bundled entry per key, so a published config that leaves out the new `VirtualServerModel`, `VirtualServerVersionModel` and `virtual_server*` keys keeps working.
+- `openapi.json` and `@refactor-circus/cortex-client` are at version `3.2.0`.
+
+### Upgrade notes
+
+1. **Run the migration.** Publish it (or copy `2026_12_11_000002_create_cortex_virtual_server_tables.php` alone if you published Cortex's migrations before) and run `php artisan migrate`.
+2. **Host policies deny the new abilities.** A policy of your own in `cortex.policies` for `VirtualServerModel` needs the abilities and their `*Owned` counterparts. Without a role store, the five `cortex.virtual-servers.*` abilities are refused until your Gate grants them.
+3. **Serving stays off** until you set `cortex.mcp.virtual.enabled` and an authenticating `cortex.mcp.virtual.middleware`. Read the README's "Virtual MCP servers" before turning it on: exposed agents spend model tokens with no rate limit, cost cap or concurrency limit.
 
 ## [v3.1.0](https://github.com/Refactor-Circus/Cortex/compare/v3.0.2...v3.1.0) - 2026-12-11
 
