@@ -1,6 +1,6 @@
 id: 2026-12-11-0457-cortex-owned-virtual-agents
 title: 'Cortex: owned virtual agents'
-status: building
+status: escalated
 created: '2026-12-11 04:57'
 ticket: { provider: jira, key: NEX-11, url: https://seclock.atlassian.net/browse/NEX-11 }
 standards:
@@ -8,3 +8,5 @@ standards:
     version: dev-main
     reference: a5b675396232
 review_passes: 2
+runs:
+  - { workflow: ring-master-factory, run_id: wf_366e070e-f74, result: escalated, round: 0, date: 2026-12-11 }
