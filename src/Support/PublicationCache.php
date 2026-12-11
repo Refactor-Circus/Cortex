@@ -11,8 +11,9 @@ use Illuminate\Support\Facades\Cache;
 use Throwable;
 
 /**
- * Cache for published content (virtual agent prompts, tool description,
- * MCP instruction and tool, and concrete agent overrides, and the stored OAuth redirect
+ * Cache for published content (virtual agent prompts, virtual server
+ * instructions, tool description, MCP instruction and tool, and concrete
+ * agent overrides, and the stored OAuth redirect
  * domains) that only changes when a new version is published or a domain is
  * added or removed — those actions invalidate explicitly.
  *
@@ -136,6 +137,17 @@ final class PublicationCache
     public function virtualAgentKey(string $ownerKey, string $agentId): string
     {
         return '{cortex.published}.virtual-agent.'.hash('xxh128', $ownerKey).'.'.$agentId;
+    }
+
+    /**
+     * A virtual server's published instructions, under the server's id. The
+     * ULID is unique across owners and a server never moves to another
+     * owner, so the id alone keys it. Serving reads it, and publishing,
+     * updating and deleting the server forget it.
+     */
+    public function virtualServerKey(string $serverId): string
+    {
+        return '{cortex.published}.virtual-server.'.$serverId;
     }
 
     /**
