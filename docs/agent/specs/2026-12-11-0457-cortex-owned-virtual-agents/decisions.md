@@ -61,3 +61,27 @@ D-001 to D-009 are recorded in `shape.md`.
 - Rationale: Atrium's permission set gives modules no client-side ability check (verified in Atrium 0ae94c3); one small documented field.
 - Date: 2026-12-11
 - Raised by: spec review
+
+## D-020: How should per-agent owned authorization reach a host-supplied policy so an owner-unaware host policy fails closed?
+- Choice: Add owner-aware per-agent abilities `viewOwned`, `runOwned`, `updateOwned`, `deleteOwned`, `publishOwned`, called only for owned agents; the Gate denies when a host policy lacks them.
+- Rationale: Matches viewAnyOwned/createOwned; an owner-unaware host policy cannot expose another owner's agent.
+- Date: 2026-12-11
+- Raised by: spec review (pass 2)
+
+## D-021: Which response for an owner the caller cannot access (or that does not exist), versus an accessible owner without that slug?
+- Choice: 403 (MCP `Unauthorized.`) for an inaccessible or nonexistent owner; 404 only for an accessible owner without that slug.
+- Rationale: Owner ids cannot be probed.
+- Date: 2026-12-11
+- Raised by: spec review (pass 2)
+
+## D-022: Which `owner_type` values does the shared owner layer accept?
+- Choice: A morph alias or an Eloquent model class name, anything else 422 (today's redirect-domain rule).
+- Rationale: Existing redirect-domain owners keep working.
+- Date: 2026-12-11
+- Raised by: spec review (pass 2)
+
+## D-023: What maximum lengths apply to `owner_type`, `owner_id` and `owner_key`?
+- Choice: `owner_type` max 64, `owner_id` max 128, `owner_key` string(255); validated in ownerRules() for virtual agents and redirect domains, tested at the limit.
+- Rationale: Keeps the (owner_key, slug) unique index within MySQL utf8mb4 limits; set once for NEX-12 too.
+- Date: 2026-12-11
+- Raised by: spec review (pass 2)
