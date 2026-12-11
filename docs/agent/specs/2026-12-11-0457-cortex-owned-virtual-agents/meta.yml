@@ -1,9 +1,10 @@
 id: 2026-12-11-0457-cortex-owned-virtual-agents
 title: 'Cortex: owned virtual agents'
-status: written
+status: needs-decision
 created: '2026-12-11 04:57'
 ticket: { provider: jira, key: NEX-11, url: https://seclock.atlassian.net/browse/NEX-11 }
 standards:
   refactor-circus/standards:
     version: dev-main
     reference: a5b675396232
+review_passes: 1

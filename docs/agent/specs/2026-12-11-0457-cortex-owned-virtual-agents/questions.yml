@@ -1,0 +1,118 @@
+[
+  {
+    "id": "Q-001",
+    "question": "The user wants server owner support (NEX-12) and wants both specs to branch off main. The server spec reuses the owner layer (`Support\\Owners`, `ResolvesOwner`, the policy helper) that this spec creates, and that layer is not on main. How should the server spec get it?",
+    "options": [
+      "Branch the server spec off main and have it depend on this spec's merge: build it after this one merges, then rebase.",
+      "Branch the server spec off main and have it carry its own copy of the owner layer, to be merged with this one later.",
+      "Merge both specs into one branch off main that delivers the owner layer, owned virtual agents and owned servers together.",
+      "Branch the server spec from this spec's branch, stacked, and retarget it to main after this spec merges."
+    ],
+    "recommendation": "Branch the server spec off main and have it depend on this spec's merge: build it after this one merges, then rebase.",
+    "evidence": "shape.md says NEX-12 is built after this merges on the same owner layer. The CLAUDE.md rule says to keep branches based on origin/main and to avoid copying code. The user's \"both specs branch off main\" is satisfied by the sequencing.",
+    "source": "spec-review"
+  },
+  {
+    "id": "Q-002",
+    "question": "What is the public API shape for listing agents across owners?",
+    "options": [
+      "A sentinel `owner=any` on the existing `owner` parameter, as in AC 7.",
+      "A separate boolean such as `all_owners=true`, with no sentinel value.",
+      "A separate admin route and MCP tool for cross-owner listing."
+    ],
+    "recommendation": "A separate boolean such as `all_owners=true`, with no sentinel value.",
+    "evidence": "The spec's own risk section says a sentinel beside `owner_type` and `owner_id` is new API and that a boolean may be preferred. A boolean keeps the parameter types uniform in `openapi.json`, `schema.d.ts` and the MCP schemas. It also avoids a reserved value colliding with a real owner.",
+    "source": "spec-review"
+  },
+  {
+    "id": "Q-003",
+    "question": "Should the redirect-domain half-named-owner fix (404 becomes 422) ship as part of this release?",
+    "options": [
+      "Yes. Apply the shared owner layer to redirect domains, document the 404-to-422 change in the CHANGELOG, and add tests.",
+      "No. Move only virtual agents to the shared layer and leave redirect-domain behavior exactly as it is."
+    ],
+    "recommendation": "Yes. Apply the shared owner layer to redirect domains, document the 404-to-422 change in the CHANGELOG, and add tests.",
+    "evidence": "D-007 requires redirect domains to use the shared layer. The Design relies on validating the pair before resolving the owner, which changes the redirect-domain status code. AC 3 currently says nothing changes.",
+    "source": "spec-review"
+  },
+  {
+    "id": "Q-004",
+    "question": "Should owned agents appear in Atrium global search and the runnable-agents picker?",
+    "options": [
+      "Out of scope: global search and the picker stay unowned-only in this release.",
+      "In scope: the Atrium search source and picker send the owner pair or `all_owners` for callers allowed to see them."
+    ],
+    "recommendation": "Out of scope: global search and the picker stay unowned-only in this release.",
+    "evidence": "AC 6 makes `search` and `runnable-agents` return unowned agents when no owner is given. D-004 only asks for the virtual-agent index and detail pages. The spec does not mention the search source.",
+    "source": "spec-review"
+  },
+  {
+    "id": "Q-005",
+    "question": "How should owner-aware list and create authorization be exposed on VirtualAgentPolicy?",
+    "options": [
+      "Add optional `?Model $owner = null` to the existing `viewAny` and `create`",
+      "Keep `viewAny` and `create` unchanged and add new `viewAnyOwned` and `createOwned` abilities"
+    ],
+    "recommendation": "Keep `viewAny` and `create` unchanged and add new `viewAnyOwned` and `createOwned` abilities",
+    "evidence": "PHP rejects a child override with fewer params than the parent. A host subclass overriding `viewAny($user)` would fatal on upgrade. New methods leave existing subclasses working and make the Gate fail closed for hosts without them.",
+    "source": "spec-review"
+  },
+  {
+    "id": "Q-006",
+    "question": "Do global `cortex.virtual-agents.*` abilities also grant access to owned agents?",
+    "options": [
+      "Yes: a global ability is a superset, so owned agents pass for holders of it",
+      "No: owned agents need the owner-scoped ability or the owner's policy, and `owner=any` lists are filtered per agent by the policy"
+    ],
+    "recommendation": "Yes: a global ability is a superset, so owned agents pass for holders of it",
+    "evidence": "AC 7 already lets a global view ability list every owner's agents. Without superset semantics, Atrium admins would see agents they cannot show or run. This also fits the policy for unowned agents.",
+    "source": "spec-review"
+  },
+  {
+    "id": "Q-007",
+    "question": "What happens to owned agents when their owner row is deleted?",
+    "options": [
+      "Leave them orphaned and refused for everyone, as AC 13 says now",
+      "Soft-hide them and release their slug reservation",
+      "Provide an explicit cleanup or reassign command, with no cascade"
+    ],
+    "recommendation": "Provide an explicit cleanup or reassign command, with no cascade",
+    "evidence": "AC 13 refuses orphans for everyone but they keep their (`owner_key`, `slug`) unique entry and stay stuck forever. A cascade would silently delete audit and version history.",
+    "source": "spec-review"
+  },
+  {
+    "id": "Q-008",
+    "question": "May an unowned virtual agent reference an owned agent as a sub-agent?",
+    "options": [
+      "No: refuse with 422, and unowned agents may reference only unowned or concrete agents",
+      "Yes: allowed when the caller may view the owned agent"
+    ],
+    "recommendation": "No: refuse with 422, and unowned agents may reference only unowned or concrete agents",
+    "evidence": "AC 11 is silent. Allowing it lets an unowned agent run a tenant's agent, and the runtime does not re-authorize sub-agent runs.",
+    "source": "spec-review"
+  },
+  {
+    "id": "Q-009",
+    "question": "What is the request shape for listing across owners (AC 7)?",
+    "options": [
+      "Sentinel value `owner=any` on the existing `owner` parameter",
+      "Separate boolean parameter such as `all_owners=true`",
+      "Dedicated route or MCP tool for cross-owner listing"
+    ],
+    "recommendation": "Separate boolean parameter such as `all_owners=true`",
+    "evidence": "The spec's own risks section flags the sentinel as new API that review may prefer as a boolean. A boolean is a typed field in the OpenAPI and MCP schemas, and the cases it conflicts with the owner pair (`all_owners` plus `owner_type`) can be validated and tested without parsing a magic string. D-004 only says 'e.g. `owner=any`', so the shape is open.",
+    "source": "spec-review"
+  },
+  {
+    "id": "Q-010",
+    "question": "How does the Atrium module learn that the user may list across owners, so it can show 'Any owner' (AC 21)?",
+    "options": [
+      "Add a flag to the existing settings-summary read (`cortex.settings-summary.show`)",
+      "Probe: the module sends the any-owner request and hides the option on 403",
+      "Atrium's permission set (new in the SDK range) supplies the global `cortex.virtual-agents.view` check"
+    ],
+    "recommendation": "Atrium's permission set (new in the SDK range) supplies the global `cortex.virtual-agents.view` check",
+    "evidence": "AC 21 requires the option to be shown only when the user may list across owners, but no contract provides that. The SDK pin moves past a 'permission set' commit, which probably already exposes ability checks. That avoids a new API field. Probing needs a deliberate 403 to render the UI. The settings-summary flag adds a public response field and an OpenAPI change.",
+    "source": "spec-review"
+  }
+]
