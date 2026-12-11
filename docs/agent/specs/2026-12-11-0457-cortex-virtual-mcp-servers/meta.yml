@@ -10,3 +10,4 @@ standards:
 review_passes: 2
 runs:
   - { workflow: ring-master-factory, run_id: wf_32cf5943-707, result: escalated, round: 0, date: 2026-12-11 }
+  - { workflow: ring-master-factory, run_id: wf_cb13741b-688, result: escalated, round: 0, date: 2026-12-11 }
