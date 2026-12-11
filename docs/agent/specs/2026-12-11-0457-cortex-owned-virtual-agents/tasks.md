@@ -15,9 +15,9 @@ depends on: 1
 files: src/Domains/VirtualAgent/Policies/VirtualAgentPolicy.php, src/Domains/VirtualAgent/Policies/VirtualAgentVersionPolicy.php, tests/Feature/OwnedVirtualAgentPolicyTest.php, tests/Fixtures/Policies/OwnerUnawareVirtualAgentPolicy.php, tests/Fixtures/Policies/LegacySignatureVirtualAgentPolicy.php, tests/Fixtures/OwnerModel.php
 criteria: 13, 14, 15, 17
 
-- [ ] 2.1 Write tests: unowned unchanged; owned hybrid rule for the four combinations plus global superset; guests and orphaned owners refused; `viewAnyOwned`/`createOwned`/`viewOwned`/`runOwned`/`updateOwned`/`deleteOwned`/`publishOwned`; legacy-signature subclass loads; owner-unaware host policy refused for every owned operation; version policy defers
-- [ ] 2.2 Implement the `*Owned` abilities on `VirtualAgentPolicy` with `AllowsForOwner`, and the version policy deferral for owned agents
-- [ ] 2.3 Run vendor/bin/pest; all green
+- [x] 2.1 Write tests: unowned unchanged; owned hybrid rule for the four combinations plus global superset; guests and orphaned owners refused; `viewAnyOwned`/`createOwned`/`viewOwned`/`runOwned`/`updateOwned`/`deleteOwned`/`publishOwned`; legacy-signature subclass loads; owner-unaware host policy refused for every owned operation; version policy defers
+- [x] 2.2 Implement the `*Owned` abilities on `VirtualAgentPolicy` with `AllowsForOwner`, and the version policy deferral for owned agents
+- [x] 2.3 Run vendor/bin/pest; all green
 
 ## Group 3: Virtual agent JSON API and MCP with owners
 depends on: 2
