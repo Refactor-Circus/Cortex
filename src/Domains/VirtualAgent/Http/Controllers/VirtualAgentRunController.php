@@ -6,11 +6,13 @@ namespace RefactorCircus\Cortex\Domains\VirtualAgent\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Http\Requests\RunVirtualAgentRequest;
-use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 
+/**
+ * The `{agent}` slug is resolved by the request within the owner it names.
+ */
 final class VirtualAgentRunController
 {
-    public function store(RunVirtualAgentRequest $request, VirtualAgentModel $agent): JsonResponse
+    public function store(RunVirtualAgentRequest $request): JsonResponse
     {
         return $request->persist();
     }

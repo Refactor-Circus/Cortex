@@ -27,6 +27,7 @@ final class UpdateVirtualAgentTool extends Tool
     {
         return [
             'slug' => $schema->string()->description('The agent slug.')->required(),
+            ...$this->ownerLookupSchema($schema),
             'name' => $schema->string()->description('New display name.'),
             'instructions' => $schema->string()->description('New prompt. Saved as a new published version when it differs from the current one.'),
             ...$this->agentPayloadSchema($schema),

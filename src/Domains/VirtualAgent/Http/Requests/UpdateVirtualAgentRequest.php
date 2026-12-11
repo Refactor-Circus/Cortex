@@ -13,12 +13,12 @@ final class UpdateVirtualAgentRequest extends VirtualAgentRequest
 {
     public function authorize(): bool
     {
-        return $this->allows('update', $this->agent());
+        return $this->allowsOnAgent('update');
     }
 
     public function rules(): array
     {
-        return UpdateVirtualAgentData::rules();
+        return UpdateVirtualAgentData::rules($this->agent());
     }
 
     public function persist(): JsonResponse

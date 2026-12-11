@@ -27,7 +27,7 @@ criteria: 5, 6, 7, 8, 9, 10, 11, 12, 16, 27
 - [x] 3.1 Write tests: owner-scoped create and slug uniqueness; list/search/runnable with and without owner; `all_owners` rule table and stable ordering pagination; router- and `CortexServer::TOOLS`-derived enumeration of slug-taking operations with no-change assertions after refused writes; resource owner fields; owner lookup-only on update; sub-agent rules incl. shadowing and unowned→owned 422; settings summary `can_list_all_owners`; authorization call counts for N=1 and N=25; HTTP/MCP parity matrix; ArchTest rule that each HTTP controller and MCP tool call the same action
 - [x] 3.2 Replace `{agent:slug}` with `{agent}` resolved in the request bases within `owner()`; owner pair on every slug-taking request and tool schema
 - [x] 3.3 Thread the owner through Data, actions, resources, `ResolvesVirtualAgentReferences` and `SubAgentSlugsExist`; add `all_owners` and `can_list_all_owners`
-- [ ] 3.4 Run vendor/bin/pest; all green
+- [x] 3.4 Run vendor/bin/pest; all green
 
 ## Group 4: Runtime, cache and auditing
 depends on: 2

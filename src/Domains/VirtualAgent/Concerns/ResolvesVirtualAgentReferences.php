@@ -12,19 +12,37 @@ use RefactorCircus\Cortex\Support\Tables;
 trait ResolvesVirtualAgentReferences
 {
     /**
+     * The ids of the sub-agents a parent of the given owner names by slug:
+     * each slug resolves to the owner's agent first, then to the unowned one,
+     * so an owned parent never reaches another owner's agent and an unowned
+     * parent (`''`) reaches unowned agents only. One query for the list.
+     *
      * @param  list<string>  $slugs
+     * @param  string  $ownerKey  the parent's `owner_key`
      * @return list<string>
      */
-    private function subAgentIds(array $slugs): array
+    private function subAgentIds(array $slugs, string $ownerKey = ''): array
     {
         if ($slugs === []) {
             return [];
         }
 
-        return array_values(array_map(
-            fn (int|string $id): string => (string) $id,
-            VirtualAgentModel::query()->whereIn('slug', $slugs)->pluck('id')->all(),
-        ));
+        $ids = [];
+
+        $rows = VirtualAgentModel::query()
+            ->whereIn('owner_key', array_values(array_unique(['', $ownerKey])))
+            ->whereIn('slug', $slugs)
+            ->toBase()
+            ->get(['id', 'slug', 'owner_key']);
+
+        foreach ($rows as $row) {
+            /** @var object{id: int|string, slug: string, owner_key: string} $row */
+            if (! isset($ids[$row->slug]) || $row->owner_key !== '') {
+                $ids[$row->slug] = (string) $row->id;
+            }
+        }
+
+        return array_values($ids);
     }
 
     /**

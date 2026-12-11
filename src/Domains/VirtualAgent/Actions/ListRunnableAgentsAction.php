@@ -6,9 +6,12 @@ namespace RefactorCircus\Cortex\Domains\VirtualAgent\Actions;
 
 use Illuminate\Contracts\Auth\Access\Gate as GateContract;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Models\ConcreteAgentOverrideModel;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Services\AgentRegistry;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Concerns\ScopesVirtualAgentsToOwners;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Data\ListRunnableAgentsData;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\RunnableAgentsListedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\RunnableAgentsListingActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
@@ -16,6 +19,8 @@ use RefactorCircus\Keystone\Actions\Action;
 
 final class ListRunnableAgentsAction extends Action
 {
+    use ScopesVirtualAgentsToOwners;
+
     public function __construct(private readonly AgentRegistry $agents) {}
 
     /**
@@ -23,13 +28,23 @@ final class ListRunnableAgentsAction extends Action
      * then registered concrete agents ordered by name, each kept only when
      * the caller passes `run` on it.
      *
-     * @return list<array{type: string, key: string, name: string}>
+     * Without an owner, the virtual agents listed are the unowned ones. With
+     * `$owner`, they are that owner's, and with `$filters->allOwners` every
+     * owner's and the unowned ones: the caller has already been allowed to
+     * list them (`viewAnyOwned` on the owner, or the global
+     * `cortex.virtual-agents.view` ability), so they are listed without a
+     * check each, and the number of authorization checks does not grow with
+     * them (AC 16). `run` is still checked when one is run, so a host policy
+     * that refuses `run` on some of them lists agents the run then refuses.
+     * An owned entry carries its `owner_type` and `owner_id`.
+     *
+     * @return list<array{type: string, key: string, name: string, owner_type?: string, owner_id?: string}>
      */
-    protected function handle(?Authenticatable $user = null): array
+    protected function handle(?Authenticatable $user = null, ?Model $owner = null, ListRunnableAgentsData $filters = new ListRunnableAgentsData): array
     {
         RunnableAgentsListingActionEvent::dispatch($user);
 
-        $result = $this->perform(Gate::forUser($user));
+        $result = $this->perform(Gate::forUser($user), $owner, $filters);
 
         RunnableAgentsListedActionEvent::dispatch($result);
 
@@ -37,26 +52,34 @@ final class ListRunnableAgentsAction extends Action
     }
 
     /**
-     * @return list<array{type: string, key: string, name: string}>
+     * @return list<array{type: string, key: string, name: string, owner_type?: string, owner_id?: string}>
      */
-    private function perform(GateContract $gate): array
+    private function perform(GateContract $gate, ?Model $owner, ListRunnableAgentsData $filters): array
     {
-        return [...$this->virtualAgents($gate), ...$this->concreteAgents($gate)];
+        return [...$this->virtualAgents($gate, $owner, $filters), ...$this->concreteAgents($gate)];
     }
 
     /**
-     * @return list<array{type: string, key: string, name: string}>
+     * Ordered by name, then slug and owner, as names and slugs repeat
+     * across owners.
+     *
+     * @return list<array{type: string, key: string, name: string, owner_type?: string, owner_id?: string}>
      */
-    private function virtualAgents(GateContract $gate): array
+    private function virtualAgents(GateContract $gate, ?Model $owner, ListRunnableAgentsData $filters): array
     {
-        return array_values(VirtualAgentModel::query()
+        $listed = $owner !== null || $filters->allOwners;
+
+        return array_values($this->scopeToOwners(VirtualAgentModel::query(), $owner, $filters->allOwners, $filters->ownerType)
             ->orderBy('name')
+            ->orderBy('slug')
+            ->orderBy('owner_key')
             ->get()
-            ->filter(fn (VirtualAgentModel $agent): bool => $gate->allows('run', $agent))
+            ->filter(fn (VirtualAgentModel $agent): bool => $listed || $gate->allows('run', $agent))
             ->map(fn (VirtualAgentModel $agent): array => [
                 'type' => 'virtual_agent',
                 'key' => (string) $agent->slug,
                 'name' => (string) $agent->name,
+                ...$this->ownerReference($agent),
             ])
             ->all());
     }

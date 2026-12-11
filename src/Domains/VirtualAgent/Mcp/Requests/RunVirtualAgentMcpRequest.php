@@ -13,7 +13,7 @@ final class RunVirtualAgentMcpRequest extends VirtualAgentMcpRequest
 {
     protected function authorize(): bool
     {
-        return $this->allows('run', $this->agent());
+        return $this->allowsOnAgent('run');
     }
 
     protected function rules(): array

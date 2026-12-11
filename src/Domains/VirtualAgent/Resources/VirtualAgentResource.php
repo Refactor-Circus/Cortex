@@ -23,6 +23,8 @@ final class VirtualAgentResource extends JsonResource
         return [
             'name' => $schema->string()->required(),
             'slug' => $schema->string()->required(),
+            'owner_type' => $schema->string()->nullable()->description('The owner\'s morph type, null when the agent has no owner.')->required(),
+            'owner_id' => $schema->string()->nullable()->description('The owner\'s key, null when the agent has no owner.')->required(),
             'description' => $schema->string()->nullable()->required(),
             'instructions' => $schema->string()->nullable()->description('The published prompt, when loaded.'),
             'published_version' => $schema->integer()->nullable()->description('The published version number, when loaded.'),
@@ -50,6 +52,8 @@ final class VirtualAgentResource extends JsonResource
         return [
             'name' => $this->name,
             'slug' => $this->slug,
+            'owner_type' => $this->owner_type,
+            'owner_id' => $this->owner_id,
             'description' => $this->description,
             'instructions' => $this->whenLoaded('publishedVersion', fn (): ?string => $this->publishedVersion?->content),
             'published_version' => $this->whenLoaded('publishedVersion', fn (): ?int => $this->publishedVersion?->version),

@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Cortex\Domains\VirtualAgent\Actions;
 
+use Illuminate\Contracts\Auth\Authenticatable;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Services\AgentRegistry;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Services\McpServerRegistry;
 use RefactorCircus\Cortex\Domains\Tool\Services\ToolRegistry;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\SettingsSummaryShowingActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\SettingsSummaryShownActionEvent;
 use RefactorCircus\Keystone\Actions\Action;
+use RefactorCircus\Keystone\Auth\Authorizer;
+use RefactorCircus\Keystone\Packages\PackageRegistry;
 
 final class ShowSettingsSummaryAction extends Action
 {
@@ -22,11 +25,12 @@ final class ShowSettingsSummaryAction extends Action
     /**
      * Summarize Cortex's settings: the providers configured in
      * `cortex.providers`, how many tools, concrete agents and MCP servers
-     * are registered, and whether the cache is enabled.
+     * are registered, whether the cache is enabled, and whether the caller
+     * may list virtual agents across owners (`all_owners`, D-019).
      *
-     * @return array{providers: list<array{name: string, models: list<string>}>, tool_count: int, agent_count: int, server_count: int, cache_enabled: bool}
+     * @return array{providers: list<array{name: string, models: list<string>}>, tool_count: int, agent_count: int, server_count: int, cache_enabled: bool, can_list_all_owners: bool}
      */
-    protected function handle(): array
+    protected function handle(?Authenticatable $user = null): array
     {
         SettingsSummaryShowingActionEvent::dispatch();
 
@@ -36,6 +40,7 @@ final class ShowSettingsSummaryAction extends Action
             'agent_count' => count($this->agents->names()),
             'server_count' => count($this->servers->names()),
             'cache_enabled' => (bool) config('cortex.cache.enabled', true),
+            'can_list_all_owners' => $this->canListAllOwners($user),
         ];
 
         SettingsSummaryShownActionEvent::dispatch($result);
@@ -61,5 +66,20 @@ final class ShowSettingsSummaryAction extends Action
         }
 
         return $providers;
+    }
+
+    /**
+     * Whether the user may list virtual agents across owners: the same check
+     * the list requests make for `all_owners`, the global
+     * `cortex.virtual-agents.view` ability (D-015), which every signed-in
+     * user passes while Cortex's authorization is off. Guests never may.
+     */
+    private function canListAllOwners(?Authenticatable $user): bool
+    {
+        if ($user === null) {
+            return false;
+        }
+
+        return Authorizer::for(app(PackageRegistry::class)->get('cortex'))->allows($user, 'cortex.virtual-agents.view');
     }
 }

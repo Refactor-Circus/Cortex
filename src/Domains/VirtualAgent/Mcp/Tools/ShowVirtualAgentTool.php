@@ -8,6 +8,7 @@ use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Concerns\DescribesVirtualAgentPayload;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Mcp\Requests\ShowVirtualAgentMcpRequest;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Resources\VirtualAgentResource;
 use RefactorCircus\Keystone\Mcp\Tool;
@@ -15,6 +16,8 @@ use RefactorCircus\Keystone\Mcp\Tool;
 #[Description('Show a Cortex virtual agent by slug, including its published prompt, tools, and sub-agents.')]
 final class ShowVirtualAgentTool extends Tool
 {
+    use DescribesVirtualAgentPayload;
+
     public function handle(ShowVirtualAgentMcpRequest $request): Response|ResponseFactory
     {
         return $request->persist();
@@ -24,6 +27,7 @@ final class ShowVirtualAgentTool extends Tool
     {
         return [
             'slug' => $schema->string()->description('The virtual agent slug.')->required(),
+            ...$this->ownerLookupSchema($schema),
         ];
     }
 

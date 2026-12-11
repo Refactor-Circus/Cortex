@@ -13,12 +13,12 @@ final class UpdateVirtualAgentMcpRequest extends VirtualAgentMcpRequest
 {
     protected function authorize(): bool
     {
-        return $this->allows('update', $this->agent());
+        return $this->allowsOnAgent('update');
     }
 
     protected function rules(): array
     {
-        return $this->agentRules() + UpdateVirtualAgentData::rules();
+        return $this->agentRules() + UpdateVirtualAgentData::rules($this->agent());
     }
 
     protected function handle(array $validated): ResponseFactory

@@ -46,7 +46,7 @@ final class UpdateVirtualAgentAction extends Action
                 /** @var list<string> $slugs */
                 $slugs = $data->subAgents;
 
-                $subAgentIds = $this->subAgentIds($slugs);
+                $subAgentIds = $this->subAgentIds($slugs, $agent->owner_key);
 
                 $this->assertNoCycles($agent, $subAgentIds);
 

@@ -11,7 +11,7 @@ final class DeleteVirtualAgentRequest extends VirtualAgentRequest
 {
     public function authorize(): bool
     {
-        return $this->allows('delete', $this->agent());
+        return $this->allowsOnAgent('delete');
     }
 
     public function persist(): Response

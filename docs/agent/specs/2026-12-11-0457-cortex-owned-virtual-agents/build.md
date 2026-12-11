@@ -106,3 +106,18 @@ The work committed in b225b33 is kept. 4.1 to 4.3 were already ticked.
 - Files: `tests/Arch/PublicationCacheKeyTest.php` (759a979). The test "passes the agent's owner key wherever a virtual agent key is read or forgotten" always failed. Pest's `toContain()` is variadic, so the failure message was read as a second needle. It now asserts `str_contains($arguments, 'owner_key')` with `toBeTrue($message)`.
 - Tests: the group's files were run alone, together with `tests/Feature/CortexAbilitiesTest.php` and `tests/ArchTest.php`: 146 passed, 457 assertions. Pint passes on the changed file. As instructed, the full suite was not run (the gate runs it).
 - Deviations: none new. The open point about entries written before 3.1.0 is raised as a decision: Keen's history hook decides per subject, not per entry. Those entries need `cortex.audit.view` when their agent is gone. When their unowned agent still exists, they stay readable with `view`, as in v3.0.2.
+## Group 3
+
+Virtual agent JSON API and MCP with owners (AC 5 to 12, 16, 27). This retry finishes 3.4. The group's code and tests from ef7caa4 (salvaged) are kept unchanged, and 3.1 to 3.4 are ticked here.
+
+- Files (from ef7caa4):
+  - Routes and requests: `{agent:slug}` becomes `{agent}` in `routes.php`. The HTTP and MCP request bases resolve the agent by slug within `owner()`, and every slug-taking request and tool schema takes the owner pair (`DescribesVirtualAgentPayload`).
+  - Data, actions and resources: `CreateVirtualAgentData`, `UpdateVirtualAgentData`, `ListVirtualAgentsData` (`all_owners`, with `owner_id` prohibited alongside it), `ListRunnableAgentsData` (new) and `SearchAgentsData` carry the owner. The create, update, list, runnable, search and settings-summary actions thread it through. `ShowSettingsSummaryAction` and `SettingsSummaryResource` add `can_list_all_owners`. `AgentReferenceResource` and `VirtualAgentResource` add `owner_type` and `owner_id`. `ResolvesVirtualAgentReferences` and `SubAgentSlugsExist` resolve sub-agents owner first, then unowned, and refuse an unowned agent referencing an owned one with 422.
+  - Controllers and tools: updated to pass the owner. Each HTTP controller and its MCP tool call the same action.
+  - Tests: `OwnedVirtualAgentsTest`, `OwnedVirtualAgentRoutesEnumerationTest` (built from the router and `CortexServer::TOOLS`), `OwnedVirtualAgentsParityTest`, `OwnedSubAgentsTest`, `OwnedAuthorizationCountTest` (N=1 and N=25), `ShowSettingsSummaryActionsTest`, and the `ArchTest` rule that each controller and its tool share an action.
+- Tests: 3.4 is ticked. As instructed, the suite was not run here; the gate runs `vendor/bin/pest`. Pint passes on `src/Domains/VirtualAgent`, `tests/ArchTest.php` and `tests/Feature`.
+- Deviations (files outside the group's list, all in ef7caa4):
+  - `src/Domains/VirtualAgent/Concerns/ListsVirtualAgentsByOwner.php` (new). The list, search and runnable requests (HTTP and MCP) share its `all_owners`, owner and `viewAny`/`viewAnyOwned` authorization logic.
+  - `src/Domains/VirtualAgent/Concerns/ResolvesOwnedVirtualAgent.php` (new). Both request bases share its slug-within-owner lookup. It answers 404 for an agent the caller may not list.
+  - `src/Domains/VirtualAgent/Concerns/ScopesVirtualAgentsToOwners.php` (new). The list, search and runnable actions share its owner scoping and owner reference.
+  - `tests/Feature/Http/SettingsSummaryTest.php` (changed): the existing settings-summary assertions now expect the new `can_list_all_owners` field.

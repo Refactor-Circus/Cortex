@@ -11,7 +11,7 @@ final class DeleteVirtualAgentMcpRequest extends VirtualAgentMcpRequest
 {
     protected function authorize(): bool
     {
-        return $this->allows('delete', $this->agent());
+        return $this->allowsOnAgent('delete');
     }
 
     protected function rules(): array

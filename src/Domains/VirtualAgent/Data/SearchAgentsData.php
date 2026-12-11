@@ -9,11 +9,16 @@ use RefactorCircus\Keystone\Data\Data;
 /**
  * Input for SearchAgentsAction: the text agent names (and virtual agent
  * slugs) must contain. It arrives as the `q` input.
+ *
+ * `allOwners` and `ownerType` scope the virtual agents searched as they
+ * scope the agent list (`ListVirtualAgentsData::ownerScopeRules()`).
  */
 final readonly class SearchAgentsData extends Data
 {
     public function __construct(
         public string $query,
+        public bool $allOwners = false,
+        public ?string $ownerType = null,
     ) {}
 
     /**
@@ -23,6 +28,7 @@ final readonly class SearchAgentsData extends Data
     {
         return [
             'q' => ['required', 'string', 'max:255'],
+            ...ListVirtualAgentsData::ownerScopeRules(),
         ];
     }
 
