@@ -43,9 +43,9 @@ depends on: 3, 4
 files: src/Domains/VirtualAgent/Console/OrphanedVirtualAgentsCommand.php, src/Domains/VirtualAgent/Actions/ReassignVirtualAgentsAction.php, src/Domains/VirtualAgent/Data/ReassignVirtualAgentsData.php, src/Domains/VirtualAgent/Events/VirtualAgentsReassigningActionEvent.php, src/Domains/VirtualAgent/Events/VirtualAgentsReassignedActionEvent.php, src/Domains/VirtualAgent/Exceptions/VirtualAgentReassignmentException.php, src/Domains/VirtualAgent/VirtualAgentServiceProvider.php, tests/Feature/OrphanedVirtualAgentsCommandTest.php
 criteria: 21
 
-- [ ] 5.1 Write tests: list, unmapped listed separately, `--delete`, `--include-unmapped`, reassign, clash/reference (both directions)/shadowing failures change nothing, cache keys invalidated, target owner missing, answering no, both usage errors (D-024), exit codes, chunked query count
-- [ ] 5.2 Implement the command (registered behind `runningInConsole()`) and the reassign action with its Data and events
-- [ ] 5.3 Run vendor/bin/pest; all green
+- [x] 5.1 Write tests: list, unmapped listed separately, `--delete`, `--include-unmapped`, reassign, clash/reference (both directions)/shadowing failures change nothing, cache keys invalidated, target owner missing, answering no, both usage errors (D-024), exit codes, chunked query count
+- [x] 5.2 Implement the command (registered behind `runningInConsole()`) and the reassign action with its Data and events
+- [x] 5.3 Run vendor/bin/pest; all green
 
 ## Group 6: OpenAPI, client and Atrium module
 depends on: 3, 4, 5

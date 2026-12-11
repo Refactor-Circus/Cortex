@@ -121,3 +121,46 @@ Virtual agent JSON API and MCP with owners (AC 5 to 12, 16, 27). This retry fini
   - `src/Domains/VirtualAgent/Concerns/ResolvesOwnedVirtualAgent.php` (new). Both request bases share its slug-within-owner lookup. It answers 404 for an agent the caller may not list.
   - `src/Domains/VirtualAgent/Concerns/ScopesVirtualAgentsToOwners.php` (new). The list, search and runnable actions share its owner scoping and owner reference.
   - `tests/Feature/Http/SettingsSummaryTest.php` (changed): the existing settings-summary assertions now expect the new `can_list_all_owners` field.
+
+## Group 5
+
+The orphans command (AC 21, D-016, D-024). Tasks 5.1 to 5.3 are ticked.
+
+- Files:
+  - `src/Domains/VirtualAgent/Console/OrphanedVirtualAgentsCommand.php` (new): `cortex:virtual-agents:orphans` with `--delete`, `--reassign-type=`/`--reassign-id=`, `--include-unmapped` and `--force`.
+    - Listing: it reads the distinct owner types once. For each type that resolves (`Owners::modelClass()`), it reads agents with `chunkById(CHUNK = 500)` and makes one `whereIn` owner lookup per chunk. The lookup uses the owner's key and skips global scopes.
+    - Unmapped types: agents whose type resolves to no class are listed in their own "Unmapped owner types" table. They are acted on only with `--include-unmapped`.
+    - Notes: every run prints that owner ids must not be reused and that hosts should run the command whenever an owner is deleted.
+    - Usage errors (D-024): `--delete` with either `--reassign-*` option, or only one of the pair, exits `INVALID` with a message before anything is read or changed.
+    - Target owner: it is found with `Owners::find()` (morph alias or class name, then route key or key). A missing owner exits `FAILURE`.
+    - Confirmation: without `--force` the command asks first. Answering no prints "Nothing changed." and exits 0. So does a run with nothing to act on.
+    - Delete: each agent goes through `DeleteVirtualAgentAction`.
+    - Reassign: goes through the new action. A `VirtualAgentReassignmentException` prints its cause plus "Nothing changed." and exits `FAILURE`.
+  - `src/Domains/VirtualAgent/Actions/ReassignVirtualAgentsAction.php` (new): `handle(ReassignVirtualAgentsData $data, Model $owner): Collection`. It dispatches the starting and finished events.
+    - Checks: inside one transaction, before any write, it refuses:
+      - a slug clash: with the owner's existing agents, or between two moved agents;
+      - an agent left behind that uses a moved agent;
+      - a moved agent that uses an owned agent outside the move and not of the new owner;
+      - shadowing (AC 11), in both forms: a moved agent taking the slug of an unowned sub-agent that the owner's agents use, or a moved agent using an unowned agent whose slug the owner holds.
+    - Writes: it saves each agent through the model, so `owner_key` is recomputed and model events and audit entries fire. After commit it forgets the old and new `virtualAgentKey()` of each agent through the key builder.
+  - `src/Domains/VirtualAgent/Data/ReassignVirtualAgentsData.php` (new): `agentIds`, with `rules()`.
+  - `src/Domains/VirtualAgent/Events/VirtualAgentsReassigningActionEvent.php` and `VirtualAgentsReassignedActionEvent.php` (new). The starting event carries the Data and the owner. The finished event carries the moved agents and the owner.
+  - `src/Domains/VirtualAgent/Exceptions/VirtualAgentReassignmentException.php` (new, on `CortexException`).
+  - `src/Domains/VirtualAgent/VirtualAgentServiceProvider.php`: registers the command behind `runningInConsole()`.
+  - `tests/Feature/OrphanedVirtualAgentsCommandTest.php` (new, 34 tests) covers:
+    - listing, and the empty list;
+    - unmapped types listed apart (a renamed morph alias and a missing class);
+    - `--delete` through the action: events, `virtual_agent.deleted` audit entries, versions removed, unmapped agents untouched;
+    - `--include-unmapped` for delete and for reassign;
+    - reassign, including by morph alias;
+    - old and new cache keys invalidated;
+    - clash (against the owner, and between two moved agents), references in both directions, and both forms of shadowing, each leaving rows, versions and links unchanged;
+    - target owner missing, or not a model type;
+    - answering no, for delete and for reassign;
+    - both usage errors, in three option combinations;
+    - exit codes;
+    - query counts: at most 6 queries, and the same count for 2 and 40 agents per type. A few action-level cases cover partial moves, which the command cannot produce: an agent left behind uses a moved agent, a moved agent uses its old owner's agent, and a refused move fires the starting event and no finished event.
+- Tests: this group's file was run alone (34 passed, 138 assertions). So were `tests/ArchTest.php`, `tests/Arch`, `EventsTest`, `PublicationCacheTest` and `TablesTest` (66 passed). Pint and PHPStan pass on the changed files. The full suite is left to the gate.
+- Deviations:
+  - `tests/Feature/EventsTest.php` (outside the group's list): its action count goes from 40 to 41 for the new action. Without this change that test fails.
+  - Test location: the console layer of `testing/test-layers` names `tests/Feature/Console/`, and action cases belong in an `*ActionsTest.php`. The group's file list fixes `tests/Feature/OrphanedVirtualAgentsCommandTest.php`, so both live there.
