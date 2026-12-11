@@ -98,13 +98,13 @@ it('matches a fresh export of the workbench', function (): void {
     }
 });
 
-it('documents version 3.1.0', function (): void {
-    expect(openApiJson('openapi.json')['info']['version'])->toBe('3.1.0');
+it('documents version 3.2.0', function (): void {
+    expect(openApiJson('openapi.json')['info']['version'])->toBe('3.2.0');
 });
 
 it('pins the same version in the workbench export', function (): void {
     expect((string) file_get_contents(openApiPath('workbench/app/Providers/WorkbenchServiceProvider.php')))
-        ->toContain("'version' => '3.1.0'");
+        ->toContain("'version' => '3.2.0'");
 });
 
 it('documents the owner pair, all_owners and can_list_all_owners', function (): void {
@@ -117,6 +117,27 @@ it('documents the owner pair, all_owners and can_list_all_owners', function (): 
         ->and($schemas['VirtualAgentResource']['required'])->toContain('owner_type', 'owner_id')
         ->and($schemas['SettingsSummaryResource']['properties'])->toHaveKey('can_list_all_owners')
         ->and($schemas['SettingsSummaryResource']['required'])->toContain('can_list_all_owners');
+});
+
+it('documents the virtual server routes and their resources, missing markers included', function (): void {
+    /** @var array<string, array<string, mixed>> $paths */
+    $paths = openApiJson('openapi.json')['paths'];
+    /** @var array<string, array<string, mixed>> $schemas */
+    $schemas = openApiJson('openapi.json')['components']['schemas'];
+
+    expect($paths)->toHaveKeys([
+        '/virtual-servers',
+        '/virtual-servers/{server}',
+        '/virtual-servers/{server}/versions',
+        '/virtual-servers/{server}/versions/{version}',
+        '/virtual-servers/{server}/versions/{version}/publish',
+    ])
+        ->and($schemas['VirtualServerResource']['properties'])->toHaveKeys([
+            'id', 'name', 'slug', 'owner_type', 'owner_id', 'description', 'published_version',
+            'tools', 'virtual_agents', 'concrete_agents', 'missing',
+        ])
+        ->and($schemas['VirtualServerResource']['required'])->toContain('owner_type', 'owner_id', 'published_version', 'missing')
+        ->and($schemas['VirtualServerVersionResource']['properties'])->toHaveKeys(['version', 'content']);
 });
 
 it('documents the history route Keen serves for Cortex', function (): void {

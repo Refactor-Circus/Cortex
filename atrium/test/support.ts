@@ -6,7 +6,8 @@ import type {
   CortexRedirectDomain,
   CortexServer,
   CortexSettingsSummary,
-  CortexTool
+  CortexTool,
+  CortexVirtualServer
 } from '../src/components/cortex'
 import type { AtriumIntegrationScreenData } from '@refactor-circus/atrium'
 import { settle } from '@refactor-circus/atrium/testing'
@@ -88,6 +89,47 @@ export const server = {
   missing_tools: [],
   ambiguous_tools: []
 } satisfies CortexServer
+
+/**
+ * A virtual MCP server as `VirtualServerResource` sends it (NEX-12 AC 8):
+ * `missing` always present, its lists empty when nothing is stale.
+ */
+export const virtualServer = {
+  id: '01JF0000000000000000000001',
+  name: 'Support desk',
+  slug: 'support-desk',
+  owner_type: null,
+  owner_id: null,
+  description: 'Support tools and agents',
+  published_version: 2,
+  tools: ['lookup-order'],
+  virtual_agents: ['triage'],
+  concrete_agents: ['support-triage'],
+  missing: { tools: [], virtual_agents: [], concrete_agents: [] },
+  created_at: '2026-12-11T10:00:00+00:00',
+  updated_at: '2026-12-11T10:00:00+00:00'
+} satisfies CortexVirtualServer
+
+/**
+ * `virtualServer`'s slug under the owner `workspace:12`, with stale entries:
+ * a tool no longer offered (still listed) and a deleted virtual agent (named
+ * by its id, no longer among the slugs).
+ */
+export const ownedVirtualServer = {
+  ...virtualServer,
+  id: '01JF0000000000000000000002',
+  name: 'Workspace desk',
+  owner_type: 'workspace',
+  owner_id: '12',
+  tools: ['lookup-order', 'old-tool'],
+  missing: { tools: ['old-tool'], virtual_agents: ['01JF00000000000000000000AA'], concrete_agents: [] }
+} satisfies CortexVirtualServer
+
+/** Two instructions versions of a virtual server, v2 published. */
+export const serverVersions = [
+  { version: 1, content: 'Serve support.', created_at: '2026-12-11T10:00:00+00:00' },
+  { version: 2, content: 'Serve support carefully.', created_at: '2026-12-11T11:00:00+00:00' }
+] satisfies Schemas['VirtualServerVersionResource'][]
 
 export const instruction = {
   server: 'support',

@@ -1,9 +1,9 @@
-import { c as e, d as t, n, u as r } from "./cortex-BFMfjNV4.js";
+import { f as e, p as t, r as n, u as r } from "./cortex-DiuHYYcF.js";
 import { t as i } from "./CortexActionError-DmjbkhnA.js";
 import { t as a } from "./CortexLoad-IWQzuE-R.js";
 import { t as o } from "./CortexPage-CaKTMx-8.js";
 import { t as s } from "./CortexToolPicker-BmXGkpkP.js";
-import { t as c } from "./CortexVersions-D83RJ8an.js";
+import { t as c } from "./CortexVersions-BQhTYzT7.js";
 import { Fragment as l, computed as u, createBlock as d, createCommentVNode as f, createElementBlock as p, createElementVNode as m, createVNode as h, defineComponent as g, isRef as _, openBlock as v, ref as y, renderList as b, toDisplayString as x, unref as S, watch as C, withCtx as w } from "vue";
 import { UAlert as T, UBadge as E, UButton as D, UCard as O } from "@refactor-circus/atrium/ui";
 import { useI18n as k } from "vue-i18n";
@@ -22,7 +22,7 @@ var j = {
 }, B = { class: "text-xs" }, V = /* @__PURE__ */ g({
 	__name: "[agent]",
 	setup(g) {
-		let { t: V } = k(), H = A(), U = r(), W = u(() => String(H.params.agent)), G = () => ({ params: { path: { agent: W.value } } }), { client: K, data: q, pending: J, failed: Y, status: X, reload: Z } = t(async (e) => {
+		let { t: V } = k(), H = A(), U = e(), W = u(() => String(H.params.agent)), G = () => ({ params: { path: { agent: W.value } } }), { client: K, data: q, pending: J, failed: Y, status: X, reload: Z } = t(async (e) => {
 			let [t, r] = await Promise.all([e.GET("/concrete-agents/{agent}", G()).then((e) => n(e).data), e.GET("/tools").then((e) => n(e).data).catch(() => [])]);
 			return {
 				agent: t,
@@ -58,13 +58,13 @@ var j = {
 		async function ne() {
 			K && await U.run(async () => n(await K.PUT("/concrete-agents/{agent}/tools", {
 				...G(),
-				body: e({ tools: $.value })
+				body: r({ tools: $.value })
 			}))) && await Z();
 		}
 		async function re() {
 			K && window.confirm(V("cortex.tools.confirm_restore")) && await U.run(async () => n(await K.PUT("/concrete-agents/{agent}/tools", {
 				...G(),
-				body: e({ tools: null })
+				body: r({ tools: null })
 			}))) && await Z();
 		}
 		return (e, t) => {

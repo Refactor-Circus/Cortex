@@ -1,7 +1,18 @@
 import { AtriumIntegrationError as e, atriumStatus as t, useAtriumIntegration as n } from "@refactor-circus/atrium";
 import { ref as r, shallowRef as i } from "vue";
 // src/components/cortex.ts
-function a(e) {
+var a = [
+	"tools",
+	"virtual_agents",
+	"concrete_agents"
+];
+function o(e) {
+	return a.reduce((t, n) => t + (e.missing[n]?.length ?? 0), 0);
+}
+function s(e, t, n = "") {
+	return `/cortex/virtual-servers/${encodeURIComponent(e)}${n}${f(t)}`;
+}
+function c(e) {
 	let t = e.owner_type, n = e.owner_id, r = (e) => e == null || e === "";
 	return r(t) && r(n) ? {
 		owner: null,
@@ -17,55 +28,55 @@ function a(e) {
 		invalid: !1
 	};
 }
-function o(e) {
+function l(e) {
 	return e ? {
 		owner_type: e.owner_type,
 		owner_id: e.owner_id
 	} : {};
 }
-function s(e) {
+function u(e) {
 	return e?.owner_type && e.owner_id ? {
 		owner_type: e.owner_type,
 		owner_id: e.owner_id
 	} : null;
 }
-function c(e) {
+function d(e) {
 	return e ? `${e.owner_type}:${e.owner_id}` : "";
 }
-function l(e) {
-	return e ? `?${new URLSearchParams(o(e)).toString()}` : "";
+function f(e) {
+	return e ? `?${new URLSearchParams(l(e)).toString()}` : "";
 }
-function u(e, t) {
-	return `/cortex/virtual-agents/${encodeURIComponent(e)}${l(t)}`;
+function p(e, t) {
+	return `/cortex/virtual-agents/${encodeURIComponent(e)}${f(t)}`;
 }
-function d(e, t) {
+function m(e, t) {
 	return `/cortex/run?${new URLSearchParams({
 		agent: `virtual:${e}`,
-		...o(t)
+		...l(t)
 	}).toString()}`;
 }
-async function f(e) {
+async function h(e) {
 	try {
-		return h(await e.GET("/settings-summary")).data.can_list_all_owners === !0;
+		return v(await e.GET("/settings-summary")).data.can_list_all_owners === !0;
 	} catch {
 		return !1;
 	}
 }
-async function p(e, t) {
-	return t ? o(t) : await f(e) ? { all_owners: "true" } : {};
+async function g(e, t) {
+	return t ? l(t) : await h(e) ? { all_owners: "true" } : {};
 }
-function m() {
+function _() {
 	return n("cortex").client;
 }
-function h(t) {
+function v(t) {
 	if (!t.response.ok) throw new e(t.response.status, t.error);
 	return t.data;
 }
-function g(e) {
+function y(e) {
 	return e;
 }
-function _(e) {
-	let n = m(), a = i(null), o = r(!0), s = r(!1), c = r(null);
+function b(e) {
+	let n = _(), a = i(null), o = r(!0), s = r(!1), c = r(null);
 	async function l() {
 		if (!n) o.value = !1;
 		else {
@@ -88,7 +99,7 @@ function _(e) {
 		reload: l
 	};
 }
-function v() {
+function x() {
 	let n = r({}), i = r(null), a = r(!1), o = r(!1);
 	async function s(r) {
 		o.value = !0, n.value = {}, i.value = null, a.value = !1;
@@ -116,4 +127,4 @@ function v() {
 		error: c
 	};
 }
-export { c as a, g as c, _ as d, u as f, a as i, m as l, h as n, s as o, d as p, p as r, o as s, f as t, v as u };
+export { o as a, u as c, _ as d, x as f, s as g, m as h, g as i, l, p as m, h as n, c as o, b as p, v as r, d as s, a as t, y as u };

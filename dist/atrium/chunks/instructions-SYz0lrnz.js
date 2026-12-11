@@ -1,9 +1,9 @@
-import { c as e, d as t, n, u as r } from "./cortex-BFMfjNV4.js";
+import { f as e, p as t, r as n, u as r } from "./cortex-DiuHYYcF.js";
 import { t as i } from "./CortexActionError-DmjbkhnA.js";
 import { t as a } from "./CortexLoad-IWQzuE-R.js";
 import { t as o } from "./CortexPage-CaKTMx-8.js";
 import { t as s } from "./CortexToolPicker-BmXGkpkP.js";
-import { t as c } from "./CortexVersions-D83RJ8an.js";
+import { t as c } from "./CortexVersions-BQhTYzT7.js";
 import { computed as l, createBlock as u, createCommentVNode as d, createElementVNode as f, createVNode as p, defineComponent as m, isRef as h, openBlock as g, ref as _, toDisplayString as v, unref as y, watch as b, withCtx as x } from "vue";
 import { UAlert as S, UBadge as C, UButton as w, UCard as T, UCheckbox as E } from "@refactor-circus/atrium/ui";
 import { useI18n as D } from "vue-i18n";
@@ -12,7 +12,7 @@ import { useRoute as O } from "vue-router";
 var k = { class: "flex flex-col gap-3" }, A = { class: "flex flex-wrap items-center gap-2" }, j = { class: "font-medium" }, M = { class: "flex flex-col gap-4" }, N = { class: "flex items-center gap-2" }, P = /* @__PURE__ */ m({
 	__name: "instructions",
 	setup(m) {
-		let { t: P } = D(), F = O(), I = r(), L = l(() => String(F.params.server)), R = () => ({ params: { path: { server: L.value } } }), { client: z, data: B, pending: V, failed: H, status: U, reload: W } = t(async (e) => {
+		let { t: P } = D(), F = O(), I = e(), L = l(() => String(F.params.server)), R = () => ({ params: { path: { server: L.value } } }), { client: z, data: B, pending: V, failed: H, status: U, reload: W } = t(async (e) => {
 			let [t, r, i] = await Promise.all([
 				e.GET("/servers/{server}/instructions", R()).then((e) => n(e).data),
 				e.GET("/servers").then((e) => n(e).data),
@@ -53,7 +53,7 @@ var k = { class: "flex flex-col gap-3" }, A = { class: "flex flex-wrap items-cen
 		async function Q() {
 			Y.value = q.value.length === 0 && !J.value, z && !Y.value && await I.run(async () => n(await z.PUT("/servers/{server}/tools", {
 				...R(),
-				body: e({ tools: q.value })
+				body: r({ tools: q.value })
 			}))) && (J.value = !1, await W());
 		}
 		async function $() {

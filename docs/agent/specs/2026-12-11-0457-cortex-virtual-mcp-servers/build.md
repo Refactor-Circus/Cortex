@@ -479,3 +479,35 @@ Audit and orphans (AC 16, 17).
 ### Deviations
 
 - None beyond those listed for group 8 above.
+
+## Group 9 (salvaged)
+
+### What I found
+
+- No index lock, and no merge or rebase in progress.
+- The earlier build agent left all of its work uncommitted. The sources and tests looked complete:
+  - the four screens (`index`, `create`, `[slug]` and `history` under `atrium/src/pages/virtual-servers/`)
+  - `CortexServerForm` and `CortexServerVersions`
+  - the virtual server types and helpers in `components/cortex.ts`
+  - the manifest entries (four screens, one navigation item, and the history screen's subject) and the `screens` map
+  - the locale strings
+  - the two vitest files and the new `integration.test.ts` cases
+  - the `OpenApiTest` 3.2.0 cases
+  - the workbench version 3.2.0, with `VirtualServerRequest` read by reflection
+  - a regenerated `openapi.json` and `client/src/schema.d.ts`
+- `dist/atrium` had not been rebuilt.
+
+### What I did and committed
+
+- I re-ran `composer client:generate`. The export and the generated client came out identical to the salvaged files, and the client type-check passes.
+- I ran `pnpm -C atrium install`, `typecheck`, `test` and `build`. Vitest reports 19 files and 203 tests, all passing.
+- I committed the rebuilt `dist/atrium` with the sources.
+
+### Deviations
+
+- `atrium/src/routes.ts` gains the four layer routes, and `atrium/test/support.ts` gains the `virtualServer`, `ownedVirtualServer` and `serverVersions` fixtures. Neither file is in the group's file list. Both are needed: the `screens` map names these routes, and the tests use these fixtures. The fixtures follow the shape of AC 8. I committed both with the group.
+- `tests/Feature/AtriumModuleTest.php` is unchanged. The existing freshness check covers the rebuilt `dist/atrium`.
+
+### Left
+
+- 9.4: I did not run `vendor/bin/pest`, as instructed. The gate runs it.

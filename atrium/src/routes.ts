@@ -16,5 +16,9 @@ export const routes: RouteRecordRaw[] = [
   { path: '/cortex/tools', name: 'cortex-tools', component: () => import('./pages/tools/index.vue') },
   { path: '/cortex/virtual-agents/:slug', name: 'cortex-virtual-agents-slug', component: () => import('./pages/virtual-agents/[slug].vue') },
   { path: '/cortex/virtual-agents/create', name: 'cortex-virtual-agents-create', component: () => import('./pages/virtual-agents/create.vue') },
-  { path: '/cortex/virtual-agents', name: 'cortex-virtual-agents', component: () => import('./pages/virtual-agents/index.vue') }
+  { path: '/cortex/virtual-agents', name: 'cortex-virtual-agents', component: () => import('./pages/virtual-agents/index.vue') },
+  { path: '/cortex/virtual-servers/:slug/history', name: 'cortex-virtual-servers-slug-history', component: () => import('./pages/virtual-servers/history.vue') },
+  { path: '/cortex/virtual-servers/:slug', name: 'cortex-virtual-servers-slug', component: () => import('./pages/virtual-servers/[slug].vue') },
+  { path: '/cortex/virtual-servers/create', name: 'cortex-virtual-servers-create', component: () => import('./pages/virtual-servers/create.vue') },
+  { path: '/cortex/virtual-servers', name: 'cortex-virtual-servers', component: () => import('./pages/virtual-servers/index.vue') }
 ]

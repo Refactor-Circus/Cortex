@@ -1,10 +1,10 @@
-import { d as e, i as t, n, p as r, s as i, u as a } from "./cortex-BFMfjNV4.js";
+import { f as e, h as t, l as n, o as r, p as i, r as a } from "./cortex-DiuHYYcF.js";
 import { t as o } from "./CortexActionError-DmjbkhnA.js";
-import { t as s } from "./CortexAgentForm-DsOb3jGA.js";
+import { t as s } from "./CortexAgentForm-bfXCmfHm.js";
 import { t as c } from "./CortexLoad-IWQzuE-R.js";
-import { t as l } from "./CortexOwnerCell-Bhpekc32.js";
+import { t as l } from "./CortexOwnerCell-CpCH2Jn7.js";
 import { t as u } from "./CortexPage-CaKTMx-8.js";
-import { t as d } from "./CortexVersions-D83RJ8an.js";
+import { t as d } from "./CortexVersions-BQhTYzT7.js";
 import { computed as f, createBlock as p, createCommentVNode as m, createElementBlock as h, createElementVNode as g, createSlots as _, createTextVNode as v, createVNode as y, defineComponent as b, openBlock as x, toDisplayString as S, unref as C, withCtx as w } from "vue";
 import { UAlert as T, UButton as E } from "@refactor-circus/atrium/ui";
 import { useI18n as D } from "vue-i18n";
@@ -17,25 +17,25 @@ var A = { class: "flex flex-col gap-3" }, j = {
 }, M = /* @__PURE__ */ b({
 	__name: "[slug]",
 	setup(b) {
-		let { t: M } = D(), N = O(), P = k(), F = a(), I = f(() => String(N.params.slug)), L = f(() => t(N.query)), R = f(() => L.value.owner), { client: z, data: B, pending: V, failed: H, status: U, reload: W } = e(async (e) => L.value.invalid ? null : n(await e.GET("/virtual-agents/{agent}", { params: {
+		let { t: M } = D(), N = O(), P = k(), F = e(), I = f(() => String(N.params.slug)), L = f(() => r(N.query)), R = f(() => L.value.owner), { client: z, data: B, pending: V, failed: H, status: U, reload: W } = i(async (e) => L.value.invalid ? null : a(await e.GET("/virtual-agents/{agent}", { params: {
 			path: { agent: I.value },
-			query: i(R.value)
-		} })).data), G = () => R.value ? i(R.value) : void 0, K = {
-			list: async () => n(await z.GET("/virtual-agents/{agent}/versions", { params: {
+			query: n(R.value)
+		} })).data), G = () => R.value ? n(R.value) : void 0, K = {
+			list: async () => a(await z.GET("/virtual-agents/{agent}/versions", { params: {
 				path: { agent: I.value },
 				query: {
 					per_page: 100,
-					...i(R.value)
+					...n(R.value)
 				}
 			} })).data,
-			store: async (e) => n(await z.POST("/virtual-agents/{agent}/versions", {
+			store: async (e) => a(await z.POST("/virtual-agents/{agent}/versions", {
 				params: { path: { agent: I.value } },
 				body: {
 					...e,
-					...i(R.value)
+					...n(R.value)
 				}
 			})),
-			publish: async (e) => n(await z.POST("/virtual-agents/{agent}/versions/{version}/publish", {
+			publish: async (e) => a(await z.POST("/virtual-agents/{agent}/versions/{version}/publish", {
 				params: { path: {
 					agent: I.value,
 					version: String(e)
@@ -44,13 +44,13 @@ var A = { class: "flex flex-col gap-3" }, j = {
 			}))
 		};
 		async function q() {
-			z && window.confirm(M("cortex.virtual_agents.confirm_delete")) && await F.run(async () => n(await z.DELETE("/virtual-agents/{agent}", { params: {
+			z && window.confirm(M("cortex.virtual_agents.confirm_delete")) && await F.run(async () => a(await z.DELETE("/virtual-agents/{agent}", { params: {
 				path: { agent: I.value },
-				query: i(R.value)
+				query: n(R.value)
 			} }))) && await P.push("/cortex/virtual-agents");
 		}
-		return (e, t) => {
-			let n = E, i = T;
+		return (e, n) => {
+			let r = E, i = T;
 			return x(), p(u, {
 				title: C(B)?.name ?? C(M)("cortex.virtual_agents.title"),
 				"screen-key": "cortex.virtual-agent",
@@ -105,13 +105,13 @@ var A = { class: "flex flex-col gap-3" }, j = {
 				_: 2
 			}, [C(L).invalid ? void 0 : {
 				name: "actions",
-				fn: w(() => [y(n, {
+				fn: w(() => [y(r, {
 					variant: "outline",
 					icon: "i-lucide-play",
-					to: C(r)(C(I), C(R)),
+					to: C(t)(C(I), C(R)),
 					label: C(M)("cortex.run.run"),
 					"data-testid": "cortex-run-agent"
-				}, null, 8, ["to", "label"]), y(n, {
+				}, null, 8, ["to", "label"]), y(r, {
 					color: "error",
 					variant: "outline",
 					icon: "i-lucide-trash",

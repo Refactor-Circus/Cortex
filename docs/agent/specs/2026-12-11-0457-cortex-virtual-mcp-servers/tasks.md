@@ -79,9 +79,9 @@ depends on: 8
 files: openapi.json, client/src/schema.d.ts, workbench/app/Providers/WorkbenchServiceProvider.php, atrium/src/integration.json, atrium/src/atrium.ts, atrium/src/pages/virtual-servers/*.vue, atrium/src/components/CortexServerForm.vue, atrium/src/components/CortexServerVersions.vue, atrium/src/components/cortex.ts, atrium/src/locales/*, atrium/test/virtual-servers.test.ts, atrium/test/virtual-server.test.ts, atrium/test/integration.test.ts, dist/atrium/*, tests/Feature/OpenApiTest.php, tests/Feature/AtriumModuleTest.php
 criteria: 18, 19
 
-- [ ] 9.1 Write vitest cases: list and owner filter requests, owner pair on detail calls, `missing` markers, versions and publish; screens declared in integration.json and the screens map
-- [ ] 9.2 Regenerate `openapi.json` (`info.version` 3.2.0) and the client with `composer client:generate`
-- [ ] 9.3 Build the screens with Nuxt UI only; `pnpm -C atrium install`, `typecheck`, `test`, `build`; commit `dist/atrium`
+- [x] 9.1 Write vitest cases: list and owner filter requests, owner pair on detail calls, `missing` markers, versions and publish; screens declared in integration.json and the screens map
+- [x] 9.2 Regenerate `openapi.json` (`info.version` 3.2.0) and the client with `composer client:generate`
+- [x] 9.3 Build the screens with Nuxt UI only; `pnpm -C atrium install`, `typecheck`, `test`, `build`; commit `dist/atrium`
 - [ ] 9.4 Run vendor/bin/pest; all green
 
 ## Group 10: Docs and release

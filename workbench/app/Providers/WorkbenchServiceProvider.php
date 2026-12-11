@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Http\Requests\VirtualAgentRequest;
+use RefactorCircus\Cortex\Domains\VirtualServer\Http\Requests\VirtualServerRequest;
 use RefactorCircus\Cortex\Http\Request;
 use Workbench\App\Ai\Agents\CatalogAgent;
 use Workbench\App\Ai\Agents\RefundAgent;
@@ -149,7 +150,7 @@ class WorkbenchServiceProvider extends ServiceProvider
         // installed.
         //
         // Cortex's request bases are read by reflection too: they memoize the
-        // owner and the agent in private properties, which Scramble's source
+        // owner and the agent or virtual server in private properties, which Scramble's source
         // reading turns into class templates that it then substitutes into
         // the controllers' response types, losing every resource of a route
         // whose request resolves an owner.
@@ -160,7 +161,7 @@ class WorkbenchServiceProvider extends ServiceProvider
                 {
                     return str_starts_with($class, 'RefactorCircus\\Keystone\\')
                         || str_starts_with($class, 'RefactorCircus\\Keen\\')
-                        || in_array($class, [Request::class, VirtualAgentRequest::class], true);
+                        || in_array($class, [Request::class, VirtualAgentRequest::class, VirtualServerRequest::class], true);
                 }
             },
         ]);
@@ -169,8 +170,8 @@ class WorkbenchServiceProvider extends ServiceProvider
             ->useConfig(array_replace_recursive((array) config('scramble'), [
                 'api_path' => $prefix,
                 'info' => [
-                    'version' => '3.1.0',
-                    'description' => 'The Cortex JSON API: virtual and concrete agents, tools, MCP servers, redirect domains and the agent directory. Paths are relative to the `cortex.routes.prefix` of the host application.',
+                    'version' => '3.2.0',
+                    'description' => 'The Cortex JSON API: virtual and concrete agents, tools, MCP servers, virtual MCP servers, redirect domains and the agent directory. Paths are relative to the `cortex.routes.prefix` of the host application.',
                 ],
                 'ui' => ['title' => 'Cortex API'],
             ]))

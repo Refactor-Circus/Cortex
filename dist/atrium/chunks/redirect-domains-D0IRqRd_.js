@@ -1,4 +1,4 @@
-import { d as e, n as t, u as n } from "./cortex-BFMfjNV4.js";
+import { f as e, p as t, r as n } from "./cortex-DiuHYYcF.js";
 import { t as r } from "./CortexActionError-DmjbkhnA.js";
 import { t as i } from "./CortexLoad-IWQzuE-R.js";
 import { t as a } from "./CortexPage-CaKTMx-8.js";
@@ -9,7 +9,7 @@ import { useI18n as D } from "vue-i18n";
 var O = { class: "flex flex-col gap-4" }, k = { class: "font-medium" }, A = ["data-testid"], j = { key: 0 }, M = { class: "text-xs text-muted" }, N = /* @__PURE__ */ f({
 	__name: "redirect-domains",
 	setup(f) {
-		let { t: N } = D(), P = n(), F = P.busy, I = h(""), { client: L, data: R, pending: z, failed: B, status: V, reload: H } = e(async (e) => t(await e.GET("/redirect-domains")).data), U = o(() => R.value ?? []), W = o(() => [
+		let { t: N } = D(), P = e(), F = P.busy, I = h(""), { client: L, data: R, pending: z, failed: B, status: V, reload: H } = t(async (e) => n(await e.GET("/redirect-domains")).data), U = o(() => R.value ?? []), W = o(() => [
 			{
 				accessorKey: "domain",
 				header: N("cortex.redirect_domains.domain")
@@ -32,10 +32,10 @@ var O = { class: "flex flex-col gap-4" }, k = { class: "font-medium" }, A = ["da
 			}
 		]);
 		async function G() {
-			L && await P.run(async () => t(await L.POST("/redirect-domains", { body: { domain: I.value } }))) && (I.value = "", await H());
+			L && await P.run(async () => n(await L.POST("/redirect-domains", { body: { domain: I.value } }))) && (I.value = "", await H());
 		}
 		async function K(e) {
-			L && await P.run(async () => t(await L.DELETE("/redirect-domains/{domain}", { params: { path: { domain: e.id } } }))) && await H();
+			L && await P.run(async () => n(await L.DELETE("/redirect-domains/{domain}", { params: { path: { domain: e.id } } }))) && await H();
 		}
 		return (e, t) => {
 			let n = T, o = w, f = b, h = C, D = x, L = S, R = y, H = E;

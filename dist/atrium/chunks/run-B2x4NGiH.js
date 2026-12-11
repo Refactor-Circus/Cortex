@@ -1,4 +1,4 @@
-import { a as e, d as t, i as n, n as r, o as i, r as a, s as o, u as s } from "./cortex-BFMfjNV4.js";
+import { c as e, f as t, i as n, l as r, o as i, p as a, r as o, s } from "./cortex-DiuHYYcF.js";
 import { t as c } from "./CortexActionError-DmjbkhnA.js";
 import { t as l } from "./CortexLoad-IWQzuE-R.js";
 import { t as u } from "./CortexPage-CaKTMx-8.js";
@@ -17,25 +17,25 @@ var M = { class: "flex max-w-2xl flex-col gap-5" }, N = { class: "font-medium" }
 }, I = { class: "mb-2 text-sm font-semibold" }, L = /* @__PURE__ */ v({
 	__name: "run",
 	setup(v) {
-		let { t: L } = A(), R = j(), z = s(), B = n(R.query), { client: V, data: H, pending: U, failed: W, status: G } = t(async (e) => {
+		let { t: L } = A(), R = j(), z = t(), B = i(R.query), { client: V, data: H, pending: U, failed: W, status: G } = a(async (e) => {
 			if (B.invalid) return null;
-			let t = await a(e, B.owner);
-			return r(await e.GET("/runnable-agents", { params: { query: t } })).data;
+			let t = await n(e, B.owner);
+			return o(await e.GET("/runnable-agents", { params: { query: t } })).data;
 		}), K = f(() => H.value ?? []);
-		function q(t, n, r) {
-			return `${t}:${n}${r ? `@${e(r)}` : ""}`;
+		function q(e, t, n) {
+			return `${e}:${t}${n ? `@${s(n)}` : ""}`;
 		}
 		function J(t) {
-			let n = i(t);
-			return n ? `${t.name} (${e(n)})` : t.name;
+			let n = e(t);
+			return n ? `${t.name} (${s(n)})` : t.name;
 		}
-		let Y = f(() => K.value.map((e) => ({
-			label: J(e),
-			value: q(e.type === "concrete_agent" ? "concrete" : "virtual", e.key, i(e))
+		let Y = f(() => K.value.map((t) => ({
+			label: J(t),
+			value: q(t.type === "concrete_agent" ? "concrete" : "virtual", t.key, e(t))
 		})));
 		function ie() {
-			let t = typeof R.query.agent == "string" ? R.query.agent : "";
-			return t.startsWith("virtual:") && B.owner ? `${t}@${e(B.owner)}` : t;
+			let e = typeof R.query.agent == "string" ? R.query.agent : "";
+			return e.startsWith("virtual:") && B.owner ? `${e}@${s(B.owner)}` : e;
 		}
 		function ae(e) {
 			let [t, n] = e.split(/:(.*)/s), [r, i] = (n ?? "").split(/@(.*)/s), [a, o] = (i ?? "").split(/:(.*)/s);
@@ -67,10 +67,10 @@ var M = { class: "flex max-w-2xl flex-col gap-5" }, N = { class: "font-medium" }
 					params: { path: { agent: t } },
 					body: {
 						input: Z.value,
-						...o(n)
+						...r(n)
 					}
 				});
-				Q.value = r(i).data;
+				Q.value = o(i).data;
 			}));
 		}
 		return (e, t) => {

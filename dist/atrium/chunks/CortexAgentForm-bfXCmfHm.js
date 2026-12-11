@@ -1,4 +1,4 @@
-import { c as e, l as t, n, o as r, s as i, u as a } from "./cortex-BFMfjNV4.js";
+import { c as e, d as t, f as n, l as r, r as i, u as a } from "./cortex-DiuHYYcF.js";
 import { t as o } from "./CortexActionError-DmjbkhnA.js";
 import { t as s } from "./CortexToolPicker-BmXGkpkP.js";
 import { AtriumSelect as c } from "@refactor-circus/atrium";
@@ -16,7 +16,7 @@ var j = { class: "grid gap-4 sm:grid-cols-2" }, M = { class: "flex flex-col gap-
 			"max_steps",
 			"max_tokens",
 			"top_p"
-		], { t: R } = A(), z = t(), B = a(), V = b([]), H = b([]), U = b([]), W = b([]);
+		], { t: R } = A(), z = t(), B = n(), V = b([]), H = b([]), U = b([]), W = b([]);
 		function G() {
 			let e = F.agent?.settings ?? {};
 			return {
@@ -61,17 +61,17 @@ var j = { class: "grid gap-4 sm:grid-cols-2" }, M = { class: "flex flex-col gap-
 		}
 		async function le() {
 			if (!z) return;
-			let e = r(F.agent), [t, a, o, s, c] = await Promise.allSettled([
-				z.GET("/providers").then((e) => n(e).data),
-				z.GET("/tools").then((e) => n(e).data),
-				z.GET("/virtual-agents", { params: { query: { per_page: 100 } } }).then((e) => n(e).data),
-				z.GET("/concrete-agents").then((e) => n(e).data),
-				e ? z.GET("/virtual-agents", { params: { query: {
+			let t = e(F.agent), [n, a, o, s, c] = await Promise.allSettled([
+				z.GET("/providers").then((e) => i(e).data),
+				z.GET("/tools").then((e) => i(e).data),
+				z.GET("/virtual-agents", { params: { query: { per_page: 100 } } }).then((e) => i(e).data),
+				z.GET("/concrete-agents").then((e) => i(e).data),
+				t ? z.GET("/virtual-agents", { params: { query: {
 					per_page: 100,
-					...i(e)
-				} } }).then((e) => n(e).data) : Promise.resolve([])
+					...r(t)
+				} } }).then((e) => i(e).data) : Promise.resolve([])
 			]);
-			V.value = t.status === "fulfilled" ? t.value : [], H.value = a.status === "fulfilled" ? a.value : [], U.value = [...c.status === "fulfilled" ? c.value : [], ...o.status === "fulfilled" ? o.value : []], W.value = s.status === "fulfilled" ? s.value : [];
+			V.value = n.status === "fulfilled" ? n.value : [], H.value = a.status === "fulfilled" ? a.value : [], U.value = [...c.status === "fulfilled" ? c.value : [], ...o.status === "fulfilled" ? o.value : []], W.value = s.status === "fulfilled" ? s.value : [];
 		}
 		function Q() {
 			let e = Object.fromEntries(L.filter((e) => String(K.settings[e] ?? "").trim() !== "").map((e) => [e, Number(K.settings[e])]));
@@ -90,16 +90,16 @@ var j = { class: "grid gap-4 sm:grid-cols-2" }, M = { class: "flex flex-col gap-
 		}
 		async function $() {
 			if (!z) return;
-			let t = null, a = F.agent;
+			let t = null, n = F.agent;
 			await B.run(async () => {
-				let o = a ? await z.PATCH("/virtual-agents/{agent}", {
-					params: { path: { agent: a.slug } },
-					body: e({
+				let o = n ? await z.PATCH("/virtual-agents/{agent}", {
+					params: { path: { agent: n.slug } },
+					body: a({
 						...Q(),
-						...i(r(a))
+						...r(e(n))
 					})
-				}) : await z.POST("/virtual-agents", { body: e(Q()) });
-				t = n(o).data;
+				}) : await z.POST("/virtual-agents", { body: a(Q()) });
+				t = i(o).data;
 			}) && t && I("saved", t);
 		}
 		return le(), (e, t) => {
