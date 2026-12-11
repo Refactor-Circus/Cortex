@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Collection;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Services\AgentRegistry;
 use RefactorCircus\Cortex\Domains\Tool\Services\ToolRegistry;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Exceptions\CircularAgentReferenceException;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Exceptions\ForeignSubAgentException;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Exceptions\VirtualAgentNotPublishedException;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Support\DbAgent;
@@ -63,6 +64,8 @@ final class AgentFactory
         );
 
         foreach ($agent->subAgents as $subAgent) {
+            $this->assertSameOwnerOrUnowned($agent, $subAgent);
+
             $tools[] = $this->build($nodes[(string) $subAgent->getKey()] ?? $subAgent, $visited, $nodes, $built);
         }
 
@@ -81,6 +84,21 @@ final class AgentFactory
             agentName: $agent->slug,
             agentDescription: $agent->description,
         );
+    }
+
+    /**
+     * The owner rule for sub-agents at run time (AC 11, D-017): an agent
+     * runs sub-agents of its own owner and unowned ones, never another
+     * owner's, and an unowned agent runs only unowned ones. The actions
+     * resolve sub-agent slugs by that rule (the owner's agent first, then the
+     * unowned one) and store the link by id; this refuses a link written
+     * around them, so a run never reaches another owner's agent.
+     */
+    private function assertSameOwnerOrUnowned(VirtualAgentModel $agent, VirtualAgentModel $subAgent): void
+    {
+        if ($subAgent->owner_key !== '' && $subAgent->owner_key !== $agent->owner_key) {
+            throw ForeignSubAgentException::forAgents($agent, $subAgent);
+        }
     }
 
     /**
@@ -130,7 +148,7 @@ final class AgentFactory
         // never cached, so publishing takes effect immediately. The first
         // miss loads the published versions of the whole graph in one query.
         $published = $this->cache->remember(
-            $this->cache->virtualAgentKey((string) $agent->getKey()),
+            $this->cache->virtualAgentKey($agent->owner_key, (string) $agent->getKey()),
             function () use ($agent, $nodes): ?string {
                 $pending = array_values(array_filter($nodes, fn (VirtualAgentModel $model): bool => ! $model->relationLoaded('publishedVersion')));
 

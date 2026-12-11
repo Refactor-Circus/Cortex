@@ -32,7 +32,7 @@ final class DeleteVirtualAgentAction extends Action
         DB::transaction(function () use ($agent): void {
             $agent->delete();
 
-            DB::afterCommit(fn () => $this->cache->forget($this->cache->virtualAgentKey((string) $agent->getKey())));
+            DB::afterCommit(fn () => $this->cache->forget($this->cache->virtualAgentKey($agent->owner_key, (string) $agent->getKey())));
         });
     }
 }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace RefactorCircus\Cortex;
 
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Laravel\Ai\Contracts\Agent;
 use Laravel\Ai\Responses\AgentResponse;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Services\AgentRegistry;
@@ -48,10 +50,16 @@ class Cortex
         return $this->agents;
     }
 
-    public function virtualAgent(string $slug): DbAgent
+    /**
+     * The virtual agent with this slug, ready to run: the owner's agent with
+     * `owner:`, otherwise the unowned one. Neither falls back to the other.
+     *
+     * @throws ModelNotFoundException<VirtualAgentModel>
+     */
+    public function virtualAgent(string $slug, ?Model $owner = null): DbAgent
     {
         return $this->factory->make(
-            VirtualAgentModel::query()->where('slug', $slug)->firstOrFail(),
+            VirtualAgentModel::query()->ownedBy($owner)->where('slug', $slug)->firstOrFail(),
         );
     }
 
@@ -60,9 +68,15 @@ class Cortex
         return $this->agents->make($name);
     }
 
-    public function runVirtualAgent(string $slug, string $input): AgentResponse
+    /**
+     * Run the virtual agent with this slug: the owner's agent with `owner:`,
+     * otherwise the unowned one.
+     *
+     * @throws ModelNotFoundException<VirtualAgentModel>
+     */
+    public function runVirtualAgent(string $slug, string $input, ?Model $owner = null): AgentResponse
     {
-        return $this->virtualAgent($slug)->prompt($input);
+        return $this->virtualAgent($slug, $owner)->prompt($input);
     }
 
     public function runConcreteAgent(string $name, string $input): AgentResponse

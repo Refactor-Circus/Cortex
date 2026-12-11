@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Ai\Responses\Data\Meta;
@@ -12,12 +13,16 @@ use RefactorCircus\Cortex\Domains\ConcreteAgent\Data\RunConcreteAgentData;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentRanActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Services\AgentRegistry;
 use RefactorCircus\Cortex\Domains\Tool\Events\AgentToolCallRecordedActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Actions\DeleteVirtualAgentAction;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Actions\RunVirtualAgentAction;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Actions\UpdateVirtualAgentAction;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Data\RunVirtualAgentData;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Data\UpdateVirtualAgentData;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentRanActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Support\DbAgent;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoAgent;
+use RefactorCircus\Cortex\Tests\Fixtures\OwnerModel;
 use RefactorCircus\Keen\Audit\Contracts\Auditable;
 use RefactorCircus\Keen\Domains\Audit\Models\AuditEntryModel;
 
@@ -95,6 +100,81 @@ describe('criterion 16: virtual agent runs', function () {
 
         expect($serialized)->not->toContain('response-xxxxxxxx')
             ->and($serialized)->not->toContain('input-yyyyyyyy');
+    });
+});
+
+describe('AC 20: the owner in the audit context', function () {
+    beforeEach(function (): void {
+        $this->morphMapBefore = Relation::$morphMap;
+
+        Relation::morphMap(['workspace' => OwnerModel::class]);
+
+        $this->owner = OwnerModel::query()->create(['name' => 'Acme', 'slug' => 'acme']);
+    });
+
+    afterEach(function (): void {
+        Relation::$morphMap = $this->morphMapBefore;
+    });
+
+    it('puts owner_type and owner_id at the top of an owned agent\'s virtual_agent.ran context', function () {
+        DbAgent::fake([new TextResponse('Hello.', new TextUsage(12, 7), new Meta('openai', 'gpt-test'))]);
+        $agent = VirtualAgentModel::factory()->published()->ownedBy($this->owner)->create(['slug' => 'reviewer']);
+
+        app(RunVirtualAgentAction::class)->execute($agent, new RunVirtualAgentData('Hi'));
+
+        expect(runEntry('virtual_agent.ran')->context)->toMatchArray([
+            'owner_type' => 'workspace',
+            'owner_id' => (string) $this->owner->getKey(),
+            'provider' => 'openai',
+            'prompt_tokens' => 12,
+        ]);
+    });
+
+    it('records a null owner for an unowned agent\'s run', function () {
+        DbAgent::fake(['Hello.']);
+        $agent = VirtualAgentModel::factory()->published()->create();
+
+        app(RunVirtualAgentAction::class)->execute($agent, new RunVirtualAgentData('Hi'));
+
+        $context = runEntry('virtual_agent.ran')->context;
+
+        expect($context)->toHaveKeys(['owner_type', 'owner_id'])
+            ->and($context['owner_type'])->toBeNull()
+            ->and($context['owner_id'])->toBeNull();
+    });
+
+    it('puts owner_type and owner_id at the top of an owned agent\'s model-change entries', function () {
+        $agent = VirtualAgentModel::factory()->published()->ownedBy($this->owner)->create(['slug' => 'reviewer']);
+
+        app(UpdateVirtualAgentAction::class)->execute($agent, new UpdateVirtualAgentData(description: 'Reviews harder.'));
+
+        $entry = runEntry('virtual_agent.updated');
+
+        expect($entry->subject_id)->toBe((string) $agent->getKey())
+            ->and($entry->changes)->toHaveKey('description')
+            ->and($entry->context)->toMatchArray([
+                'owner_type' => 'workspace',
+                'owner_id' => (string) $this->owner->getKey(),
+            ]);
+    });
+
+    it('keeps the owner in the context of the entry that deletes the agent', function () {
+        $agent = VirtualAgentModel::factory()->published()->ownedBy($this->owner)->create(['slug' => 'reviewer']);
+
+        app(DeleteVirtualAgentAction::class)->execute($agent);
+
+        expect(runEntry('virtual_agent.deleted')->context)->toMatchArray([
+            'owner_type' => 'workspace',
+            'owner_id' => (string) $this->owner->getKey(),
+        ]);
+    });
+
+    it('adds no owner keys to entries about anything but a virtual agent', function () {
+        EchoAgent::fake(['Echoed.']);
+
+        app(RunConcreteAgentAction::class)->execute('echo-agent', new RunConcreteAgentData('Hi'));
+
+        expect(runEntry('concrete_agent.ran')->context)->not->toHaveKeys(['owner_type', 'owner_id']);
     });
 });
 

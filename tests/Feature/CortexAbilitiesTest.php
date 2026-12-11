@@ -9,6 +9,7 @@ use RefactorCircus\Cortex\Domains\ConcreteAgent\Models\ConcreteAgentOverrideVers
 use RefactorCircus\Cortex\Domains\ConcreteServer\Mcp\Tools\ListServersTool;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Models\McpInstructionModel;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Models\McpInstructionVersionModel;
+use RefactorCircus\Cortex\Domains\RedirectDomain\Models\RedirectDomainModel;
 use RefactorCircus\Cortex\Domains\Tool\Mcp\Tools\ListToolsTool;
 use RefactorCircus\Cortex\Domains\Tool\Models\ToolDescriptionModel;
 use RefactorCircus\Cortex\Domains\Tool\Models\ToolDescriptionVersionModel;
@@ -237,7 +238,7 @@ it('reads the whole history with cortex.audit.view, and one record\'s with view 
         ->and($history->allows($cortex, null, $about))->toBeFalse();
 });
 
-it('reads a gone record\'s history with viewAny on its class', function (): void {
+it('reads a gone virtual agent\'s history only with cortex.audit.view (AC 20)', function (): void {
     $user = signInToApi();
     $history = app(History::class);
     $cortex = app(PackageRegistry::class)->get('cortex');
@@ -251,6 +252,28 @@ it('reads a gone record\'s history with viewAny on its class', function (): void
     expect($history->allows($cortex, $user, $gone))->toBeFalse();
 
     $permissions->grant($user, 'cortex.virtual-agents.view');
+
+    expect($history->allows($cortex, $user, $gone))->toBeFalse();
+
+    $permissions->grant($user, 'cortex.audit.view');
+
+    expect($history->allows($cortex, $user, $gone))->toBeTrue();
+});
+
+it('reads any other gone record\'s history with viewAny on its class', function (): void {
+    $user = signInToApi();
+    $history = app(History::class);
+    $cortex = app(PackageRegistry::class)->get('cortex');
+    $domain = RedirectDomainModel::query()->create(['domain' => 'https://claude.ai']);
+    $gone = ['subject_type' => $domain->getMorphClass(), 'subject_id' => (string) $domain->getKey()];
+
+    $domain->delete();
+
+    $permissions = FakePermissions::install();
+
+    expect($history->allows($cortex, $user, $gone))->toBeFalse();
+
+    $permissions->grant($user, 'cortex.redirect-domains.view');
 
     expect($history->allows($cortex, $user, $gone))->toBeTrue()
         ->and($history->allows($cortex, $user, []))->toBeFalse();
@@ -272,7 +295,7 @@ it('registers its history rule with Keen, which decides Cortex\'s history by it'
     $permissions->grant($user, 'cortex.virtual-agents.view');
 
     expect(Keen::allowsHistory('cortex', $user, $agent))->toBeTrue()
-        ->and(Keen::allowsHistory('cortex', $user, VirtualAgentModel::class))->toBeTrue()
+        ->and(Keen::allowsHistory('cortex', $user, VirtualAgentModel::class))->toBeFalse()
         ->and(Keen::allowsHistory('cortex', $user))->toBeFalse();
 
     $permissions->grant($user, 'cortex.audit.view');
