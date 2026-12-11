@@ -131,3 +131,44 @@ Merged `--g2` (`2a2fe22`) and then `--g3` (`a15be09`) into the job branch with `
 - `tests/Feature/AgentAsMcpToolTest.php`: group 3's helper `callAgentTool()` clashed with the global helper of the same name in `tests/Feature/AgentToolCallsTest.php`, which stopped the whole suite from loading. The group 3 helper is now `callAgentAsMcpTool()`.
 - `tests/Feature/EventsTest.php`: the action-count guard goes from 41 to 50 for group 2's nine new actions. All of them still pair one start event with one finish event.
 - Group 2's six cache tests, which needed group 3's `PublicationCache::virtualServerKey()`, now pass, so 2.3 holds on the merged branch.
+
+## Group 6
+
+Serve route and connect checks (AC 10, 11). The code and tests were written in commit `cf8678a`. The retry reviewed them against AC 10 and 11 and against laravel/mcp's own web route, then added the task ticks and these notes.
+
+### Files
+
+- `src/Domains/VirtualServer/VirtualServerServiceProvider.php`: `registerServeRoute()`, called from `boot()`, skipped when routes are cached. It registers `POST {cortex.mcp.virtual.route}/{server}` (default `mcp/virtual`, with slashes trimmed), named `VirtualServerServiceProvider::SERVE_ROUTE` (`cortex-mcp.virtual-servers.serve`), with this middleware:
+  - laravel/mcp's transport middleware, in the order its own `Registrar::web()` uses: `ValidateOrigin`, `ReorderJsonAccept`, `ValidateMcpHeaders`, `AddWwwAuthenticateHeader`
+  - then the configured middleware
+
+  The route is registered only when `enabled === true` and `middleware` is a non-empty array. Otherwise `WarningLimiter` logs `virtual-mcp-route-disabled` with `reason` (`not-enabled` or `empty-middleware`) and `detail` in the context.
+- `src/Domains/VirtualServer/Support/VirtualMcpServer.php`: extends `Laravel\Mcp\Server` and takes the resolved `VirtualServerModel` (its name becomes the server name in `boot()`). Group 7 adds the tools and instructions. `connectable($id, $user)` resolves the server on every request:
+  - a malformed ULID or an unknown server gives null
+  - an owned server whose owner type no longer names a model, or whose owner row is gone, gives null and logs `virtual-mcp-orphaned-owner` through `WarningLimiter`, whatever the caller holds
+  - otherwise it asks `Gate::forUser($user)` for `connect` (unowned) or `connectOwned` (owned)
+
+  `notFound()` is the single 404, `{"message": "Not found."}` (D-106).
+- `src/Domains/VirtualServer/Http/Controllers/ServeVirtualServerController.php` (outside the group's file list, see Deviations): the invokable route action. It answers `VirtualMcpServer::notFound()` unless `connectable()` returns a server. Otherwise it starts the server on an `HttpTransport` and returns `$transport->run()`, as laravel/mcp's `Registrar::startServer()` does.
+- Tests: `tests/Feature/VirtualServerRouteTest.php`, `tests/Feature/VirtualServerAccessTest.php`.
+
+### Tests
+
+- Route: no route and one `not-enabled` warning for `enabled` false, null and `'true'`; no route and one `empty-middleware` warning for empty and null middleware; with `enabled` true, a single POST route under the default prefix, with the transport middleware followed by the configured list; a custom `route` (`/agents/mcp/`) giving `agents/mcp/{server}` and serving `initialize`; every serve route's action is the controller class and survives `prepareForSerialization()` plus `serialize`/`unserialize` (`route:cache`); repeated registration, a repeated `boot()` and a request do not warn again, and each reason is limited on its own.
+- Access, on each of `initialize`, `tools/list` and `tools/call`:
+  - `connect` is checked for unowned servers, refused before the grant and served after it.
+  - `connectOwned` is checked for owned servers: a grant in another owner's scope refuses, the owner's scope serves, and a global grant serves. A `Gate::after` recorder asserts the exact checks made.
+  - Connect revoked after `tools/list` refuses the next `tools/call` and `tools/list`.
+  - A direct `tools/call` with no prior list is checked, for unowned and owned servers.
+  - A guest stopped by `auth:api` gets exactly `{"message":"Unauthenticated."}` with 401 and a `WWW-Authenticate` header.
+  - A guest behind permissive `['web']` middleware gets the 404, never a served server.
+  - One comparison test per request type gives identical 404 bodies for: guest refused, unknown ULID, malformed (`not-a-ulid` and a 26-character non-ULID), orphaned owner (caller holds every grant) and a refused signed-in user.
+  - An orphaned owner answers 404 on all three request types, including with `cortex.authorization.enabled` off, and warns once.
+  - An owner type that no longer names a model answers 404.
+- The suite was not run, as instructed: the gate runs it. In this retry, running the two files was refused in this session. Pint passes on all five files, and `php -l` passes.
+
+### Deviations
+
+- `src/Domains/VirtualServer/Http/Controllers/ServeVirtualServerController.php` is outside this group's file list (it falls under group 4's `Http/Controllers/*.php`). AC 10 requires a controller or invokable class as the route action so `route:cache` works. `VirtualMcpServer` cannot be the action itself, because laravel/mcp builds it around a transport for each request. The file is new and group 4 does not create it, so the merge should not conflict.
+- The serve route is named `cortex-mcp.virtual-servers.serve`, not `cortex.*`. It is an MCP transport route outside the JSON API group (`http/routes`), so the `cortex.` route filter used by the OpenAPI export and by `tests/ArchTest.php`'s parity check leaves it out on purpose.
+- The orphaned-owner warning key is `virtual-mcp-orphaned-owner` (`VirtualMcpServer::ORPHANED_OWNER_WARNING`). AC 11 asks for a warning but names no key.

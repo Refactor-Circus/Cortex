@@ -52,9 +52,9 @@ depends on: 2
 files: src/Domains/VirtualServer/VirtualServerServiceProvider.php, src/Domains/VirtualServer/Support/VirtualMcpServer.php, tests/Feature/VirtualServerRouteTest.php, tests/Feature/VirtualServerAccessTest.php
 criteria: 10, 11
 
-- [ ] 6.1 Write tests: route registration for `enabled` false/null/'true'/true and empty middleware (warning), `route` key and `route:cache`; `connect`/`connectOwned` checked on initialize, tools/list and tools/call (revoked access, call without list); identical 404 bodies for unknown, malformed, refused and orphaned-owner servers on all three request types; middleware guest 401
-- [ ] 6.2 Implement the serve-route registration and `VirtualMcpServer`'s server resolution and connect check (its tools come in group 7)
-- [ ] 6.3 Run vendor/bin/pest; all green
+- [x] 6.1 Write tests: route registration for `enabled` false/null/'true'/true and empty middleware (warning), `route` key and `route:cache`; `connect`/`connectOwned` checked on initialize, tools/list and tools/call (revoked access, call without list); identical 404 bodies for unknown, malformed, refused and orphaned-owner servers on all three request types; middleware guest 401
+- [x] 6.2 Implement the serve-route registration and `VirtualMcpServer`'s server resolution and connect check (its tools come in group 7)
+- [x] 6.3 Run vendor/bin/pest; all green
 
 ## Group 7: Serving tools, publication and serve-time rules
 depends on: 3, 6
