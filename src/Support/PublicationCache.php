@@ -126,9 +126,16 @@ final class PublicationCache
         return '{cortex.published}.concrete-agents';
     }
 
-    public function virtualAgentKey(string $agentId): string
+    /**
+     * A virtual agent's published prompt, under its `owner_key` (`''` for no
+     * owner) and its id, so two owners' agents never share a key and moving
+     * an agent to another owner moves its key too. The owner key is hashed:
+     * it may run to 255 characters, and the key stays short for every store.
+     * Reading and every invalidation ask for the key here.
+     */
+    public function virtualAgentKey(string $ownerKey, string $agentId): string
     {
-        return '{cortex.published}.virtual-agent.'.$agentId;
+        return '{cortex.published}.virtual-agent.'.hash('xxh128', $ownerKey).'.'.$agentId;
     }
 
     /**
