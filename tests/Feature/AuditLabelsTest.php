@@ -27,6 +27,11 @@ use RefactorCircus\Cortex\Domains\VirtualAgent\Data\RunVirtualAgentData;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Data\UpdateVirtualAgentData;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Support\DbAgent;
+use RefactorCircus\Cortex\Domains\VirtualServer\Actions\CreateVirtualServerVersionAction;
+use RefactorCircus\Cortex\Domains\VirtualServer\Actions\UpdateVirtualServerAction;
+use RefactorCircus\Cortex\Domains\VirtualServer\Data\CreateVirtualServerVersionData;
+use RefactorCircus\Cortex\Domains\VirtualServer\Data\UpdateVirtualServerData;
+use RefactorCircus\Cortex\Domains\VirtualServer\Models\VirtualServerModel;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoAgent;
 use RefactorCircus\Cortex\Tests\Fixtures\OwnerModel;
 use RefactorCircus\Keen\Domains\Audit\Models\AuditEntryModel;
@@ -151,6 +156,60 @@ describe('AC 20: owned virtual agents', function () {
 
         expect(AuditEntryModel::query()->where('source', 'cortex')->where('action', 'virtual_agent.ran')->sole()->subject_label)->toBe('Reviewer')
             ->and(AuditEntryModel::query()->where('source', 'cortex')->where('action', 'virtual_agent.updated')->sole()->subject_label)->toBe('Reviewer');
+    });
+});
+
+describe('AC 16: virtual servers', function () {
+    beforeEach(function (): void {
+        $this->morphMapBefore = Relation::$morphMap;
+
+        Relation::morphMap(['workspace' => OwnerModel::class]);
+
+        $this->owner = OwnerModel::query()->create(['name' => 'Acme', 'slug' => 'acme']);
+    });
+
+    afterEach(function (): void {
+        Relation::$morphMap = $this->morphMapBefore;
+    });
+
+    it('labels an unowned server by its slug, not its name', function () {
+        $server = VirtualServerModel::factory()->create(['name' => 'Support desk', 'slug' => 'support']);
+
+        app(UpdateVirtualServerAction::class)->execute($server, new UpdateVirtualServerData(description: 'Answers faster.'));
+
+        expect(entryAbout($server)->subject_label)->toBe('support');
+    });
+
+    it('labels an owned server "{slug} ({owner_type}:{owner_id})"', function () {
+        $server = VirtualServerModel::factory()->ownedBy($this->owner)->create(['name' => 'Support desk', 'slug' => 'support']);
+
+        app(UpdateVirtualServerAction::class)->execute($server, new UpdateVirtualServerData(description: 'Answers faster.'));
+
+        expect(entryAbout($server)->subject_label)->toBe("support (workspace:{$this->owner->getKey()})");
+    });
+
+    it('labels a server version by its server\'s label and number', function () {
+        $unowned = VirtualServerModel::factory()->create(['slug' => 'support']);
+        $owned = VirtualServerModel::factory()->ownedBy($this->owner)->create(['slug' => 'support']);
+
+        app(CreateVirtualServerVersionAction::class)->execute($unowned, new CreateVirtualServerVersionData(content: 'Be brief.'));
+        app(CreateVirtualServerVersionAction::class)->execute($owned, new CreateVirtualServerVersionData(content: 'Be brief.'));
+        app(CreateVirtualServerVersionAction::class)->execute($owned, new CreateVirtualServerVersionData(content: 'Be briefer.'));
+
+        // The entry is about the server; the version is named in its context.
+        $labels = AuditEntryModel::query()
+            ->where('source', 'cortex')
+            ->where('action', 'virtual_server_version.created')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (AuditEntryModel $entry): mixed => $entry->context['version']['label'] ?? null)
+            ->all();
+
+        expect($labels)->toBe([
+            'support v1',
+            "support (workspace:{$this->owner->getKey()}) v1",
+            "support (workspace:{$this->owner->getKey()}) v2",
+        ]);
     });
 });
 

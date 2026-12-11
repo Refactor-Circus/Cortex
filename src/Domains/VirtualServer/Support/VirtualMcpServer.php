@@ -7,6 +7,7 @@ namespace RefactorCircus\Cortex\Domains\VirtualServer\Support;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Laravel\Mcp\Enums\ErrorCode;
@@ -42,6 +43,12 @@ class VirtualMcpServer extends Server
      * The warning logged when a server is asked for whose owner is gone.
      */
     public const string ORPHANED_OWNER_WARNING = 'virtual-mcp-orphaned-owner';
+
+    /**
+     * The hidden Context key holding the id of the server handling the
+     * current message, set only for the time it takes (`serving()`).
+     */
+    public const string SERVING_CONTEXT = 'cortex.virtual_server_id';
 
     /**
      * Why the server cannot be served, while it has no published version.
@@ -86,7 +93,19 @@ class VirtualMcpServer extends Server
             );
         }
 
-        parent::handle($rawMessage);
+        Context::scope(fn () => parent::handle($rawMessage), hidden: [self::SERVING_CONTEXT => $this->virtualServer->id]);
+    }
+
+    /**
+     * The id of the virtual server handling the current message, while one
+     * is: an agent run through it carries the id into its audit entry
+     * (`CortexServiceProvider::registerAuditContext()`, AC 16).
+     */
+    public static function serving(): ?string
+    {
+        $id = Context::getHidden(self::SERVING_CONTEXT);
+
+        return is_string($id) ? $id : null;
     }
 
     /**

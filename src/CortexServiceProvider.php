@@ -9,6 +9,7 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Mcp\Request as McpRequest;
+use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentRanActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Models\ConcreteAgentOverrideModel;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Models\ConcreteAgentOverrideVersionModel;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Models\McpInstructionModel;
@@ -17,8 +18,12 @@ use RefactorCircus\Cortex\Domains\DomainServiceProvider;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Models\RedirectDomainModel;
 use RefactorCircus\Cortex\Domains\Tool\Models\ToolDescriptionModel;
 use RefactorCircus\Cortex\Domains\Tool\Models\ToolDescriptionVersionModel;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentRanActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentVersionModel;
+use RefactorCircus\Cortex\Domains\VirtualServer\Models\VirtualServerModel;
+use RefactorCircus\Cortex\Domains\VirtualServer\Models\VirtualServerVersionModel;
+use RefactorCircus\Cortex\Domains\VirtualServer\Support\VirtualMcpServer;
 use RefactorCircus\Cortex\Mcp\CortexServer;
 use RefactorCircus\Cortex\Support\Authorization\CortexAbilities;
 use RefactorCircus\Keen\Audit\AuditHooks;
@@ -57,6 +62,9 @@ class CortexServiceProvider extends PackageServiceProvider
      * under the same slug (Keen keys the history on the agent itself). The
      * history of an agent that is gone, or whose owner is gone, needs
      * `cortex.audit.view`, which reads every agent's history.
+     *
+     * One virtual server's history (AC 16) follows the same rule on the
+     * server, and one of its versions follows its server's.
      */
     private function registerHistoryRule(): void
     {
@@ -73,8 +81,13 @@ class CortexServiceProvider extends PackageServiceProvider
                 return app(Permissions::class)->allows($user, 'cortex.audit.view');
             }
 
-            if ($subject instanceof VirtualAgentModel || $subject === VirtualAgentModel::class) {
-                return self::allowsVirtualAgentHistory($user, $subject);
+            if ($subject instanceof VirtualServerVersionModel || $subject === VirtualServerVersionModel::class) {
+                $subject = ($subject instanceof VirtualServerVersionModel ? $subject->virtualServer : null) ?? VirtualServerModel::class;
+            }
+
+            if ($subject instanceof VirtualAgentModel || $subject instanceof VirtualServerModel
+                || $subject === VirtualAgentModel::class || $subject === VirtualServerModel::class) {
+                return self::allowsOwnedRecordHistory($user, $subject);
             }
 
             return Gate::forUser($user)->allows($subject instanceof Model ? 'view' : 'viewAny', $subject);
@@ -82,11 +95,15 @@ class CortexServiceProvider extends PackageServiceProvider
     }
 
     /**
-     * @param  VirtualAgentModel|class-string<VirtualAgentModel>  $agent  the agent, or its class once it is gone
+     * An owned record's history: `view` on an unowned one, `viewOwned` on
+     * an owned one, else (also once it or its owner is gone)
+     * `cortex.audit.view`.
+     *
+     * @param  VirtualAgentModel|VirtualServerModel|class-string<VirtualAgentModel|VirtualServerModel>  $record  the record, or its class once it is gone
      */
-    private static function allowsVirtualAgentHistory(Authenticatable $user, VirtualAgentModel|string $agent): bool
+    private static function allowsOwnedRecordHistory(Authenticatable $user, VirtualAgentModel|VirtualServerModel|string $record): bool
     {
-        if ($agent instanceof VirtualAgentModel && Gate::forUser($user)->allows($agent->owner_type === null ? 'view' : 'viewOwned', $agent)) {
+        if ($record instanceof Model && Gate::forUser($user)->allows($record->owner_type === null ? 'view' : 'viewOwned', $record)) {
             return true;
         }
 
@@ -94,28 +111,45 @@ class CortexServiceProvider extends PackageServiceProvider
     }
 
     /**
-     * The owner of the virtual agent an entry is about, as top-level context
-     * keys of every such entry (its runs and its model changes, AC 20):
-     * `owner_type` and `owner_id`, both null for an unowned agent. Entries
-     * about anything else get neither.
+     * Top-level context keys Cortex adds to Keen's entries:
+     *
+     * - the owner of the virtual agent an entry is about (its runs and its
+     *   model changes, AC 20): `owner_type` and `owner_id`, both null for an
+     *   unowned agent. Entries about anything else get neither (a virtual
+     *   server's own events name its owner themselves);
+     * - `virtual_server_id` on an agent run made through a virtual server
+     *   (AC 16), leaving the run events' own context as it is.
      */
     private function registerAuditContext(): void
     {
-        $this->app->make(AuditHooks::class)->context(static fn (object $event, ?Model $subject): array => $subject instanceof VirtualAgentModel
-            ? ['owner_type' => $subject->owner_type, 'owner_id' => $subject->owner_id]
-            : []);
+        $this->app->make(AuditHooks::class)->context(static function (object $event, ?Model $subject): array {
+            $context = $subject instanceof VirtualAgentModel
+                ? ['owner_type' => $subject->owner_type, 'owner_id' => $subject->owner_id]
+                : [];
+
+            $server = VirtualMcpServer::serving();
+
+            if ($server !== null && ($event instanceof VirtualAgentRanActionEvent || $event instanceof ConcreteAgentRanActionEvent)) {
+                $context['virtual_server_id'] = $server;
+            }
+
+            return $context;
+        });
     }
 
     /**
      * How Keen names Cortex's models in its entries: each override by what it
-     * overrides, each version as `"{parent label} v{version}"`, and an owned
+     * overrides, each version as `"{parent label} v{version}"`, an owned
      * virtual agent as `"{slug} ({owner_type}:{owner_id})"` (an unowned one
-     * keeps Keen's own naming, its name).
+     * keeps Keen's own naming, its name), and a virtual server as `"{slug}"`
+     * or `"{slug} ({owner_type}:{owner_id})"` (AC 16).
      */
     private function registerAuditLabels(): void
     {
         $this->app->make(AuditHooks::class)
             ->label(VirtualAgentModel::class, fn (VirtualAgentModel $agent): ?string => $agent->owner_type === null ? null : "{$agent->slug} ({$agent->owner_type}:{$agent->owner_id})")
+            ->label(VirtualServerModel::class, fn (VirtualServerModel $server): string => self::virtualServerLabel($server))
+            ->label(VirtualServerVersionModel::class, fn (VirtualServerVersionModel $version): ?string => self::versionLabel($version->virtualServer === null ? null : self::virtualServerLabel($version->virtualServer), $version->version))
             ->label(ToolDescriptionModel::class, fn (ToolDescriptionModel $description): string => $description->tool)
             ->label(ToolDescriptionVersionModel::class, fn (ToolDescriptionVersionModel $version): ?string => self::versionLabel($version->toolDescription?->tool, $version->version))
             ->label(McpInstructionModel::class, fn (McpInstructionModel $instruction): string => $instruction->server)
@@ -124,6 +158,14 @@ class CortexServiceProvider extends PackageServiceProvider
             ->label(ConcreteAgentOverrideVersionModel::class, fn (ConcreteAgentOverrideVersionModel $version): ?string => self::versionLabel($version->concreteAgentOverride?->agent, $version->version))
             ->label(VirtualAgentVersionModel::class, fn (VirtualAgentVersionModel $version): ?string => self::versionLabel($version->virtualAgent?->name, $version->version))
             ->label(RedirectDomainModel::class, fn (RedirectDomainModel $domain): string => $domain->domain);
+    }
+
+    /**
+     * A virtual server's label: its slug, with its owner when it has one.
+     */
+    private static function virtualServerLabel(VirtualServerModel $server): string
+    {
+        return $server->owner_type === null ? $server->slug : "{$server->slug} ({$server->owner_type}:{$server->owner_id})";
     }
 
     /**

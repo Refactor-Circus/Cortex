@@ -372,3 +372,83 @@ MCP management tools (AC 4, 6). Commit on `ring-master/2026-12-11-0457-cortex-vi
   - `tests/Feature/HistoryTest.php` pins `CortexServer::TOOLS` at 33. It now pins 42.
   - `tests/Feature/OwnedVirtualAgentRoutesEnumerationTest.php` collected every Cortex tool with a `slug` input as a virtual agent tool. It now collects only `Domains\VirtualAgent` tools, because the virtual server tools take a server's slug.
 - **Listing scope is repeated.** `ListVirtualServersMcpRequest` repeats `IndexVirtualServersRequest`'s `all_owners` / owner scope logic (about 15 lines). A shared concern beside `ListsVirtualAgentsByOwner` would need changes to group 4's request. Group 4 already flagged this.
+
+## Group 8
+
+Audit and orphans (AC 16, 17).
+
+### Files
+
+- `src/Domains/VirtualServer/Events/`: five events are now Keen `Auditable`, each about the server:
+  - `VirtualServerCreatedActionEvent`, `VirtualServerUpdatedActionEvent` and `VirtualServerDeletedActionEvent` give `owner_type` and `owner_id` (null for an unowned server).
+  - `VirtualServerVersionCreatedActionEvent` gives the owner pair plus `published` (whether the new version was published on creation). Keen's own context still names the version (`version`: type, id, label), never its content.
+  - `VirtualServerVersionPublishedActionEvent` gives the owner pair plus `version`, the published number, so a re-publish of an older version reads as such.
+- New: `VirtualServersReassigningActionEvent` and `VirtualServersReassignedActionEvent`, the same shape as the agent pair. Keen records the finished event as `virtual_servers.reassigned`.
+- `src/Domains/VirtualServer/Actions/ReassignVirtualServersAction.php` (new). It runs in one transaction. Before changing anything it refuses three cases:
+  - an id that no server has
+  - a slug that the target owner would hold twice, whether against one of its servers or between two moved servers
+  - a moved server that lists an owned virtual agent belonging to neither the target owner nor no owner (AC 7)
+
+  A pivot row whose agent is gone is a stale entry, so it does not block the move. The published instructions are cached by server id alone, so the cache is left as it is.
+- `src/Domains/VirtualServer/Data/ReassignVirtualServersData.php` (new): `serverIds`.
+- `src/Domains/VirtualServer/Exceptions/VirtualServerReassignmentException.php` (new, outside the list; see Deviations).
+- `src/Domains/VirtualServer/Support/VirtualMcpServer.php`: `handle()` runs `parent::handle()` inside `Context::scope()`, with the hidden key `SERVING_CONTEXT` (`cortex.virtual_server_id`) set to the server id. `serving()` reads that key. The value is gone once the message is handled.
+- `src/CortexServiceProvider.php`:
+  - Labels: a virtual server is `{slug}` or `{slug} ({owner_type}:{owner_id})`. A server version is `{server label} v{n}`.
+  - Context hook: it now also adds `virtual_server_id` to `VirtualAgentRanActionEvent` and `ConcreteAgentRanActionEvent` entries while `VirtualMcpServer::serving()` is set. The events and their `auditContext()` are unchanged, so the server id is kept, as AC 16 allows.
+  - History rule: virtual servers follow the virtual agents' rule. An unowned server needs `view`, an owned one `viewOwned`. A server that is gone, or whose owner is gone, needs `cortex.audit.view`. A server version follows its server, or `cortex.audit.view` once the version is gone. `allowsVirtualAgentHistory()` became `allowsOwnedRecordHistory()`.
+- `src/Domains/VirtualAgent/Console/OrphanedVirtualAgentsCommand.php`: adds `--servers` and `--agents`.
+  - Without either option it lists agents only, as before. `--servers` lists servers only. `--agents --servers` lists both, as separate sections, agents first.
+  - Every section is listed before any of them acts. The notes name the kinds listed.
+  - `--delete`, `--reassign-type`/`--reassign-id`, `--include-unmapped`, `--force`, the confirmation questions, the usage errors and the exit codes apply to each section.
+  - Agents act first, so servers can follow their agents to the same owner. A failing section stops the run before the next section changes anything.
+  - Output for an agents-only run is unchanged.
+- Tests:
+  - `tests/Feature/VirtualServerAuditTest.php` (new)
+  - `tests/Feature/AuditLabelsTest.php`, `tests/Feature/HistoryTest.php` and `tests/Feature/OrphanedVirtualAgentsCommandTest.php` (extended)
+  - `tests/Feature/EventsTest.php`: outside the list. The action count goes from 50 to 51.
+
+### Tests
+
+- Audit:
+  - The five events are `Auditable`.
+  - Create (unowned and owned), update and delete each write one entry about the server, with the owner keys and the slug label. An unowned server is labelled by its slug, not its name.
+  - Publishing v2 and then re-publishing v1 writes two `virtual_server_version.published` entries, with `version` 2 then 1, a `published_version_id` change, and the owner keys.
+  - Version create writes `published` false or true.
+  - No version content is in any entry.
+- Runs through a server:
+  - Over the serve route, a virtual agent's `virtual_agent.ran` and a concrete agent's `concrete_agent.ran` carry `virtual_server_id`. The run's own keys and the agent's owner keys are still there.
+  - No prompt, argument or response text is in either entry.
+  - Once the request is handled the hidden Context is empty, and later direct runs carry no server id.
+  - The event's own `auditContext()` has no server id.
+- Labels: unowned and owned servers, and server versions (`support v1`, `support (workspace:{id}) v2`).
+- History, each mirroring the virtual agent case:
+  - an owner's member reads that owner's server and not the same-slug server of another owner, over HTTP and MCP
+  - a stranger is refused
+  - a global `view` holder reads any server but not the whole history
+  - an auditor reads everything
+  - the whole history stays on `cortex.audit.view`
+  - a deleted server or an orphaned owner needs `cortex.audit.view`
+  - a version follows its server
+- Orphans `--servers`, case for case with the agents file:
+  - list, nothing to list, and unmapped types listed apart
+  - `--agents --servers` as two sections, and agents only without `--servers`
+  - delete through the action (with events, `virtual_server.deleted` entries and versions removed), both kinds deleted, unmapped servers left alone or deleted with `--include-unmapped`, nothing to delete, and the no/yes confirmation
+  - reassign through the action (with events and a `virtual_servers.reassigned` entry), and a reassigned server accepted again by `connectable()`
+  - reassign by morph alias, unmapped servers with `--include-unmapped`, a server moving with its orphaned agent when both sections run, and unowned agents kept
+  - the no confirmation, nothing to reassign, and a bad target (a missing owner or an unknown type), which changes nothing
+  - refusals that change nothing: a slug clash with the target, two moved servers sharing a slug, a listed agent of another owner, a listed agent of the dead owner left behind, and an agents-section failure stopping the run before servers
+  - the action firing its starting event but no finished event on a refusal, and refusing an unknown id
+  - the usage errors with `--servers`
+- Run: only this group's files plus `EventsTest` and `AgentRunAuditTest` (149 tests, all pass), then `ArchTest`, `VirtualServerServingTest`, `VirtualServerAccessTest`, `VirtualServerCacheTest`, `VirtualServerActionsTest`, `VirtualServersParityTest` and `VirtualServerToolsTest` (197 tests, all pass). Pint passes on the changed files. I did not run the full suite, as instructed. Larastan cannot bootstrap here, for the same local reason groups 1, 3 and 6 report (the symlinked Atrium's `PennantPlugin`).
+
+### Deviations
+
+- **Files outside the list:**
+  - `src/Domains/VirtualServer/Exceptions/VirtualServerReassignmentException.php`. The reassign action refuses with its own typed exception, as `ReassignVirtualAgentsAction` does with `VirtualAgentReassignmentException`.
+  - `tests/Feature/EventsTest.php`: the action-count guard, 50 to 51.
+  - The two new reassign events are in `Events/`, not `Events/Action/`, for the reason group 1 gives.
+- **New CLI option `--agents`.** AC 17 says `--servers` "combines with `--agents`", but the NEX-11 command had no `--agents` option. It is added as an explicit opt-in for the agents section. With neither option the command behaves as before (agents only).
+- **Audit context key name.** The server id on run entries is `virtual_server_id`. It is added by Cortex's context hook, not by the run events, so their own `auditContext()` is unchanged, which AC 16's condition allows. It is carried through Laravel's hidden `Context` (`Context::scope()`), so it never reaches log context and is gone once the message is handled.
+- **Owner keys** for server entries come from each `Auditable` event's `auditContext()` (AC 16 says those events are `Auditable` with owner keys), not from the context hook that adds them to virtual agent entries.
+- **Docs.** The README, UPGRADE and Boost skill lines for `--servers`/`--agents` and the new audit context key belong to group 10.

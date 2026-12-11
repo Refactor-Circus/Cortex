@@ -236,7 +236,7 @@ it('gives every action exactly one start and one finish event', function (): voi
         }
     }
 
-    expect($actions)->toHaveCount(50)
+    expect($actions)->toHaveCount(51)
         ->and($unpaired)->toBe([]);
 });
 

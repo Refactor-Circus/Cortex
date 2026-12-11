@@ -16,6 +16,12 @@ use RefactorCircus\Cortex\Domains\VirtualAgent\Actions\RunVirtualAgentAction;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Data\RunVirtualAgentData;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Support\DbAgent;
+use RefactorCircus\Cortex\Domains\VirtualServer\Actions\CreateVirtualServerVersionAction;
+use RefactorCircus\Cortex\Domains\VirtualServer\Actions\DeleteVirtualServerAction;
+use RefactorCircus\Cortex\Domains\VirtualServer\Actions\UpdateVirtualServerAction;
+use RefactorCircus\Cortex\Domains\VirtualServer\Data\CreateVirtualServerVersionData;
+use RefactorCircus\Cortex\Domains\VirtualServer\Data\UpdateVirtualServerData;
+use RefactorCircus\Cortex\Domains\VirtualServer\Models\VirtualServerModel;
 use RefactorCircus\Cortex\Mcp\CortexServer;
 use RefactorCircus\Cortex\Support\Tables;
 use RefactorCircus\Cortex\Tests\Fixtures\OwnerModel;
@@ -314,6 +320,119 @@ describe('AC 20: owned agents\' history', function (): void {
 
         $this->actingAs($this->admin);
         expect(historySubjectIds($this->getJson(route('cortex.history.index', $gone))->assertOk()->json('data')))->toBe([$gone['subject_id']]);
+    });
+});
+
+/*
+ * AC 16 (NEX-11 D-018, D-025): one virtual server's history follows the
+ * server's own view rule (`view` unowned, `viewOwned` owned); the whole
+ * history, and the history of a server that is gone or whose owner is gone,
+ * keeps `cortex.audit.view`.
+ */
+describe('AC 16: virtual servers\' history', function (): void {
+    beforeEach(function (): void {
+        $this->permissions = FakePermissions::install();
+
+        $this->first = OwnerModel::query()->create(['name' => 'First', 'slug' => 'first']);
+        $this->second = OwnerModel::query()->create(['name' => 'Second', 'slug' => 'second']);
+
+        $this->firstServer = VirtualServerModel::factory()->ownedBy($this->first)->create(['slug' => 'support']);
+        $this->secondServer = VirtualServerModel::factory()->ownedBy($this->second)->create(['slug' => 'support']);
+        $this->unownedServer = VirtualServerModel::factory()->create(['slug' => 'helpdesk']);
+
+        foreach ([$this->firstServer, $this->secondServer, $this->unownedServer] as $server) {
+            app(UpdateVirtualServerAction::class)->execute($server, new UpdateVirtualServerData(description: 'Changed.'));
+        }
+
+        $this->member = UserFactory::new()->create();
+        $this->stranger = UserFactory::new()->create();
+        $this->admin = UserFactory::new()->create();
+
+        $this->permissions->grant($this->member, 'cortex.virtual-servers.view', $this->first);
+        $this->permissions->grant($this->admin, 'cortex.audit.view');
+    });
+
+    it('lets an owner\'s member read that owner\'s server\'s history, and only that server\'s entries', function (): void {
+        $this->actingAs($this->member);
+
+        $entries = $this->getJson(route('cortex.history.index', historyOf($this->firstServer)))->assertOk()->json('data');
+
+        expect($entries)->not->toBeEmpty()
+            ->and(array_values(array_unique(historySubjectIds($entries))))->toBe([(string) $this->firstServer->getKey()]);
+
+        McpTools::call(CortexServer::class, cortexHistoryTool(), historyOf($this->firstServer))->assertOk();
+    });
+
+    it('refuses a member the other owner\'s server with the same slug, over HTTP and MCP', function (): void {
+        $this->actingAs($this->member);
+
+        $this->getJson(route('cortex.history.index', historyOf($this->secondServer)))->assertForbidden();
+
+        McpTools::call(CortexServer::class, cortexHistoryTool(), historyOf($this->secondServer))->assertHasErrors();
+    });
+
+    it('refuses a stranger an owned server\'s and an unowned server\'s history', function (): void {
+        $this->actingAs($this->stranger);
+
+        $this->getJson(route('cortex.history.index', historyOf($this->firstServer)))->assertForbidden();
+        $this->getJson(route('cortex.history.index', historyOf($this->unownedServer)))->assertForbidden();
+    });
+
+    it('lets a holder of the global view ability read any server\'s history, but not the whole history', function (): void {
+        $this->permissions->grant($this->stranger, 'cortex.virtual-servers.view');
+        $this->actingAs($this->stranger);
+
+        $this->getJson(route('cortex.history.index', historyOf($this->secondServer)))->assertOk();
+        $this->getJson(route('cortex.history.index', historyOf($this->unownedServer)))->assertOk();
+        $this->getJson(route('cortex.history.index'))->assertForbidden();
+    });
+
+    it('lets an auditor read every server\'s history and the whole history', function (): void {
+        $this->actingAs($this->admin);
+
+        foreach ([$this->firstServer, $this->secondServer, $this->unownedServer] as $server) {
+            $this->getJson(route('cortex.history.index', historyOf($server)))->assertOk();
+        }
+
+        $this->getJson(route('cortex.history.index'))->assertOk();
+    });
+
+    it('keeps the whole history on cortex.audit.view, even for an owner\'s member', function (): void {
+        $this->actingAs($this->member);
+
+        $this->getJson(route('cortex.history.index'))->assertForbidden();
+    });
+
+    it('reads a deleted server\'s history only with cortex.audit.view', function (): void {
+        $about = historyOf($this->firstServer);
+
+        app(DeleteVirtualServerAction::class)->execute($this->firstServer);
+
+        $this->actingAs($this->member);
+        $this->getJson(route('cortex.history.index', $about))->assertForbidden();
+
+        $this->actingAs($this->admin);
+        expect($this->getJson(route('cortex.history.index', $about))->assertOk()->json('data'))->not->toBeEmpty();
+    });
+
+    it('reads an orphaned server\'s history only with cortex.audit.view', function (): void {
+        $this->first->delete();
+
+        $this->actingAs($this->member);
+        $this->getJson(route('cortex.history.index', historyOf($this->firstServer)))->assertForbidden();
+
+        $this->actingAs($this->admin);
+        $this->getJson(route('cortex.history.index', historyOf($this->firstServer)))->assertOk();
+    });
+
+    it('follows the server\'s rule for one of its versions', function (): void {
+        $version = app(CreateVirtualServerVersionAction::class)->execute($this->firstServer, new CreateVirtualServerVersionData(content: 'Be brief.'));
+        $other = app(CreateVirtualServerVersionAction::class)->execute($this->secondServer, new CreateVirtualServerVersionData(content: 'Be brief.'));
+
+        $this->actingAs($this->member);
+
+        $this->getJson(route('cortex.history.index', historyOf($version)))->assertOk();
+        $this->getJson(route('cortex.history.index', historyOf($other)))->assertForbidden();
     });
 });
 

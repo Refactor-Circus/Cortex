@@ -70,9 +70,9 @@ depends on: 5, 7
 files: src/CortexServiceProvider.php, src/Domains/VirtualServer/Events/Action/*.php, src/Domains/VirtualServer/Support/VirtualMcpServer.php, src/Domains/VirtualAgent/Console/OrphanedVirtualAgentsCommand.php, src/Domains/VirtualServer/Actions/ReassignVirtualServersAction.php, src/Domains/VirtualServer/Data/ReassignVirtualServersData.php, tests/Feature/VirtualServerAuditTest.php, tests/Feature/HistoryTest.php, tests/Feature/AuditLabelsTest.php, tests/Feature/OrphanedVirtualAgentsCommandTest.php
 criteria: 16, 17
 
-- [ ] 8.1 Write tests: server create/update/delete/publish (incl. re-publish) audited with owner context and labels; per-server history follows `view`, whole history `cortex.audit.view`; agent runs through a server carry the server id; orphans `--servers` list, delete, reassign, usage errors, no change on failure
-- [ ] 8.2 Implement `Auditable` events, labels and history rule, the server id in agent-run context, and `--servers` with its reassign action
-- [ ] 8.3 Run vendor/bin/pest; all green
+- [x] 8.1 Write tests: server create/update/delete/publish (incl. re-publish) audited with owner context and labels; per-server history follows `view`, whole history `cortex.audit.view`; agent runs through a server carry the server id; orphans `--servers` list, delete, reassign, usage errors, no change on failure
+- [x] 8.2 Implement `Auditable` events, labels and history rule, the server id in agent-run context, and `--servers` with its reassign action
+- [x] 8.3 Run vendor/bin/pest; all green
 
 ## Group 9: OpenAPI, client and Atrium module
 depends on: 8
