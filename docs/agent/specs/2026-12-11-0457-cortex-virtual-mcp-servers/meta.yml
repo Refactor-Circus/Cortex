@@ -1,6 +1,6 @@
 id: 2026-12-11-0457-cortex-virtual-mcp-servers
 title: 'Cortex: virtual MCP servers'
-status: building
+status: in-review
 created: '2026-12-11 04:57'
 ticket: { provider: jira, key: NEX-12, url: https://seclock.atlassian.net/browse/NEX-12 }
 standards:
@@ -14,3 +14,4 @@ runs:
   - { workflow: ring-master-factory, run_id: wf_449fb2c8-e2b, result: needs-decision, round: 0, date: 2026-12-11 }
   - { workflow: ring-master-factory, run_id: wf_9a1ad131-7e1, result: needs-decision, round: 0, date: 2026-12-11 }
   - { workflow: ring-master-factory, run_id: wf_b9c3f4fd-e66, result: approved, round: 3, date: 2026-12-11 }
+pr: https://github.com/Refactor-Circus/Cortex/pull/33
