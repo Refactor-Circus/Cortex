@@ -625,3 +625,15 @@ Fixes for the round 1 gate findings.
 ### Notes
 
 - Scramble still describes `virtual_agents` and `missing` on `VirtualServerResource` as `string`, but they are a list and an object. This was already the case before this round, and the findings did not ask to change it.
+
+## Rework round 2
+
+Fixes for the round 2 gate findings.
+
+### Fixes
+
+- **Generated files (blocker).** `ringside check` failed in the worktree with "Generated files are stale or missing". I ran `composer exec ringside sync` in the worktree. It wrote 2 files and synced 40 standards, and `ringside check` passes now. Everything it writes (`.agents/`, `docs/agent/standards.index.yml`, `docs/agent/standards.summary.md`) is git-ignored, so the commit has nothing from it. The files go stale again whenever the worktree's ignored copies are cleaned or rebuilt, so the gate's environment has to run `ringside sync` before `ringside check`. No tracked file can fix this.
+
+### Tests
+
+- `composer test:unit`: 1985 tests and 8565 assertions, all passing.
