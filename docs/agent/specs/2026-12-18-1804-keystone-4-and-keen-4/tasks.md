@@ -14,6 +14,6 @@ depends on: 1
 files: README.md, AGENTS.md, UPGRADE.md, CHANGELOG.md, resources/boost/skills/cortex-development/SKILL.md, docs/agent/standards/cortex/*.md, tests/Feature/DocsTest.php, tests/Feature/OpenApiTest.php
 criteria: 12
 
-- [ ] 2.1 Update DocsTest pins for Keystone 4 / Keen 4
-- [ ] 2.2 Rewrite the docs
-- [ ] 2.3 Run composer test:unit; all green
+- [x] 2.1 Update DocsTest pins for Keystone 4 / Keen 4
+- [x] 2.2 Rewrite the docs
+- [x] 2.3 Run composer test:unit; all green
