@@ -35,10 +35,6 @@ use RefactorCircus\Keystone\Testing\McpTools;
 use Workbench\Database\Factories\UserFactory;
 
 beforeEach(function () {
-    // Keen adds a history tool to every package's server; these tests call
-    // Acme's own tools.
-    config(['keen.history.mcp' => false]);
-
     $this->app->register(AcmeServiceProvider::class);
 });
 

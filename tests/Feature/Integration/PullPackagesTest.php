@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Log;
+use Laravel\Ai\Tools\Request as AiRequest;
 use Laravel\Mcp\Server\Tool as McpTool;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Services\McpServerRegistry;
 use RefactorCircus\Cortex\Domains\Integration\Services\PackageIntegrations;
@@ -18,12 +20,15 @@ use RefactorCircus\Cortex\Tests\Fixtures\Acme\Mcp\Tools\EchoAcmeTool;
 use RefactorCircus\Cortex\Tests\Fixtures\Beta\BetaServiceProvider;
 use RefactorCircus\Cortex\Tests\Fixtures\Beta\Mcp\BetaServer;
 use RefactorCircus\Cortex\Tests\Fixtures\Beta\Mcp\Tools\EchoAcmeTool as BetaEchoAcmeTool;
+use RefactorCircus\Cortex\Tests\Fixtures\Chronicle\ChronicleServiceProvider;
+use RefactorCircus\Cortex\Tests\Fixtures\Chronicle\Mcp\ChronicleServer;
+use RefactorCircus\Cortex\Tests\Fixtures\Chronicle\Mcp\Tools\ContextTool;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoServer;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoTool;
-use RefactorCircus\Cortex\Tests\Fixtures\Hooked\HookedAcmeTool;
-use RefactorCircus\Keystone\Mcp\McpHooks;
+use RefactorCircus\Keen\Facades\Keen;
 use RefactorCircus\Keystone\Packages\Package;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
+use Workbench\Database\Factories\UserFactory;
 
 /**
  * The `name()` of each tool class a server declares in its `TOOLS`.
@@ -59,12 +64,24 @@ function forgetPullRegistries(): void
 }
 
 beforeEach(function () {
-    // Keen adds a history tool to every package's server; these tests
-    // count Acme's own tools, so leave it out.
-    config(['keen.history.mcp' => false]);
-
     $this->app->register(AcmeServiceProvider::class);
 });
+
+afterEach(function () {
+    ChronicleServer::$contextTools = [];
+    ChronicleServer::$throws = false;
+});
+
+/**
+ * Register Chronicle, whose server adds Keen's history tool in
+ * `createContext()`, with its history flag set to the value.
+ */
+function registerChronicle(mixed $historyMcp = true): void
+{
+    config(['chronicle.keen.history.mcp' => $historyMcp]);
+
+    app()->register(ChronicleServiceProvider::class);
+}
 
 describe('criterion 4: pulled by default', function () {
     it('registers the server under the package key', function () {
@@ -327,51 +344,136 @@ describe('criterion 9: Cortex\'s own package', function () {
     });
 });
 
-describe('criterion 10: tools hooked onto the server', function () {
-    it('registers class-string and instance tools another package hooks on', function () {
-        app(McpHooks::class)->tools(fn (Package $package): array => $package->key === 'acme'
-            ? [HookedAcmeTool::class, new HookedAcmeTool('hooked-instance-tool')]
-            : []);
+describe('criterion 10: the tools the server builds its context with', function () {
+    it('registers the class-string and instance tools the server adds in createContext(), beside the declared ones', function () {
+        ChronicleServer::$contextTools = [new ContextTool('context-instance-tool')];
+        registerChronicle(false);
 
         $tools = app(ToolRegistry::class);
 
-        expect($tools->has('acme__hooked-acme-tool'))->toBeTrue()
-            ->and($tools->has('acme__hooked-instance-tool'))->toBeTrue()
-            ->and($tools->tagsFor('acme__hooked-instance-tool'))->toBe(['acme'])
-            ->and((string) $tools->get('acme__hooked-instance-tool')->description())->toBe('A tool hooked onto another package\'s server.');
+        expect(Cortex::packages()->serverTools(app(PackageRegistry::class)->get('chronicle')))->toHaveCount(2)
+            ->and($tools->has('chronicle__context-tool'))->toBeTrue()
+            ->and($tools->has('chronicle__context-instance-tool'))->toBeTrue()
+            ->and($tools->tagsFor('chronicle__context-instance-tool'))->toBe(['chronicle'])
+            ->and((string) $tools->get('chronicle__context-instance-tool')->description())->toBe('A tool a server adds while it builds its context.')
+            ->and((string) $tools->get('chronicle__context-instance-tool')->handle(new AiRequest([])))->toBe('context: context-instance-tool');
     });
 
-    it('applies the package\'s tool list to hooked tools', function () {
-        config(['acme.cortex.tools' => ['hooked-instance-tool']]);
+    it('keeps the first tool of a name, as the server lists them', function () {
+        ChronicleServer::$contextTools = [new ContextTool('context-tool')];
+        registerChronicle(false);
 
-        app(McpHooks::class)->tools(fn (Package $package): array => $package->key === 'acme'
-            ? [HookedAcmeTool::class, new HookedAcmeTool('hooked-instance-tool')]
-            : []);
+        expect(Cortex::packages()->for('chronicle')->tools())->toBe([ContextTool::class]);
+    });
+
+    it('applies the package\'s tool list to the tools added in createContext()', function () {
+        ChronicleServer::$contextTools = [new ContextTool('context-instance-tool')];
+        config(['chronicle.cortex.tools' => ['context-instance-tool']]);
+        registerChronicle(false);
 
         $tools = app(ToolRegistry::class);
 
-        expect($tools->has('acme__hooked-instance-tool'))->toBeTrue()
-            ->and($tools->has('acme__hooked-acme-tool'))->toBeFalse()
-            ->and($tools->has('acme__echo-acme-tool'))->toBeFalse();
+        expect($tools->has('chronicle__context-instance-tool'))->toBeTrue()
+            ->and($tools->has('chronicle__context-tool'))->toBeFalse();
     });
 
-    it('registers a tool hooked on after both registries were resolved', function () {
+    it('reads the context once per tool registry', function () {
+        registerChronicle(false);
+
+        expect(app(ToolRegistry::class)->has('chronicle__context-instance-tool'))->toBeFalse();
+
+        ChronicleServer::$contextTools = [new ContextTool('context-instance-tool')];
+
+        expect(app(ToolRegistry::class)->has('chronicle__context-instance-tool'))->toBeFalse();
+
+        forgetPullRegistries();
+
+        expect(app(ToolRegistry::class)->has('chronicle__context-instance-tool'))->toBeTrue();
+    });
+
+    it('reports a context that throws and offers the declared tools instead', function () {
+        Exceptions::fake();
+        ChronicleServer::$throws = true;
+        registerChronicle();
+
         $tools = app(ToolRegistry::class);
-        app(McpServerRegistry::class)->names();
 
-        expect($tools->has('acme__hooked-acme-tool'))->toBeFalse();
+        expect($tools->has('chronicle__context-tool'))->toBeTrue()
+            ->and($tools->has('chronicle__list-chronicle-history-tool'))->toBeFalse()
+            ->and($tools->has('acme__echo-acme-tool'))->toBeTrue();
 
-        app(McpHooks::class)->tools(fn (Package $package): array => $package->key === 'acme' ? [HookedAcmeTool::class] : []);
+        Exceptions::assertReported(RuntimeException::class);
+    });
+});
 
-        expect($tools->has('acme__hooked-acme-tool'))->toBeTrue()
-            ->and($tools->tagsFor('acme__hooked-acme-tool'))->toBe(['acme']);
+describe('criterion 10: Keen\'s history tool, added in createContext()', function () {
+    it('offers the history tool of a package that declares Keen::historyTools() while its flag is on', function () {
+        registerChronicle();
+
+        $tools = app(ToolRegistry::class);
+
+        expect($tools->has('chronicle__list-chronicle-history-tool'))->toBeTrue()
+            ->and($tools->tagsFor('chronicle__list-chronicle-history-tool'))->toBe(['chronicle'])
+            ->and($tools->has('chronicle__context-tool'))->toBeTrue();
     });
 
-    it('offers Keen\'s history tool for the package when Keen serves it', function () {
-        config(['keen.history.mcp' => true]);
+    it('offers none while the flag is off or anything but true', function (mixed $flag) {
+        registerChronicle($flag);
 
-        expect(app(ToolRegistry::class)->has('acme__list-acme-history-tool'))->toBeTrue()
-            ->and(app(ToolRegistry::class)->has('list-cortex-history-tool'))->toBeFalse()
-            ->and(app(ToolRegistry::class)->has('cortex__list-cortex-history-tool'))->toBeFalse();
+        expect(app(ToolRegistry::class)->has('chronicle__list-chronicle-history-tool'))->toBeFalse()
+            ->and(app(ToolRegistry::class)->has('chronicle__context-tool'))->toBeTrue();
+    })->with([
+        'false' => [false],
+        'the string true' => ['true'],
+        'one' => [1],
+        'null' => [null],
+    ]);
+
+    it('offers none while the package does not audit', function () {
+        config(['chronicle.audit.enabled' => false]);
+        registerChronicle();
+
+        expect(app(ToolRegistry::class)->has('chronicle__list-chronicle-history-tool'))->toBeFalse();
+    });
+
+    it('offers none while Keen switches history off for every package', function () {
+        config(['keen.history.enabled' => false]);
+        registerChronicle();
+
+        expect(app(ToolRegistry::class)->has('chronicle__list-chronicle-history-tool'))->toBeFalse();
+    });
+
+    it('offers none for a package whose server does not declare it, whatever its flag', function () {
+        config(['acme.keen.history.mcp' => true]);
+
+        expect(app(ToolRegistry::class)->has('acme__list-acme-history-tool'))->toBeFalse();
+    });
+
+    it('never offers Cortex\'s own history tool', function () {
+        registerChronicle();
+
+        $tools = app(ToolRegistry::class);
+
+        expect(config('cortex.keen.history.mcp'))->toBeTrue()
+            ->and($tools->has('list-cortex-history-tool'))->toBeFalse()
+            ->and($tools->has('cortex__list-cortex-history-tool'))->toBeFalse();
+    });
+
+    it('keeps the tool\'s authorization when an agent calls it', function () {
+        registerChronicle();
+
+        Keen::record('chronicle.note')->source('chronicle')->with(['n' => 1])->save();
+        Keen::record('app.note')->with(['n' => 2])->save();
+
+        $tool = app(ToolRegistry::class)->get('chronicle__list-chronicle-history-tool');
+
+        expect((string) $tool->handle(new AiRequest([])))->toContain('Unauthorized');
+
+        $this->be(UserFactory::new()->create());
+
+        $answer = (string) $tool->handle(new AiRequest([]));
+
+        expect($answer)->toContain('chronicle.note')
+            ->and($answer)->not->toContain('app.note');
     });
 });

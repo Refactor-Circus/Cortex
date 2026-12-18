@@ -7,6 +7,7 @@ namespace RefactorCircus\Cortex\Mcp;
 use Laravel\Mcp\Server\Attributes\Instructions;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Version;
+use Laravel\Mcp\Server\ServerContext;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\ToolSearch;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Mcp\Tools\CreateConcreteAgentVersionTool;
@@ -51,6 +52,7 @@ use RefactorCircus\Cortex\Domains\VirtualServer\Mcp\Tools\PublishVirtualServerVe
 use RefactorCircus\Cortex\Domains\VirtualServer\Mcp\Tools\ShowVirtualServerTool;
 use RefactorCircus\Cortex\Domains\VirtualServer\Mcp\Tools\ShowVirtualServerVersionTool;
 use RefactorCircus\Cortex\Domains\VirtualServer\Mcp\Tools\UpdateVirtualServerTool;
+use RefactorCircus\Keen\Facades\Keen;
 use RefactorCircus\Keystone\Mcp\Server;
 
 #[Name('Cortex')]
@@ -59,8 +61,8 @@ use RefactorCircus\Keystone\Mcp\Server;
 final class CortexServer extends Server
 {
     /**
-     * Every tool the server declares, behind ToolSearch. Keen adds Cortex's
-     * history tool to the same group through `McpHooks::tools()`.
+     * Every tool the server declares, behind ToolSearch. Cortex's history
+     * tool joins the same group in `createContext()` (see there).
      *
      * @var array<int, class-string<Tool>>
      */
@@ -130,4 +132,17 @@ final class CortexServer extends Server
      * @var array<class-string<ToolSearch>, array<int, class-string<Tool>|Tool>>
      */
     protected array $tools = [ToolSearch::class => self::TOOLS];
+
+    /**
+     * Serve the declared tools and Keen's history tool for `cortex` behind
+     * ToolSearch: the history tool only while `cortex.keen.history.mcp` is
+     * exactly true and Cortex audits, decided again for every context.
+     * Assigned from `TOOLS`, so building the context twice adds it once.
+     */
+    public function createContext(): ServerContext
+    {
+        $this->tools = [ToolSearch::class => [...self::TOOLS, ...Keen::historyTools('cortex')]];
+
+        return parent::createContext();
+    }
 }

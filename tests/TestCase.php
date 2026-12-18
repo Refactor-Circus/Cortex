@@ -7,6 +7,7 @@ namespace RefactorCircus\Cortex\Tests;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Http;
 use Laravel\Ai\AiServiceProvider;
 use Laravel\Mcp\Server\McpServiceProvider;
 use Laravel\Passport\PassportServiceProvider;
@@ -39,6 +40,10 @@ abstract class TestCase extends Orchestra
     protected function setUp(): void
     {
         parent::setUp();
+
+        // No test reaches a real LLM provider or any other host: an
+        // unfaked HTTP request throws.
+        Http::preventStrayRequests();
 
         // The host's own owner policies, which the bundled
         // RedirectDomainPolicy asks `update` of for owned domains.

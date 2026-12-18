@@ -6,6 +6,8 @@ namespace RefactorCircus\Cortex\Tests\Support;
 
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
+use RefactorCircus\Keen\KeenServiceProvider;
+use ReflectionClass;
 
 /**
  * Runs a test file under `DatabaseMigrations` on a file-based SQLite
@@ -39,12 +41,14 @@ trait FileDatabaseMigrations
     }
 
     /**
-     * The package migrations run through `migrate:fresh` (and roll back
-     * through `migrate:rollback`) instead of Testbench's loader.
+     * The package migrations, and Keen's (which Keen only publishes), run
+     * through `migrate:fresh` (and roll back through `migrate:rollback`)
+     * instead of Testbench's loader.
      */
     protected function defineDatabaseMigrations(): void
     {
         $this->app['migrator']->path(dirname(__DIR__, 2).'/database/migrations');
+        $this->app['migrator']->path(dirname((string) (new ReflectionClass(KeenServiceProvider::class))->getFileName(), 2).'/database/migrations');
     }
 
     public function runDatabaseMigrations(): void

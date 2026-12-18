@@ -22,11 +22,11 @@ it('requires Keen and Keystone and no other suite package', function (): void {
     expect($suite)->toBe(['refactor-circus/keen', 'refactor-circus/keystone']);
 });
 
-it('builds on Keystone 3, Keen 3 and laravel/ai', function (): void {
+it('builds on Keystone 4, Keen 4 and laravel/ai', function (): void {
     $require = composerManifest()['require'];
 
-    expect($require['refactor-circus/keystone'] ?? null)->toBe('^3.0')
-        ->and($require['refactor-circus/keen'] ?? null)->toBe('^3.0')
+    expect($require['refactor-circus/keystone'] ?? null)->toBe('^4.0')
+        ->and($require['refactor-circus/keen'] ?? null)->toBe('^4.0')
         ->and($require)->toHaveKey('laravel/ai');
 });
 

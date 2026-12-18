@@ -200,7 +200,7 @@ return [
     |
     | Whether the Cortex management API routes load, and the prefix and
     | middleware applied to them, which the audit history route at
-    | {prefix}/history shares.
+    | {prefix}/history shares (see Keen history below).
     |
     | enabled:    true (the default) or false, from CORTEX_ROUTES_ENABLED.
     | prefix:     The URL prefix, `cortex` by default.
@@ -424,10 +424,10 @@ return [
     | `concrete_agent.ran`) and every agent tool call to a tool registered
     | with Cortex (`agent_tool_call.recorded`: the tool, its package, the
     | argument names, the duration and whether it failed). It never records
-    | agent inputs, responses or tool argument values. Keen serves the
-    | history: `GET /cortex/history` and Keen's history tool on Cortex's MCP
-    | server. To drop only the tool-call entries, list
-    | AgentToolCallRecordedActionEvent in `keen.ignore`.
+    | agent inputs, responses or tool argument values. Cortex serves its
+    | history through Keen (see Keen history below). To drop only the
+    | tool-call entries, list AgentToolCallRecordedActionEvent in
+    | `keen.ignore`.
     |
     | enabled: true (the default) or false, from CORTEX_AUDIT_ENABLED. Off,
     |          Keen writes no entries for Cortex (changes, agent runs and
@@ -439,6 +439,36 @@ return [
 
     'audit' => [
         'enabled' => filter_var(env('CORTEX_AUDIT_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Keen history
+    |--------------------------------------------------------------------------
+    |
+    | Whether Cortex serves its audit history through Keen. Keen reads these
+    | strictly: only the boolean true serves, so each is coerced here. Keen's
+    | own `keen.history.enabled` switches every package's history off.
+    |
+    | routes: true (the default) or false, from CORTEX_KEEN_HISTORY_ROUTES:
+    |         `GET {prefix}/history` (`cortex.history.index`), behind the
+    |         routes' middleware. Read when the routes load, so re-run
+    |         `php artisan route:cache` after changing it.
+    | mcp:    true (the default) or false, from CORTEX_KEEN_HISTORY_MCP:
+    |         `list-cortex-history-tool` on Cortex's MCP server, found
+    |         through tool search, while `audit.enabled` is on. It is never
+    |         offered to agents.
+    |
+    | Both need a signed-in user and Cortex's history rule: one record's
+    | history needs `view` on it, the whole history `cortex.audit.view`.
+    |
+    */
+
+    'keen' => [
+        'history' => [
+            'routes' => filter_var(env('CORTEX_KEEN_HISTORY_ROUTES', true), FILTER_VALIDATE_BOOLEAN),
+            'mcp' => filter_var(env('CORTEX_KEEN_HISTORY_MCP', true), FILTER_VALIDATE_BOOLEAN),
+        ],
     ],
 
 ];
