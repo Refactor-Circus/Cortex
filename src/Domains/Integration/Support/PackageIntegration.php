@@ -11,7 +11,6 @@ use RefactorCircus\Cortex\Domains\ConcreteServer\Services\McpInstructionOverride
 use RefactorCircus\Cortex\Domains\ConcreteServer\Services\McpServerRegistry;
 use RefactorCircus\Cortex\Domains\Integration\Services\PackageIntegrations;
 use RefactorCircus\Cortex\Domains\Tool\Services\ToolDescriptionOverrides;
-use RefactorCircus\Keystone\Mcp\McpHooks;
 use RefactorCircus\Keystone\Packages\Package;
 use Throwable;
 
@@ -73,9 +72,10 @@ final readonly class PackageIntegration
     }
 
     /**
-     * The tools offered to agents: those the server declares in `TOOLS` and
-     * those other packages hook onto it, limited to the `cortex.tools`
-     * names. None for an inactive package or for Cortex itself.
+     * The tools offered to agents: every tool the package's server serves
+     * (see `PackageIntegrations::serverTools()`), limited to the
+     * `cortex.tools` names. None for an inactive package or for Cortex
+     * itself.
      *
      * @return list<class-string<Tool>|Tool>
      */
@@ -133,9 +133,9 @@ final readonly class PackageIntegration
     }
 
     /**
-     * Every tool on the package's server by name, the declared ones first
-     * and the first of a name winning, as the server itself serves them. A
-     * hook or tool that throws is reported and left out.
+     * Every tool on the package's server by name, in the server's order and
+     * the first of a name winning, as the server itself serves them. A tool
+     * whose name throws is reported and left out.
      *
      * @return array<string, class-string<Tool>|Tool>
      */
@@ -143,7 +143,7 @@ final readonly class PackageIntegration
     {
         $tools = [];
 
-        foreach ([...$this->package->tools(), ...$this->hookTools()] as $tool) {
+        foreach ($this->integrations->serverTools($this->package) as $tool) {
             try {
                 $name = $this->integrations->toolName($tool);
             } catch (Throwable $exception) {
@@ -156,20 +156,6 @@ final readonly class PackageIntegration
         }
 
         return $tools;
-    }
-
-    /**
-     * @return list<class-string<Tool>|Tool>
-     */
-    private function hookTools(): array
-    {
-        try {
-            return $this->container->make(McpHooks::class)->toolsFor($this->package);
-        } catch (Throwable $exception) {
-            report($exception);
-
-            return [];
-        }
     }
 
     private function config(string $key): mixed

@@ -2,6 +2,23 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Cortex/compare/v3.2.0...HEAD)
 
+To be released as v4.0.0, a major release. Cortex builds on Keystone 4 and Keen 4. It reads the tools a package's MCP server really serves, and opts its own history in to Keen 4. Read [UPGRADE.md](UPGRADE.md), "Upgrading to Keystone 4 and Keen 4", before deploying.
+
+### Breaking
+
+- Requires `refactor-circus/keystone` `^4.0` and `refactor-circus/keen` `^4.0`. `dev-main` is now aliased to `4.0.x-dev`.
+- `PackageIntegration` no longer reads tools hooked onto a package's server through `McpHooks::toolsFor()`, which Keystone 4 removed.
+- Agents see a package's Keen history tool only where the package adds `Keen::historyTools()` to its server.
+
+### Added
+
+- `cortex.keen.history.routes` and `cortex.keen.history.mcp` (`CORTEX_KEEN_HISTORY_ROUTES`, `CORTEX_KEEN_HISTORY_MCP`), strict booleans, on by default: Cortex registers `GET /cortex/history` with `Keen::historyRoutes('cortex')` and adds `list-cortex-history-tool` in `CortexServer::createContext()` with `Keen::historyTools('cortex')`.
+- `PackageIntegrations::serverTools()` (internal): a package's tools are read from the context its server builds, once per tool registry, so tools added in `createContext()` reach agents. A context that throws is reported and the declared `TOOLS` are offered.
+
+### Changed
+
+- The test suite calls `Http::preventStrayRequests()`, so no test reaches a real LLM provider.
+
 ## [v3.2.0](https://github.com/Refactor-Circus/Cortex/compare/v3.1.0...v3.2.0) - 2026-12-11
 
 Hosts and Atrium users can now define MCP servers in the database. A virtual MCP server exposes a chosen set of registered tools, virtual agents and concrete agents to MCP clients, with versioned, published instructions, and may belong to an owner like a virtual agent. Serving is off by default and needs an authenticating middleware list. Nothing changes for an install that does not turn it on, but the release adds a migration, nine MCP tools on `CortexServer` and five abilities. Read [UPGRADE.md](UPGRADE.md), "Upgrading to 3.2 from 3.1", before deploying.

@@ -25,7 +25,7 @@ Complements [[domain-modules]]: this is the list of Cortex's domains and the Cor
 ## Top level
 
 - Package-wide: `Cortex`, `CortexServiceProvider`, `Facades\Cortex`, the base `Http\Request` and `Mcp\Request`, `Mcp\CortexServer`, `Http\Resources\AgentRunResource`, and `Support\` (`PublicationCache`, `WarningLimiter`, `AiToolAsMcpTool`, `AgentAsMcpTool`, `Policies\Policy`). `AgentAsMcpTool` wraps a virtual or concrete agent as an MCP tool taking one `prompt`, capped by its `MAX_PROMPT_LENGTH`; it sits beside `AiToolAsMcpTool` because any domain may serve agents as tools.
-- `CortexServiceProvider` also keeps the `Cortex` singleton, the translations, the Cortex MCP server, Cortex's history rule (`Keen::authorizeHistory('cortex', ...)`) and the audit labels of its models (Keen's `AuditHooks::label()`). Keen serves the history route and tool; Cortex declares neither.
+- `CortexServiceProvider` also keeps the `Cortex` singleton, the translations, the Cortex MCP server, Cortex's history rule (`Keen::authorizeHistory('cortex', ...)`) and the audit labels of its models (Keen's `AuditHooks::label()`). Cortex opts in to Keen's history route (`Keen::historyRoutes('cortex')`, from the provider) and tool (`Keen::historyTools('cortex')`, in `CortexServer::createContext()`), behind `cortex.keen.history.{routes,mcp}`.
 - Cortex has no UI layer: no views, screens or UI controllers. What a UI needs is an endpoint with an MCP tool in a domain, as the three `VirtualAgent` reads above are, never a top-level UI folder.
 
 ## Stored names

@@ -94,7 +94,7 @@ return [
 
     // The sections every suite package shares, in this order:
     'routes' => [
-        'enabled' => filter_var(env('CORTEX_ROUTES_ENABLED', true), FILTER_VALIDATE_BOOLEAN), // the JSON API, and the GET {prefix}/history Keen serves
+        'enabled' => filter_var(env('CORTEX_ROUTES_ENABLED', true), FILTER_VALIDATE_BOOLEAN), // the JSON API, and the GET {prefix}/history (see keen.history)
         'prefix' => 'cortex',
         'middleware' => ['api', 'auth:api'],
     ],
@@ -127,10 +127,16 @@ return [
     'audit' => [
         'enabled' => filter_var(env('CORTEX_AUDIT_ENABLED', true), FILTER_VALIDATE_BOOLEAN), // see Auditing
     ],
+    'keen' => [
+        'history' => [
+            'routes' => filter_var(env('CORTEX_KEEN_HISTORY_ROUTES', true), FILTER_VALIDATE_BOOLEAN), // GET {prefix}/history, see History
+            'mcp' => filter_var(env('CORTEX_KEEN_HISTORY_MCP', true), FILTER_VALIDATE_BOOLEAN),       // Keen's history tool on CortexServer, see History
+        ],
+    ],
 ];
 ```
 
-The JSON API, the web MCP transport, authorization and auditing are on by default; the local MCP transport (`php artisan mcp:start cortex`) is on only while `APP_ENV` is `local`, and the virtual MCP servers' route (`cortex.mcp.virtual`) only once you turn it on. Every switch reads `"false"`, `"0"` and the like from `.env` as off, and a published config that leaves a switch out keeps its default (routes, web MCP, authorization and audit on, local MCP off). Cortex has no `cortex` section of its own: the `{key}.cortex.*` sections are other packages', which Cortex reads to [offer them to agents](#suite-packages).
+The JSON API, the web MCP transport, authorization and auditing are on by default; the local MCP transport (`php artisan mcp:start cortex`) is on only while `APP_ENV` is `local`, and the virtual MCP servers' route (`cortex.mcp.virtual`) only once you turn it on. Every switch reads `"false"`, `"0"` and the like from `.env` as off, and a published config that leaves a switch out keeps its default (routes, web MCP, authorization, audit and the Keen history flags on, local MCP off). Cortex has no `cortex` section of its own: the `{key}.cortex.*` sections are other packages', which Cortex reads to [offer them to agents](#suite-packages).
 
 `tables` names the table each Cortex record lives in. Rename them before running the migrations: the migrations, models, validation rules and queries all read them through `RefactorCircus\Cortex\Support\Tables`. A published config that lists only some tables keeps the defaults for the rest.
 
@@ -246,7 +252,7 @@ A tool's code-declared description can be overridden without a deploy: each tool
 
 ## Suite packages
 
-Cortex offers every Refactor Circus suite package's MCP server and tools to its agents, and the package calls nothing. Cortex walks Keystone's `PackageRegistry` with `PackageRegistry::each()`, so a package registered after Cortex boots is taken too, and for each package with an MCP server it registers the server in `Cortex::servers()` and the server's tools in `Cortex::tools()`. Tools another package adds to that server through Keystone's `McpHooks::tools()` (Keen's history tool, for one) are offered the same way, even when the hook is added after the registries were built. A package without an MCP server is ignored.
+Cortex offers every Refactor Circus suite package's MCP server and tools to its agents, and the package calls nothing. Cortex walks Keystone's `PackageRegistry` with `PackageRegistry::each()`, so a package registered after Cortex boots is taken too, and for each package with an MCP server it registers the server in `Cortex::servers()` and the server's tools in `Cortex::tools()`. The tools are the ones the server really serves: Cortex builds the server's MCP context (`createContext()`) and reads the tools it was built with, so a tool the package adds there beside its `TOOLS`, such as Keen's history tool from `Keen::historyTools('{key}')`, is offered too, under the package's own flags (`{key}.keen.history.mcp`, `{key}.audit.enabled`). The context is read once per tool registry and not filtered by a tool's `shouldRegister()`; each call still runs the tool's own authorization, so the history tool refuses a guest. A server whose `createContext()` throws is reported and its declared `TOOLS` are offered. A package without an MCP server is ignored.
 
 Each package's own config decides, under its `cortex` section. A package whose config has no such section is on by default, with these defaults:
 
@@ -285,7 +291,7 @@ Cortex::packages()->all();     // the active packages, in registration order
 Cortex::packages()->skipped(); // [['kind' => 'tool', 'name' => 'billing__list-invoices-tool', 'package' => 'billing'], ...]
 ```
 
-`Cortex::tools()->register()` takes a tool instance as well as a class string, as the pull does for hooked tools: `get()` returns a `Laravel\Ai\Contracts\Tool` instance as given and wraps a `Laravel\Mcp\Server\Tool` instance for agent use.
+`Cortex::tools()->register()` takes a tool instance as well as a class string, as the pull does for tools a server adds in `createContext()`: `get()` returns a `Laravel\Ai\Contracts\Tool` instance as given and wraps a `Laravel\Mcp\Server\Tool` instance for agent use.
 
 ## Concrete Agents
 
@@ -415,7 +421,7 @@ Search and runnable agents take the same owner pair or `all_owners` as the virtu
 
 ### OpenAPI
 
-`openapi.json`, at the package root, describes every `cortex.*` route: its method, its path relative to `cortex.routes.prefix` (the document's server is `/cortex`) and the request and response shapes Scramble infers. Its `info.version` is `3.2.0`. `GET /history` in it is the route Keen serves for Cortex. It is exported from the package's workbench, so it describes Cortex's routes with the default prefix, whatever your application adds.
+`openapi.json`, at the package root, describes every `cortex.*` route: its method, its path relative to `cortex.routes.prefix` (the document's server is `/cortex`) and the request and response shapes Scramble infers. Its `info.version` is `3.2.0`. `GET /history` in it is the history route Cortex serves through Keen. It is exported from the package's workbench, so it describes Cortex's routes with the default prefix, whatever your application adds.
 
 Maintainers regenerate it with `composer openapi:export` after changing a route; a test fails while the committed file is stale. `dedoc/scramble` is a dev dependency of Cortex only, so your application does not install it.
 
@@ -487,7 +493,7 @@ On Redis, a publish clears the cached key, but a read or a `flexible()` backgrou
 
 ## MCP Server
 
-The `CortexServer` exposes the virtual agent, concrete agent, tool, and server operations as MCP tools (42 tools: virtual agent CRUD + run + prompt versions + publish, concrete agent list/show/run + prompt versions + publish + tools + remove overrides, list tools, server instructions + versions + publish, server tool override set/clear, OAuth redirect domains list/add/remove, `search-agents-tool`, `list-runnable-agents-tool`, `show-settings-summary-tool`, and the nine [virtual MCP server](#virtual-mcp-servers) tools). Keen adds its history tool for Cortex beside them while Cortex audits (see [Auditing](#auditing)). The provider and tool-description endpoints are HTTP-only. Cortex registers the server on two transports:
+The `CortexServer` exposes the virtual agent, concrete agent, tool, and server operations as MCP tools (42 tools: virtual agent CRUD + run + prompt versions + publish, concrete agent list/show/run + prompt versions + publish + tools + remove overrides, list tools, server instructions + versions + publish, server tool override set/clear, OAuth redirect domains list/add/remove, `search-agents-tool`, `list-runnable-agents-tool`, `show-settings-summary-tool`, and the nine [virtual MCP server](#virtual-mcp-servers) tools). Keen's history tool for Cortex joins them while `cortex.keen.history.mcp` is on and Cortex audits (see [History](#history)). The provider and tool-description endpoints are HTTP-only. Cortex registers the server on two transports:
 
 ```php
 'mcp' => [
@@ -691,12 +697,12 @@ Long agent loops write one entry per tool call. To drop the tool-call entries on
 
 ### History
 
-Cortex's history is served by Keen, not by Cortex:
+Cortex's history is served by Keen, in the places Cortex opts in to with Keen 4:
 
-- `GET /cortex/history` (route `cortex.history.index`), under Cortex's `routes.prefix` and behind its `routes.middleware`;
-- Keen's history tool for `cortex`, which Keen adds to `CortexServer` and which tool search finds beside Cortex's own tools.
+- `GET /cortex/history` (route `cortex.history.index`), under Cortex's `routes.prefix` and behind its `routes.middleware`, registered with `Keen::historyRoutes('cortex')` while `cortex.keen.history.routes` (`CORTEX_KEEN_HISTORY_ROUTES`) is on. It is read when the routes load, so re-run `php artisan route:cache` after changing it.
+- Keen's history tool for `cortex`, which `CortexServer::createContext()` adds with `Keen::historyTools('cortex')` while `cortex.keen.history.mcp` (`CORTEX_KEEN_HISTORY_MCP`) is on, and which tool search finds beside Cortex's own tools. It is never offered to agents.
 
-Both answer Cortex's entries, newest first, with Keen's filters (see Keen's README, "Package history"). With `cortex.audit.enabled` off the route answers 404 and the tool is not offered. Cortex decides who may read it with `Keen::authorizeHistory('cortex', ...)`: guests are refused; with `cortex.authorization.enabled` off every signed-in user may read it; otherwise the whole history needs `cortex.audit.view`, and one record's history needs `view` on the record (`viewOwned` for an owned virtual agent or virtual server), or `viewAny` on its class once it is gone. The history of a virtual agent or virtual server that is gone, or whose owner is gone, needs `cortex.audit.view`; a server version's history follows its server.
+Both flags default to on and are read strictly: only `true` serves. Keen's `keen.history.enabled` switches every package's history off. Both answer Cortex's entries, newest first, with Keen's filters (see Keen's README, "Package history"). With `cortex.audit.enabled` off the route answers 404 and the tool is not offered. Cortex decides who may read it with `Keen::authorizeHistory('cortex', ...)`: guests are refused; with `cortex.authorization.enabled` off every signed-in user may read it; otherwise the whole history needs `cortex.audit.view`, and one record's history needs `view` on the record (`viewOwned` for an owned virtual agent or virtual server), or `viewAny` on its class once it is gone. The history of a virtual agent or virtual server that is gone, or whose owner is gone, needs `cortex.audit.view`; a server version's history follows its server.
 
 ## Events
 
@@ -718,6 +724,14 @@ TriageAgent::fake(['Canned triage.']);
 
 DbAgent::assertPrompted(fn ($prompt) => str_contains($prompt->prompt, 'tickets'));
 ```
+
+## Upgrading to Keystone 4 and Keen 4
+
+This release requires Keystone `^4.0` and Keen `^4.0`. In short (the full steps are in [UPGRADE.md](UPGRADE.md)):
+
+1. **Cortex's history stays on** behind `cortex.keen.history.routes` and `cortex.keen.history.mcp`, both on by default; re-run `php artisan route:cache`.
+2. **Agents get a package's history tool only where the package opts in** with `Keen::historyTools()` in its server's `createContext()`.
+3. **Tool hooks are gone:** a tool another package hooked onto a server must be declared by the package that owns it.
 
 ## Upgrading to 3.2
 

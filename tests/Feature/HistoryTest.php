@@ -9,6 +9,7 @@ use Illuminate\Support\Str;
 use Laravel\Mcp\Server\Testing\TestResponse as McpTestResponse;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\SearchTools;
+use Laravel\Mcp\Server\Tools\ToolSearch;
 use Laravel\Mcp\Server\Transport\FakeTransporter;
 use RefactorCircus\Cortex\CortexServiceProvider;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Actions\DeleteVirtualAgentAction;
@@ -34,10 +35,11 @@ use RefactorCircus\Keystone\Testing\McpTools;
 use Workbench\Database\Factories\UserFactory;
 
 /*
- * Cortex's history is Keen's (criteria 19-21): Keen serves
- * `cortex.history.index` in Cortex's route group and adds
- * `list-cortex-history-tool` to CortexServer's tool search group. Cortex
- * declares neither; it only decides who may read it.
+ * Cortex serves its history through Keen 4 (criteria 19-21): it registers
+ * `cortex.history.index` in its own route group with `Keen::historyRoutes()`
+ * and adds `list-cortex-history-tool` to CortexServer's tool search group in
+ * `createContext()` with `Keen::historyTools()`, behind
+ * `cortex.keen.history.{routes,mcp}`, and decides who may read it.
  */
 
 beforeEach(function (): void {
@@ -55,7 +57,7 @@ function recordCortexHistory(): void
 }
 
 /**
- * Keen's history tool for Cortex, as its hook builds it.
+ * Keen's history tool for Cortex, as `Keen::historyTools()` builds it.
  */
 function cortexHistoryTool(): ListHistoryTool
 {
@@ -137,7 +139,7 @@ it('decides its history through Keen', function (): void {
     expect(Keen::decidesHistory('cortex'))->toBeTrue();
 });
 
-it('has Keen serve cortex.history.index at /cortex/history behind Cortex\'s route middleware', function (): void {
+it('serves cortex.history.index at /cortex/history behind Cortex\'s route middleware', function (): void {
     $middleware = Route::getRoutes()->getByName('cortex.history.index')?->gatherMiddleware();
 
     expect(route('cortex.history.index', absolute: false))->toBe('/cortex/history')
@@ -445,4 +447,50 @@ it('offers neither the route nor the tool while cortex.audit.enabled is off', fu
 
     expect(cortexToolSearch('history'))->not->toContain('list-cortex-history-tool')
         ->and(cortexToolSearch(''))->not->toContain('list-cortex-history-tool');
+});
+
+it('serves the history route and tool by default', function (): void {
+    expect(config('cortex.keen.history'))->toBe(['routes' => true, 'mcp' => true])
+        ->and(Route::has('cortex.history.index'))->toBeTrue()
+        ->and(cortexToolSearch('history'))->toContain('list-cortex-history-tool');
+});
+
+it('offers no history tool while cortex.keen.history.mcp is anything but true', function (mixed $flag): void {
+    config()->set('cortex.keen.history.mcp', $flag);
+
+    expect(cortexToolSearch('history'))->not->toContain('list-cortex-history-tool')
+        ->and(cortexToolSearch(''))->not->toContain('list-cortex-history-tool');
+})->with([
+    'false' => [false],
+    'the string true' => ['true'],
+]);
+
+it('adds the history tool once however often the context is built', function (): void {
+    $server = new CortexServer(new FakeTransporter);
+
+    $server->createContext();
+    $server->createContext();
+
+    /** @var array<class-string<ToolSearch>, list<class-string<Tool>|Tool>> $tools */
+    $tools = (new ReflectionProperty($server, 'tools'))->getValue($server);
+    $names = array_map(fn (string|Tool $tool): string => is_string($tool) ? app($tool)->name() : $tool->name(), $tools[ToolSearch::class]);
+
+    expect(array_count_values($names)['list-cortex-history-tool'] ?? 0)->toBe(1)
+        ->and($names)->toHaveCount(count(CortexServer::TOOLS) + 1);
+});
+
+it('registers no history route while cortex.keen.history.routes is off', function (): void {
+    putenv('CORTEX_KEEN_HISTORY_ROUTES=false');
+    $_ENV['CORTEX_KEEN_HISTORY_ROUTES'] = $_SERVER['CORTEX_KEEN_HISTORY_ROUTES'] = 'false';
+
+    try {
+        $this->refreshApplication();
+    } finally {
+        putenv('CORTEX_KEEN_HISTORY_ROUTES');
+        unset($_ENV['CORTEX_KEEN_HISTORY_ROUTES'], $_SERVER['CORTEX_KEEN_HISTORY_ROUTES']);
+    }
+
+    expect(config('cortex.keen.history.routes'))->toBeFalse()
+        ->and(Route::has('cortex.history.index'))->toBeFalse()
+        ->and(Route::has('cortex.virtual-agents.index'))->toBeTrue();
 });

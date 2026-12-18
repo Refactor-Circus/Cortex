@@ -1,5 +1,26 @@
 # Upgrade Guide
 
+## Upgrading to Keystone 4 and Keen 4
+
+This Cortex release requires `refactor-circus/keystone` `^4.0` and `refactor-circus/keen` `^4.0`. Keystone 4 removes cross-package tool hooks and Keen 4 makes history opt-in per package; Cortex follows both. Nothing is deprecated first.
+
+1. **Upgrade the suite together.** Require Keystone `^4.0` and Keen `^4.0` with this release, and read their own upgrade guides: every suite package you use needs a release on them.
+2. **Cortex's history is opt-in, and on by default.** `GET /cortex/history` and `list-cortex-history-tool` keep their path, name and middleware, now behind two new flags, `cortex.keen.history.routes` (`CORTEX_KEEN_HISTORY_ROUTES`) and `cortex.keen.history.mcp` (`CORTEX_KEEN_HISTORY_MCP`), both `true` by default and read strictly. A published `config/cortex.php` without the `keen` section gets the defaults; to change them, add it:
+
+   ```php
+   'keen' => [
+       'history' => [
+           'routes' => filter_var(env('CORTEX_KEEN_HISTORY_ROUTES', true), FILTER_VALIDATE_BOOLEAN),
+           'mcp' => filter_var(env('CORTEX_KEEN_HISTORY_MCP', true), FILTER_VALIDATE_BOOLEAN),
+       ],
+   ],
+   ```
+
+   Remove `routes`, `mcp` and `except` from `keen.history` in a published `config/keen.php`: Keen 4 ignores them. Re-run `php artisan route:cache` after upgrading and after changing the routes flag.
+3. **Agents see a package's history tool only where the package opts in.** Cortex now reads a package's tools from the context its MCP server builds (`createContext()`), not from Keystone's removed `McpHooks::tools()`. A package that spreads `Keen::historyTools('{key}')` there, with `{key}.keen.history.mcp` on, still offers `{key}__list-{key}-history-tool` to agents. A package that has not adopted Keen 4 offers none, so virtual agents and concrete agent tool lists naming such a tool lose it until the package does.
+4. **Tools hooked onto a package's server are gone.** Keystone 4 removed `McpHooks::tools()` and `McpHooks::toolsFor()`, and Cortex's `PackageIntegration` no longer reads them. A tool another package hooked on must now be declared by the package that owns the server, in its `TOOLS` or its `createContext()`.
+5. **History needs a signed-in user.** Keen 4 refuses a guest every history read, and reading a record's history needs Cortex's rule (unchanged: `view` on the record, `cortex.audit.view` for the whole history) even while `cortex.authorization.enabled` is off.
+
 ## Upgrading to 3.2 from 3.1
 
 Cortex 3.2 adds virtual MCP servers: MCP servers defined in the database, owned or not, that expose a chosen set of registered tools, virtual agents and concrete agents to MCP clients. Serving them is off by default, so an install that does not turn it on behaves as in 3.1 once the migration has run.
