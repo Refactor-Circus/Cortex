@@ -34,8 +34,8 @@ it('keeps Keen out of require-dev', function (): void {
     expect(composerManifest()['require-dev'])->not->toHaveKey('refactor-circus/keen');
 });
 
-it('aliases main as the 3.0 branch', function (): void {
-    expect(composerManifest()['extra']['branch-alias']['dev-main'] ?? null)->toBe('3.0.x-dev');
+it('aliases main as the 4.0 branch', function (): void {
+    expect(composerManifest()['extra']['branch-alias']['dev-main'] ?? null)->toBe('4.0.x-dev');
 });
 
 it('names neither Atrium nor PennantPlus in any package section', function (string $package): void {

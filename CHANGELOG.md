@@ -2,11 +2,11 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Cortex/compare/v3.2.0...HEAD)
 
-Cortex builds on Keystone 4 and Keen 4. It reads the tools a package's MCP server really serves, and opts its own history in to Keen 4. Read [UPGRADE.md](UPGRADE.md), "Upgrading to Keystone 4 and Keen 4", before deploying.
+To be released as v4.0.0, a major release. Cortex builds on Keystone 4 and Keen 4. It reads the tools a package's MCP server really serves, and opts its own history in to Keen 4. Read [UPGRADE.md](UPGRADE.md), "Upgrading to Keystone 4 and Keen 4", before deploying.
 
 ### Breaking
 
-- Requires `refactor-circus/keystone` `^4.0` and `refactor-circus/keen` `^4.0`.
+- Requires `refactor-circus/keystone` `^4.0` and `refactor-circus/keen` `^4.0`. `dev-main` is now aliased to `4.0.x-dev`.
 - `PackageIntegration` no longer reads tools hooked onto a package's server through `McpHooks::toolsFor()`, which Keystone 4 removed.
 - Agents see a package's Keen history tool only where the package adds `Keen::historyTools()` to its server.
 
