@@ -904,12 +904,11 @@ it('finds the nine virtual server tools and the five new abilities', function ()
 });
 
 describe('CHANGELOG v3.2.0', function (): void {
-    it('has the release heading, first after Unreleased', function (): void {
+    it('has the release heading, after v4.0.0', function (): void {
         $changelog = packageDocument('CHANGELOG.md');
 
         expect($changelog)->toMatch('/^## \[v3\.2\.0\]\(https:\/\/github\.com\/Refactor-Circus\/Cortex\/compare\/v3\.1\.0\.\.\.v3\.2\.0\) - \d{4}-\d{2}-\d{2}$/m')
-            ->toContain('## [Unreleased](https://github.com/Refactor-Circus/Cortex/compare/v3.2.0...HEAD)')
-            ->and(strpos($changelog, '## [Unreleased]'))->toBeLessThan((int) strpos($changelog, '## [v3.2.0]'))
+            ->and(strpos($changelog, '## [v4.0.0]'))->toBeLessThan((int) strpos($changelog, '## [v3.2.0]'))
             ->and(strpos($changelog, '## [v3.2.0]'))->toBeLessThan((int) strpos($changelog, '## [v3.1.0]'));
     });
 
