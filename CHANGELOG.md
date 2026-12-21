@@ -1,8 +1,10 @@
 # Release Notes
 
-## [Unreleased](https://github.com/Refactor-Circus/Cortex/compare/v3.2.0...HEAD)
+## [Unreleased](https://github.com/Refactor-Circus/Cortex/compare/v4.0.0...HEAD)
 
-To be released as v4.0.0, a major release. Cortex builds on Keystone 4 and Keen 4. It reads the tools a package's MCP server really serves, and opts its own history in to Keen 4. Read [UPGRADE.md](UPGRADE.md), "Upgrading to Keystone 4 and Keen 4", before deploying.
+## [v4.0.0](https://github.com/Refactor-Circus/Cortex/compare/v3.2.0...v4.0.0) - 2026-12-21
+
+Released as v4.0.0, a major release. Cortex builds on Keystone 4 and Keen 4. It reads the tools a package's MCP server really serves, and opts its own history in to Keen 4. Read [UPGRADE.md](UPGRADE.md), "Upgrading to Keystone 4 and Keen 4", before deploying.
 
 ### Breaking
 
