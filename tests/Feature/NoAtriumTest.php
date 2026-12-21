@@ -41,8 +41,9 @@ function shippedFiles(): array
                 continue;
             }
 
-            // The ui workflow builds the Atrium module (atrium/ to dist/atrium).
-            if (str_ends_with($path, '/.github/workflows/ui.yml')) {
+            // The ui workflow builds the Atrium module (atrium/ to dist/atrium), and
+            // the a11y workflow checks its screens in Atrium's shell.
+            if (str_ends_with($path, '/.github/workflows/ui.yml') || str_ends_with($path, '/.github/workflows/a11y.yml')) {
                 continue;
             }
 
