@@ -54,7 +54,7 @@ final class CreateVirtualAgentTool extends Tool
 ## Registration
 
 - List every tool in `CortexServer::TOOLS`; the server offers them behind ToolSearch. A change to `TOOLS` also updates every place that states its count (README, UPGRADE, the Boost skill, `AGENTS.md`/`CLAUDE.md`), and tests read the count from `count(CortexServer::TOOLS)`, never a literal.
-- Declare no history tool: Keen adds its history tool for `cortex` to the ToolSearch group through Keystone's `McpHooks::tools()` while Cortex audits.
+- Declare no history tool in `TOOLS`: `CortexServer::createContext()` adds Keen's history tool for `cortex` to the ToolSearch group with `Keen::historyTools('cortex')`, while `cortex.keen.history.mcp` is on and Cortex audits.
 - `CortexServer::TOOLS` are never offered to agents: the `Integration` domain skips Cortex's own package.
 
 ## Schema and rules in step

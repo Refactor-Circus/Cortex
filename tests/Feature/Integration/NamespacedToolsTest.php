@@ -14,16 +14,15 @@ use RefactorCircus\Cortex\Domains\Tool\Services\ToolRegistry;
 use RefactorCircus\Cortex\Exceptions\CortexException;
 use RefactorCircus\Cortex\Facades\Cortex;
 use RefactorCircus\Cortex\Tests\Fixtures\Alpha\AlphaServiceProvider;
+use RefactorCircus\Cortex\Tests\Fixtures\Alpha\Mcp\AlphaServer;
 use RefactorCircus\Cortex\Tests\Fixtures\Alpha\Mcp\Tools\ListThingsTool as AlphaListThingsTool;
 use RefactorCircus\Cortex\Tests\Fixtures\Beta\BetaServiceProvider;
 use RefactorCircus\Cortex\Tests\Fixtures\Beta\Mcp\Tools\ListThingsTool as BetaListThingsTool;
+use RefactorCircus\Cortex\Tests\Fixtures\Chronicle\Mcp\Tools\ContextTool;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoCortexTool;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoTool;
-use RefactorCircus\Cortex\Tests\Fixtures\Hooked\HookedAcmeTool;
 use RefactorCircus\Cortex\Tests\Fixtures\PlainAgent;
 use RefactorCircus\Keen\Domains\Audit\Models\AuditEntryModel;
-use RefactorCircus\Keystone\Mcp\McpHooks;
-use RefactorCircus\Keystone\Packages\Package;
 
 /**
  * Criterion 34 (D-014): every tool Cortex pulls from a suite package is
@@ -32,12 +31,12 @@ use RefactorCircus\Keystone\Packages\Package;
  * are configured or overridden.
  */
 beforeEach(function () {
-    // Keen adds a history tool to every package's server; these tests count
-    // the fixtures' own tools.
-    config(['keen.history.mcp' => false]);
-
     $this->app->register(AlphaServiceProvider::class);
     $this->app->register(BetaServiceProvider::class);
+});
+
+afterEach(function () {
+    AlphaServer::$contextTools = [];
 });
 
 /**
@@ -52,12 +51,12 @@ function publishNamespacedDescription(string $tool, string $content): void
 }
 
 /**
- * Hook a tool of the given name onto Alpha's server, as another package
- * would, so the name can break the model tool name rules.
+ * Have Alpha's server add a tool of the given name while it builds its
+ * context, so the name can break the model tool name rules.
  */
-function hookAlphaTool(string $name): void
+function addAlphaContextTool(string $name): void
 {
-    app(McpHooks::class)->tools(fn (Package $package): array => $package->key === 'alpha' ? [new HookedAcmeTool($name)] : []);
+    AlphaServer::$contextTools = [new ContextTool($name)];
 }
 
 /**
@@ -116,14 +115,14 @@ it('names every namespaced tool within the model tool name rules', function () {
 describe('a namespaced name outside the model tool name rules (D-015)', function () {
     it('registers a name of exactly 64 characters', function () {
         $tool = str_repeat('t', 64 - strlen('alpha__'));
-        hookAlphaTool($tool);
+        addAlphaContextTool($tool);
 
         expect(app(ToolRegistry::class)->has('alpha__'.$tool))->toBeTrue();
     });
 
     it('throws a CortexException naming the package, the tool and the rule for a name over 64 characters', function () {
         $tool = str_repeat('t', 65 - strlen('alpha__'));
-        hookAlphaTool($tool);
+        addAlphaContextTool($tool);
 
         $exception = pullFailure();
 
@@ -137,7 +136,7 @@ describe('a namespaced name outside the model tool name rules (D-015)', function
     });
 
     it('throws for a name with characters other than letters, digits, _ and -', function (string $tool) {
-        hookAlphaTool($tool);
+        addAlphaContextTool($tool);
 
         $exception = pullFailure();
 
@@ -153,7 +152,7 @@ describe('a namespaced name outside the model tool name rules (D-015)', function
     ]);
 
     it('keeps throwing on every read, never registering or skipping the tool', function () {
-        hookAlphaTool('list.things');
+        addAlphaContextTool('list.things');
 
         expect(pullFailure())->toBeInstanceOf(InvalidPackageToolNameException::class)
             ->and(pullFailure())->toBeInstanceOf(InvalidPackageToolNameException::class)
@@ -161,7 +160,7 @@ describe('a namespaced name outside the model tool name rules (D-015)', function
     });
 
     it('does not throw for a tool the package leaves out', function () {
-        hookAlphaTool('list.things');
+        addAlphaContextTool('list.things');
         config(['alpha.cortex.tools' => ['list-things-tool']]);
         app()->forgetInstance(ToolRegistry::class);
 
@@ -170,7 +169,7 @@ describe('a namespaced name outside the model tool name rules (D-015)', function
     });
 
     it('does not throw for a disabled package', function () {
-        hookAlphaTool('list.things');
+        addAlphaContextTool('list.things');
         config(['alpha.cortex.enabled' => false]);
         app()->forgetInstance(ToolRegistry::class);
 

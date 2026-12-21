@@ -369,7 +369,24 @@ describe('Cortex v3 README', function (): void {
         'the public API' => ['Cortex::packages()'],
         'one package' => ['Cortex::packages()->for('],
         'the skipped registrations' => ['skipped()'],
-        'hooked tools' => ['McpHooks::tools()'],
+        'tools the context builds' => ['createContext()'],
+        'keen history tools' => ["Keen::historyTools('{key}')"],
+        'context fallback' => ['declared `TOOLS` are offered'],
+    ]);
+
+    it('no longer names Keystone\'s removed tool hooks', function (string $document): void {
+        expect(packageDocument($document))->not->toContain('McpHooks::tools()')
+            ->not->toContain('McpHooks::toolsFor()');
+    })->with(['README.md', 'AGENTS.md', 'resources/boost/skills/cortex-development/SKILL.md', 'docs/agent/standards/cortex/mcp-tools.md']);
+
+    it('documents the Keen history flags Cortex opts in with', function (string $phrase): void {
+        expect(markdownSection(packageDocument('README.md'), 'History'))->toContain($phrase);
+    })->with([
+        'routes flag' => ['`cortex.keen.history.routes`'],
+        'mcp flag' => ['`cortex.keen.history.mcp`'],
+        'route registration' => ["Keen::historyRoutes('cortex')"],
+        'tool registration' => ["Keen::historyTools('cortex')"],
+        'strict' => ['only `true` serves'],
     ]);
 
     it('says Cortex requires Keen', function (): void {

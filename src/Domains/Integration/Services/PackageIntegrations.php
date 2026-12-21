@@ -7,12 +7,16 @@ namespace RefactorCircus\Cortex\Domains\Integration\Services;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Facades\Log;
 use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\ToolSearch;
+use Laravel\Mcp\Server\Transport\FakeTransporter;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Services\McpServerRegistry;
+use RefactorCircus\Cortex\Domains\ConcreteServer\Services\ServerContextRebuilder;
 use RefactorCircus\Cortex\Domains\Integration\Exceptions\InvalidPackageToolNameException;
 use RefactorCircus\Cortex\Domains\Integration\Exceptions\PackageNotFoundException;
 use RefactorCircus\Cortex\Domains\Integration\Support\PackageIntegration;
 use RefactorCircus\Cortex\Domains\Tool\Services\ToolRegistry;
 use RefactorCircus\Keystone\Packages\Package;
+use Throwable;
 
 /**
  * Every suite package Cortex pulls from Keystone's package registry, in
@@ -28,9 +32,10 @@ use RefactorCircus\Keystone\Packages\Package;
  * Both registries pull from here when they are read, after their config
  * entries, so a name taken through `cortex.mcp.servers`, `cortex.tools` or a
  * runtime `register()` keeps its registration: the package's is skipped,
- * listed by `skipped()` and logged once. A server and the declared tools are
- * read once per registry instance; tools hooked on through `McpHooks::tools()`
- * are looked for on every read, so a hook registered late still counts.
+ * listed by `skipped()` and logged once. A package's tools are the ones its
+ * server really serves, read from the context it builds (`serverTools()`),
+ * so tools a package adds in `createContext()`, such as Keen's history tool,
+ * count. A server and its tools are read once per registry instance.
  */
 final class PackageIntegrations
 {
@@ -98,6 +103,13 @@ final class PackageIntegrations
     private array $registeredTools = [];
 
     private ?ToolRegistry $tools = null;
+
+    /**
+     * Each package's server tools, read once per tool registry.
+     *
+     * @var array<string, list<class-string<Tool>|Tool>>
+     */
+    private array $serverTools = [];
 
     public function __construct(private readonly Container $container) {}
 
@@ -211,8 +223,8 @@ final class PackageIntegrations
     /**
      * Register each active package's tools as `{key}__{tool}` under the
      * package's tags, unless the name is taken. Called by the registry on
-     * every read, so hooked tools added since are registered too; each tool
-     * of a package is offered once per registry.
+     * every read, so a package added since is registered too; each tool of
+     * a package is offered once per registry.
      *
      * @throws InvalidPackageToolNameException when a `{key}__{tool}` breaks
      *                                         the model tool name rules
@@ -225,6 +237,7 @@ final class PackageIntegrations
             $this->tools = $tools;
             $this->toolsPulled = [];
             $this->registeredTools = [];
+            $this->serverTools = [];
             $this->forgetSkipped('tool');
         }
 
@@ -325,6 +338,60 @@ final class PackageIntegrations
         }
 
         return $tools->has($tool) && ! isset($this->registeredTools[$tool]);
+    }
+
+    /**
+     * Every tool the package's server serves, as its `createContext()`
+     * builds them: the server is made with a FakeTransporter (no I/O, no
+     * `boot()`), and the tools the context was built with are read in order,
+     * the `ToolSearch` group flattened, class strings and instances kept as
+     * given. So a tool the package adds while building its context (Keen's
+     * `historyTools()`, behind its own flags) is seen, with those flags read
+     * as the server reads them.
+     *
+     * Read once per tool registry (registrations are process-wide), and not
+     * filtered by `shouldRegister()`, which can depend on the request: each
+     * call still runs the tool's own authorization. A context that throws is
+     * reported, and the declared `TOOLS` are used instead.
+     *
+     * @return list<class-string<Tool>|Tool>
+     *
+     * @internal
+     */
+    public function serverTools(Package $package): array
+    {
+        return $this->serverTools[$package->key] ??= $this->readServerTools($package);
+    }
+
+    /**
+     * @return list<class-string<Tool>|Tool>
+     */
+    private function readServerTools(Package $package): array
+    {
+        if ($package->server === null) {
+            return [];
+        }
+
+        try {
+            $context = $this->container->make($package->server, ['transport' => new FakeTransporter])->createContext();
+            $declared = $this->container->make(ServerContextRebuilder::class)->tools($context);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return $package->tools();
+        }
+
+        $tools = [];
+
+        foreach ($declared as $key => $entry) {
+            foreach ($key === ToolSearch::class && is_array($entry) ? $entry : [$entry] as $tool) {
+                if ($tool instanceof Tool || (is_string($tool) && is_a($tool, Tool::class, true))) {
+                    $tools[] = $tool;
+                }
+            }
+        }
+
+        return $tools;
     }
 
     /**

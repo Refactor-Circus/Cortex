@@ -9,9 +9,9 @@ use RefactorCircus\Cortex\Domains\Tool\Actions\ListToolsAction;
 use RefactorCircus\Cortex\Domains\Tool\Exceptions\InvalidToolClassException;
 use RefactorCircus\Cortex\Domains\Tool\Exceptions\ToolNotFoundException;
 use RefactorCircus\Cortex\Domains\Tool\Services\ToolRegistry;
+use RefactorCircus\Cortex\Tests\Fixtures\Chronicle\Mcp\Tools\ContextTool;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoMcpTool;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoTool;
-use RefactorCircus\Cortex\Tests\Fixtures\Hooked\HookedAcmeTool;
 
 it('registers and resolves tools at runtime', function () {
     $registry = app(ToolRegistry::class);
@@ -99,25 +99,25 @@ it('registers a Laravel\Ai tool instance and returns it as given', function () {
 
 it('registers a Laravel MCP tool instance and wraps that instance for agents', function () {
     $registry = app(ToolRegistry::class);
-    $tool = new HookedAcmeTool('hooked-instance-tool');
+    $tool = new ContextTool('context-instance-tool');
 
-    $registry->register('hooked', $tool);
+    $registry->register('context', $tool);
 
-    $resolved = $registry->get('hooked');
+    $resolved = $registry->get('context');
 
     expect($resolved)->toBeInstanceOf(McpServerTool::class)
-        ->and($resolved->name())->toBe('hooked-instance-tool')
-        ->and((string) $resolved->handle(new Request([])))->toBe('hooked: hooked-instance-tool')
-        ->and($registry->summaries()[0]['class'])->toBe(HookedAcmeTool::class)
-        ->and($registry->all()[0]['class'])->toBe(HookedAcmeTool::class);
+        ->and($resolved->name())->toBe('context-instance-tool')
+        ->and((string) $resolved->handle(new Request([])))->toBe('context: context-instance-tool')
+        ->and($registry->summaries()[0]['class'])->toBe(ContextTool::class)
+        ->and($registry->all()[0]['class'])->toBe(ContextTool::class);
 });
 
 it('derives namespace tags from an instance\'s class', function () {
     config(['cortex.tool_tags.namespaces' => ['RefactorCircus\Cortex\Tests\Fixtures\{tag}\\']]);
 
-    app(ToolRegistry::class)->register('hooked', new HookedAcmeTool);
+    app(ToolRegistry::class)->register('context', new ContextTool);
 
-    expect(app(ToolRegistry::class)->tagsFor('hooked'))->toBe(['hooked']);
+    expect(app(ToolRegistry::class)->tagsFor('context'))->toBe(['chronicle']);
 });
 
 it('exposes the registry through the manager and facade', function () {

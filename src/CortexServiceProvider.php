@@ -40,8 +40,9 @@ class CortexServiceProvider extends PackageServiceProvider
      * Describe Cortex to the shared runtime.
      *
      * Cortex registers its own server with its own registry; its management
-     * tools are not offered to agents. Its history is Keen's to serve, under
-     * the rule `registerHistoryRule()` hands to `Keen::authorizeHistory()`.
+     * tools are not offered to agents. It opts in to Keen's history route
+     * (`loadHistoryRoute()`) and tool (`CortexServer::createContext()`),
+     * under the rule `registerHistoryRule()` hands to `Keen::authorizeHistory()`.
      */
     protected function definition(): Package
     {
@@ -51,7 +52,7 @@ class CortexServiceProvider extends PackageServiceProvider
     }
 
     /**
-     * Who may read Cortex's history, which Keen serves: one record's history
+     * Who may read Cortex's history, served through Keen: one record's history
      * needs `view` on it (`viewAny` on its class once it is gone), the whole
      * history the `cortex.audit.view` ability. Guests are refused. With
      * `cortex.authorization.enabled` off every signed-in user may read it.
@@ -108,6 +109,19 @@ class CortexServiceProvider extends PackageServiceProvider
         }
 
         return app(Permissions::class)->allows($user, 'cortex.audit.view');
+    }
+
+    /**
+     * Cortex's history route, `GET {prefix}/history` named
+     * `cortex.history.index`, in Cortex's API group (its prefix and
+     * middleware), while `cortex.keen.history.routes` is exactly true.
+     * `CortexServer::createContext()` offers the history tool.
+     */
+    private function loadHistoryRoute(): void
+    {
+        $this->loadApiRoutesFrom(static function (): void {
+            Keen::historyRoutes('cortex');
+        });
     }
 
     /**
@@ -261,8 +275,9 @@ class CortexServiceProvider extends PackageServiceProvider
 
         $this->registerMcpServer();
 
-        // Keen serves Cortex's history route and tool; Cortex decides who reads it.
+        // Cortex serves its history through Keen and decides who reads it.
         $this->registerHistoryRule();
+        $this->loadHistoryRoute();
 
         $this->registerAuditLabels();
 

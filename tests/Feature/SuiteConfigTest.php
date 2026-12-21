@@ -54,12 +54,12 @@ it('follows the suite config pattern', function (): void {
     ConfigShape::assertFollowsSuitePattern('cortex', dirname(__DIR__, 2).'/config/cortex.php');
 });
 
-it('keeps the 2.x keys in v3, adding only the v3.2 virtual server keys', function (): void {
+it('keeps the 2.x keys, adding only the v3.2 virtual server keys and the Keen history flags', function (): void {
     $config = cortexConfigUnder('production');
 
     expect(array_keys($config))->toBe([
         'tables', 'redirect_domains', 'cache', 'providers', 'tools', 'tool_tags', 'agents',
-        'routes', 'mcp', 'authorization', 'policies', 'audit',
+        'routes', 'mcp', 'authorization', 'policies', 'audit', 'keen',
     ])
         ->and(array_keys($config['tables']))->toBe([
             'virtual_agents', 'virtual_agent_versions', 'virtual_agent_sub_agents',
@@ -82,8 +82,35 @@ it('keeps the 2.x keys in v3, adding only the v3.2 virtual server keys', functio
         ->and($config['mcp']['virtual'])->toBe(['enabled' => false, 'route' => 'mcp/virtual', 'middleware' => []])
         ->and(array_keys($config['authorization']))->toBe(['enabled'])
         ->and($config['policies'])->toHaveCount(11)
-        ->and($config['audit'])->toBe(['enabled' => true]);
+        ->and($config['audit'])->toBe(['enabled' => true])
+        ->and($config['keen'])->toBe(['history' => ['routes' => true, 'mcp' => true]]);
 });
+
+it('reads the Keen history flags from the environment as booleans', function (string $value, bool $expected): void {
+    $names = ['CORTEX_KEEN_HISTORY_ROUTES', 'CORTEX_KEEN_HISTORY_MCP'];
+
+    foreach ($names as $name) {
+        putenv("{$name}={$value}");
+        $_ENV[$name] = $_SERVER[$name] = $value;
+    }
+
+    try {
+        /** @var array{keen: array{history: array{routes: mixed, mcp: mixed}}} $config */
+        $config = require dirname(__DIR__, 2).'/config/cortex.php';
+    } finally {
+        foreach ($names as $name) {
+            putenv($name);
+            unset($_ENV[$name], $_SERVER[$name]);
+        }
+    }
+
+    expect($config['keen']['history'])->toBe(['routes' => $expected, 'mcp' => $expected]);
+})->with([
+    'false' => ['false', false],
+    '0' => ['0', false],
+    'true' => ['true', true],
+    '1' => ['1', true],
+]);
 
 it('loads the JSON API routes and the web MCP transport by default', function (): void {
     expect(config('cortex.routes.enabled'))->toBeTrue()

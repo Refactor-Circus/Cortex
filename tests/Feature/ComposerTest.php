@@ -22,11 +22,11 @@ it('requires Keen and Keystone and no other suite package', function (): void {
     expect($suite)->toBe(['refactor-circus/keen', 'refactor-circus/keystone']);
 });
 
-it('builds on Keystone 3, Keen 3 and laravel/ai', function (): void {
+it('builds on Keystone 4, Keen 4 and laravel/ai', function (): void {
     $require = composerManifest()['require'];
 
-    expect($require['refactor-circus/keystone'] ?? null)->toBe('^3.0')
-        ->and($require['refactor-circus/keen'] ?? null)->toBe('^3.0')
+    expect($require['refactor-circus/keystone'] ?? null)->toBe('^4.0')
+        ->and($require['refactor-circus/keen'] ?? null)->toBe('^4.0')
         ->and($require)->toHaveKey('laravel/ai');
 });
 
@@ -34,8 +34,8 @@ it('keeps Keen out of require-dev', function (): void {
     expect(composerManifest()['require-dev'])->not->toHaveKey('refactor-circus/keen');
 });
 
-it('aliases main as the 3.0 branch', function (): void {
-    expect(composerManifest()['extra']['branch-alias']['dev-main'] ?? null)->toBe('3.0.x-dev');
+it('aliases main as the 4.0 branch', function (): void {
+    expect(composerManifest()['extra']['branch-alias']['dev-main'] ?? null)->toBe('4.0.x-dev');
 });
 
 it('names neither Atrium nor PennantPlus in any package section', function (string $package): void {
