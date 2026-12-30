@@ -2,10 +2,6 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Cortex/compare/v4.0.0...HEAD)
 
-### Changed
-
-- Development no longer uses Ringside, Ring Master or the shared `refactor-circus/standards` package: they are gone from `require-dev`, the Composer repositories and plugins, CI, `.gitignore` and the agent hooks, along with `ring-master.yml`. `AGENTS.md` keeps the workflow rules and points only at this package's own standards in `docs/agent/`.
-
 ## [v4.0.0](https://github.com/Refactor-Circus/Cortex/compare/v3.2.0...v4.0.0) - 2026-12-21
 
 Released as v4.0.0, a major release. Cortex builds on Keystone 4 and Keen 4. It reads the tools a package's MCP server really serves, and opts its own history in to Keen 4. Read [UPGRADE.md](UPGRADE.md), "Upgrading to Keystone 4 and Keen 4", before deploying.
@@ -115,7 +111,7 @@ Released as v3.0.0, a major release on Keystone 3.0 and Keen 3.0. Cortex now off
 
 - **Run Keen's migrations before the first agent run.** Cortex writes audit entries by default now. A write Keen cannot make (missing tables, database down) is reported through `report()` and the run or tool call completes without its entry.
 - **Requires `refactor-circus/keystone` `^3.0` and `refactor-circus/keen` `^3.0`.** Keen moved from `require-dev` to `require`; it is always installed, and nothing in Cortex checks for it any more. The branch alias is `3.0.x-dev`.
-- **Suite packages are offered to agents by default.** Cortex registers the MCP server and tools of every package in Keystone's `PackageRegistry`, including packages that never called `registerCortex()` (Troupe, for one). A package's own `{key}.cortex.enabled` set to false (`{KEY}_CORTEX_ENABLED=false`) keeps it out; `{key}.cortex.server`, `.tags` and `.tools` keep their meaning. Names you registered through `cortex.mcp.servers`, `cortex.tools` or `register()` keep their registration; a package's clashing one is skipped and logged.
+- **Suite packages are offered to agents by default.** Cortex registers the MCP server and tools of every package in Keystone's `PackageRegistry`, including packages that never called `registerCortex()`. A package's own `{key}.cortex.enabled` set to false (`{KEY}_CORTEX_ENABLED=false`) keeps it out; `{key}.cortex.server`, `.tags` and `.tools` keep their meaning. Names you registered through `cortex.mcp.servers`, `cortex.tools` or `register()` keep their registration; a package's clashing one is skipped and logged.
 - **Package tools reach agents as `{key}__{tool}`** (D-014): billing's `list-invoices-tool` is registered in `ToolRegistry` as `billing__list-invoices-tool`, so two packages offering a tool of the same name are both registered and neither is skipped. Rename the package tools stored in virtual agents', concrete agents' and concrete servers' tool lists. Tools registered directly (`cortex.tools`, `register()`) and Cortex's own keep their names; the packages' own MCP servers keep the bare names, and so do `{key}.cortex.tools`, published description overrides and `Cortex::packages()`. A `{key}__{tool}` over 64 characters or with characters other than letters, digits, `_` and `-` throws an `InvalidPackageToolNameException` (a `CortexException` naming the package, the tool and the rule) when Cortex pulls the tool (D-015); nothing is renamed or skipped for you.
 - **`Mcp\Tools\ListCortexHistoryTool` is removed** and `CortexServer` serves 33 tools. Keen's history tool for `cortex`, which Keen adds to `CortexServer`, replaces it.
 - **History is served by Keen.** `GET /cortex/history` keeps its path, name (`cortex.history.index`) and Cortex's middleware, and Cortex's history rule is unchanged (now registered with `Keen::authorizeHistory('cortex', ...)`). Its 404 while no audit log is available now reads Keen's message.
