@@ -1,6 +1,15 @@
 # Release Notes
 
-## [Unreleased](https://github.com/Refactor-Circus/Cortex/compare/v4.0.0...HEAD)
+## [Unreleased](https://github.com/Refactor-Circus/Cortex/compare/v4.0.1...HEAD)
+
+## [v4.0.1](https://github.com/Refactor-Circus/Cortex/compare/v4.0.0...v4.0.1) - 2026-12-30
+
+Released as v4.0.1, a patch release with no change for consumers.
+
+### Changed
+
+- Development tooling: the agent workflow plugin and its shared standards package are no longer dev dependencies (`require-dev`, the Composer repositories and plugins, CI, `.gitignore` and the agent hooks), and `AGENTS.md` points only at the package's own standards in `docs/agent/`.
+- The old agent spec records under `docs/agent/specs/` are removed; git history keeps them.
 
 ## [v4.0.0](https://github.com/Refactor-Circus/Cortex/compare/v3.2.0...v4.0.0) - 2026-12-21
 
@@ -213,18 +222,24 @@ Cortex's PHP is now a JSON API and an MCP server only. Its Blade-rendered Atrium
   - A domain whose owner row no longer exists cannot be deleted through the bundled policy.
   - An owner model with no policy and no `update` ability denies it. Apps that used owned domains without an owner policy must add one, or point `RedirectDomainModel` at their own class in `cortex.policies`; an app that already does is unaffected.
   - Domains without an owner are unchanged, and `viewAny` still allows everyone.
+  
 - **History UI removed.** Cortex's pages no longer render Atrium's audit-trail component, and the **Audit log** link in Cortex's sidebar group is gone. History is now provided by refactor-circus/keen, which adds it to Cortex's declared Atrium screens (`cortex.*` keys). `GET /cortex/history` and `list-cortex-history-tool` are unchanged.
 - **Roster's MCP tab is now Cortex's.** The tab on Roster's organization page changes from `?tab=mcp` to `?tab=cortex.mcp`. Old `?tab=mcp` links open the page's default tab. Roster's own redirect-domain route names are gone; the forms post to Cortex's `atrium.cortex.redirect-domains.*` routes.
 
 ### Breaking
 
 - **The `McpServer` domain is now `ConcreteServer`.** Every class moved from `RefactorCircus\Cortex\Domains\McpServer\...` to `RefactorCircus\Cortex\Domains\ConcreteServer\...` with its name unchanged, and `McpServerServiceProvider` is now `ConcreteServerServiceProvider`. Table names, route URIs and names, MCP tool names, config keys and registered server names are unchanged. Polymorphic columns and audit entries keep storing the old model class names, which a morph map resolves to the new models; a host that calls `Relation::enforceMorphMap()` or `Relation::morphMap([...], false)` must keep the two `Domains\McpServer\Models\...` keys, and must not map the two models under another alias. Cortex logs a warning after boot when either key is lost or re-mapped.
+  
 - **Events, actions, Data objects, requests and exceptions moved without aliases.** Only the classes listed under Deprecated keep their old names. A listener registered by an old event class name (`Event::listen`, a subscriber, a `$listen` map) stops hearing the event without an error, a `catch` of an old exception stops matching, a type-hint or binding of an old action breaks, and queued jobs or listeners serialized with an old class name fail to unserialize. Re-register listeners by the new class names and drain queues before upgrading. Asking for one of these old names logs a warning naming its new class, then fails as class not found.
+  
 - **`DELETE /cortex/servers/{server}/instructions` and `delete-server-instructions-tool` keep a tool override.** They delete the instruction versions and the published pointer, and remove the override row only when it holds no tool override. When there is none the answer is as before: 204 and a text answer over MCP. When the server has a tool override the row stays and the tools are still served, and the route now answers **200 with the server's instructions resource** (`tools_overridden: true`), the MCP tool that resource as structured content. Clear the tools with the new `DELETE /cortex/servers/{server}/tools`. The versions are deleted one model at a time, so each fires its own `McpInstructionVersionDeleting/DeletedEvent` (at least once: they fire inside the transaction, so a rolled-back delete has already fired them) and a long history means as many deletes in one transaction. With refactor-circus/keen installed the delete writes one `mcp_instruction.deleted` audit entry; the per-version deletes show only as model events.
-
+  
 - Moved to the Refactor Circus organisation: the package is now `refactor-circus/cortex` with the PHP namespace `RefactorCircus\Cortex` (it was `jayi/cortex` and `JayI\Cortex`). Update `composer.json` requirements and `use` statements. Old class names are not kept as aliases, so stored values written under them - polymorphic `*_type` columns, audit subjects, Pennant feature names - need updating to the new names.
+  
 - **Actions take their input as Data objects instead of arrays.** Every Action that took an input array, a toolset list, a run input, a tag or a page now takes a typed, immutable `{Action}Data` from its domain's `Data` namespace, built on refactor-circus/keystone's `Data`: `CreateVirtualAgentData`, `UpdateVirtualAgentData`, `CreateVirtualAgentVersionData`, `ListVirtualAgentsData`, `ListVirtualAgentVersionsData`, `RunVirtualAgentData`, `CreateConcreteAgentVersionData`, `UpdateConcreteAgentToolsData`, `RunConcreteAgentData`, `CreateToolDescriptionVersionData`, `ListToolsData`, `CreateMcpInstructionVersionData` and `CreateRedirectDomainData`. Build one from untrusted input with `XData::from($input)`, which validates it (throwing `ValidationException`) and casts each snake_case key to its typed field; from input already validated against `XData::rules()` with `XData::fromValidated($validated)`; from your own values with `new XData(...)`, e.g. `app(CreateRedirectDomainAction::class)->execute(new CreateRedirectDomainData('claude.ai'), $owner)`. `Action::rules()` moved to `XData::rules()` (`UpdateConcreteAgentToolsData::rules($agent)` keeps its agent argument), and Actions without input lost their empty `rules()`. `UpdateVirtualAgentData` leaves fields out as `Keystone\Data\Missing`, so a field set to null stays apart from one not sent. Action events that carried the input (`VirtualAgentCreatingActionEvent::$data`, `ConcreteAgentToolsUpdatingActionEvent::$tools`, `VirtualAgentsListingActionEvent::$page`, `ToolsListingActionEvent::$tag`, the running and ran events' `$input`, ...) carry the Data object as `$data` or `$filters`.
+  
 - **Structured MCP answers carry the resource under `data`.** Tools that answer with one record (show, create, update, publish, run) now answer `{"data": {...}}`, as the JSON API does, instead of the bare record; lists keep their `data` envelope, and the paginated virtual agent and version lists add a `meta` with the page.
+  
 
 ### Deprecated
 
@@ -253,14 +268,17 @@ Cortex's PHP is now a JSON API and an MCP server only. Its Blade-rendered Atrium
 ### Breaking
 
 - Cortex stands on [refactor-circus/keystone](https://github.com/Refactor-Circus/Keystone), the shared runtime of the Refactor Circus suite, which it now requires. The package-local copies are gone; update imports:
+  
   - `RefactorCircus\Cortex\Contracts\{ActionStartingEvent,ActionFinishedEvent,ModelLifecycleEvent}` → `RefactorCircus\Keystone\Contracts\...`, so one listener hears every package of the suite
   - `RefactorCircus\Cortex\Support\Models\Concerns\DispatchesModelEvents` → `RefactorCircus\Keystone\Models\Concerns\DispatchesModelEvents`
   - `RefactorCircus\Cortex\Support\ServiceProvider` → `RefactorCircus\Keystone\Support\ServiceProvider`; `CortexServiceProvider` extends `RefactorCircus\Keystone\Support\PackageServiceProvider` and registers Cortex with the `PackageRegistry` as `cortex`
   - `RefactorCircus\Cortex\Http\Request`, `RefactorCircus\Cortex\Mcp\Request` and `RefactorCircus\Cortex\Support\Policies\Policy` stay, extending Keystone's bases. They keep asking the Gate as the signed-in user or as a guest, so authorization is unchanged. MCP calls are now marked with the `mcp` surface.
   - `CortexServer` extends `RefactorCircus\Keystone\Mcp\Server`, lists its tools in a public `TOOLS` constant, and Cortex's own MCP tools extend `RefactorCircus\Keystone\Mcp\Tool`. Both still serve published instruction and description overrides. `Domains\McpServer\Support\Server`, `Domains\Tool\Support\Tool` and their `HasVersionedInstructions` / `HasVersionedDescription` traits remain the bases for an application's own servers and tools.
+  
 - The JSON API loads only while the new `cortex.routes.enabled` key is true. It defaults to true, also for a published config file that predates the key.
-
+  
 - The package is reorganised into domain modules (`src/Domains/VirtualAgent`, `ConcreteAgent`, `Tool`, `McpServer`), mirroring the mono application's layout. Classes move namespaces and the models gain a `Model` suffix; there are no aliases for the old class names, so update imports and `cortex.policies` keys. Config keys, route names and paths, MCP tool names, publish tags, views, translations, tables and model event class names are unchanged. Each model keeps its old class name as its morph alias, so values stored under it still resolve, and `CortexSupportFeature` keeps its Pennant stored name (`RefactorCircus\Cortex\Features\CortexSupportFeature`). The JSON API routes now load from each domain (`routes/cortex.php` is gone). Old → new:
+  
   - `RefactorCircus\Cortex\Actions\Concerns\ResolvesVirtualAgentReferences` → `RefactorCircus\Cortex\Domains\VirtualAgent\Concerns\ResolvesVirtualAgentReferences`
   - `RefactorCircus\Cortex\Actions\CreateConcreteAgentVersionAction` → `RefactorCircus\Cortex\Domains\ConcreteAgent\Actions\CreateConcreteAgentVersionAction`
   - `RefactorCircus\Cortex\Actions\CreateMcpInstructionVersionAction` → `RefactorCircus\Cortex\Domains\McpServer\Actions\CreateMcpInstructionVersionAction`
@@ -456,46 +474,75 @@ Cortex's PHP is now a JSON API and an MCP server only. Its Blade-rendered Atrium
   - `RefactorCircus\Cortex\Tools\ToolName` → `RefactorCircus\Cortex\Domains\Tool\Support\ToolName`
   - `RefactorCircus\Cortex\Tools\ToolRegistry` → `RefactorCircus\Cortex\Domains\Tool\Services\ToolRegistry`
   - Events: `RefactorCircus\Cortex\Events\Action\{Name}` and `RefactorCircus\Cortex\Events\Model\{Name}` → `RefactorCircus\Cortex\Domains\{Domain}\Events\{Name}`, names unchanged (the domain is the entity's: `VirtualAgent*` and `Providers*` → `VirtualAgent`, `ConcreteAgent*` → `ConcreteAgent`, `ToolDescription*` and `Tools*` → `Tool`, `McpInstruction*` and `McpServers*` → `McpServer`).
+  
 - Requires the domain-module releases of `refactor-circus/atrium` and `refactor-circus/pennantplus` (`RefactorCircus\Atrium\Domains\...`, `RefactorCircus\PennantPlus\Domains\...`).
+  
 
 ### Added
 
 - Audit history: `GET /cortex/history` (route `cortex.history.index`, inside the JSON API group) and the `list-cortex-history-tool` MCP tool list Cortex's audit entries, newest first, through refactor-circus/keystone. Both answer "not installed" (404 over HTTP) until an audit log such as refactor-circus/keen is installed.
+  
 - Virtual agents: DB-backed agents (`cortex_virtual_agents`) that own their prompt, versioned in place with immutable versions and a published-version pointer (`cortex_virtual_agent_versions`), plus registered tools, provider/model settings, virtual sub-agents (`cortex_virtual_agent_sub_agents`, with cycle protection) and concrete sub-agents. Updating the instructions saves a new published version. All Cortex tables use ULID primary keys.
+  
 - Concrete agents: `AgentRegistry` registers class-based `Laravel\Ai\Contracts\Agent` implementations by name via config (`cortex.agents`) or `Cortex::agents()->register()`. Registered agents are listed, runnable and attachable as sub-agents of virtual agents.
+  
 - `RefactorCircus\Cortex\Agents\Agent` base class and `HasCortexOverrides` trait: agents declare `defaultInstructions()` and `defaultTools()`, and run with the published Cortex overrides (`cortex_concrete_agent_overrides`, `cortex_concrete_agent_override_versions`) when they exist — a versioned prompt override and a toolset override picked from the class's own tools and registered Cortex tools. `#[LockedTools]` opts an agent out of toolset overrides.
+  
 - `DbAgent` implements `CanActAsTool`, so a virtual sub-agent is offered to its parent under its slug and description instead of `DbAgent`.
+  
 - `ToolRegistry` for registering `Laravel\Ai\Contracts\Tool` classes by name via config (`cortex.tools`) or `Cortex::tools()->register()`.
+  
 - Tool tags: tools are tagged at registration (`Cortex::tools()->register($name, $class, $tags)` or a `['class' => ..., 'tags' => [...]]` config entry) and from namespace patterns (`cortex.tool_tags.namespaces`). The dashboard tool list filters by tag, the virtual and concrete agent tool pickers filter by tag, name and selection, and `GET /cortex/tools` and `list-tools-tool` take a `tag` filter and return each tool's `tags`.
+  
 - Agent execution on the Laravel AI SDK: `Cortex::runVirtualAgent()`, `Cortex::runConcreteAgent()`, `Cortex::virtualAgent()`, `Cortex::concreteAgent()`, `POST /cortex/virtual-agents/{slug}/run`, `POST /cortex/concrete-agents/{agent}/run`, and the matching MCP tools.
+  
 - REST API under the configurable `cortex` prefix covering virtual agents and their prompt versions, concrete agents and their overrides, tools, and run.
+  
 - `CortexServer` MCP server with tools at parity with the API, config-gated web (`Mcp::web`) and local (`Mcp::local`) transports, disabled by default.
+  
 - `laravel/ai` (^0.11) and `laravel/mcp` (^1.0) dependencies.
+  
 - MCP server instruction management with immutable versioning and a published-version pointer (`cortex_mcp_instructions`, `cortex_mcp_instruction_versions`): published overrides replace a server's code-declared `#[Instructions]` at runtime.
+  
 - `McpServerRegistry` for registering MCP server classes by name via config (`cortex.mcp.servers`) or `Cortex::servers()->register()`; Cortex's own server is always registered as `cortex`.
+  
 - `RefactorCircus\Cortex\Mcp\Server` base class and `HasVersionedInstructions` trait so any Laravel MCP server can serve its published instruction override.
+  
 - REST endpoints under `/cortex/servers` for listing servers and managing instruction overrides, six matching MCP tools on `CortexServer` (25 tools in all), and a Servers section in the dashboard with a versioned instructions editor.
-
+  
 - Model events: every Eloquent hook of every Cortex model dispatches its own class in `RefactorCircus\Cortex\Events\Model` (`{Model}{Hook}Event`, e.g. `VirtualAgentVersionCreatedEvent`) through the `DispatchesModelEvents` trait. All implement `RefactorCircus\Cortex\Contracts\ModelLifecycleEvent`.
+  
 - Action events: every action dispatches a start event before its work and a finish event with its result (`RefactorCircus\Cortex\Events\Action`, e.g. `VirtualAgentRunningActionEvent` / `VirtualAgentRanActionEvent`). Start events implement `ActionStartingEvent`. Finish events implement `ActionFinishedEvent`, dispatch after commit and are skipped when the action throws. See `docs/events.md`.
+  
 - Policies for every model (`RefactorCircus\Cortex\Policies`), registered with the Gate from the new `cortex.policies` config. Every API endpoint and MCP tool that touches a model now authorizes through them, as the signed-in user or as a guest. The bundled policies allow everything, since Cortex records have no owner, so existing behaviour is unchanged. Version policies defer to their virtual agent or override through the Gate. See `docs/policies.md`.
-
+  
 - Dashboard permission gates: every Atrium page, action and control is checked against the `cortex.policies` policies exactly as the JSON API and MCP tools check them, through `RefactorCircus\Cortex\Http\Ui\ScreenAccess` and the new `@cortexCan` Blade conditional. Navigation items, buttons, forms and cards are shown only when their action would be allowed, the run page offers only the agents the user may `run`, and search returns only what the searcher may view.
+  
 - `RefactorCircus\Cortex\Features\CortexSupportFeature` (needs `refactor-circus/pennantplus`, suggested) and the `cortex.atrium.features` config: switch Cortex in Atrium on and off as a whole. Feature classes that cannot be loaded are skipped.
+  
 - `RefactorCircus\Cortex\Atrium\Badges` maps each dashboard state to its Atrium colour.
+  
 - Per-record history on the dashboard: `<x-atrium::audit-trail>` shows Cortex's audit entries on the virtual agents list, and each virtual agent's, tool description's, MCP server instruction's and concrete agent override's own entries on its screen. Nothing renders until an audit log such as refactor-circus/keen is installed.
+  
 
 ### Changed
 
 - Requires PHP 8.5 (it was 8.4). Dependency constraints are raised to their latest releases, including Laravel 13.35, Testbench 11.3 and Pest 5.3; CI tests PHP 8.5 only.
+  
 - The Atrium screens use Atrium's components only: searches are `x-atrium::search-input`, tag filters are `x-atrium::chip`s (linked on the tool list, Alpine-driven in the tool pickers), the picker's "selected only" box is a bare `x-atrium::form.checkbox`, and the status and first prompt or agent error come from `<x-atrium::flash :keys="['prompt', 'agent']" />`.
+  
 - `CortexPlugin::features()` uses Atrium's `featuresFromConfig()`, and the plugin's `key()` / `label()` come from Atrium's base derivation (still `cortex` / `Cortex`).
+  
 - The Run agent navigation item and page follow `viewAny` on either kind of agent, so building the dashboard navigation no longer queries every agent; the page lists the agents the user may run, or says there are none.
+  
 - The Atrium screens follow Atrium's screen conventions: actions, tabs and back links are icon buttons (the label is the tooltip and accessible name), states are status dots carrying `data-status`, and every navigation item has a Heroicons icon. Tool tag filters are linked chips. Requires `refactor-circus/atrium` at f5eb488 or later.
+  
 - The dashboard pages now authorize: before, they ran actions without asking the policies the API asks.
-
+  
 - The dashboard is server-rendered Blade built on `refactor-circus/atrium`, which Cortex now requires, replacing the Vue 3 SPA. Cortex registers an Atrium plugin with navigation, routes under `/atrium/cortex/...`, search over virtual and concrete agents, and a settings panel. Atrium owns the path, middleware and `viewAtrium` gate, so the `ui.auth` config, the `UiTokenResolver` contract and the `/cortex/ui` route are gone; `ui.enabled` remains as the switch.
+  
 - Requires `laravel/framework` instead of `illuminate/support`, since the package uses form requests, events and queues from the framework.
+  
 
 ### Removed
 
