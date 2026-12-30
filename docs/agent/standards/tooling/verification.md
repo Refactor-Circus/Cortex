@@ -1,13 +1,11 @@
 ---
-description: "Before handing off any change: composer analyse with 0 errors, lint, the touched tests plus ArchTest; a route or resource change regenerates openapi.json, the client and dist/atrium in the same commit; a tool that cannot bootstrap is reported as blocked; ringside sync runs before ringside check in a fresh worktree."
-tags: [cortex, tooling, phpstan, openapi, atrium, ringside]
+description: "Before handing off any change: composer analyse with 0 errors, lint, the touched tests plus ArchTest; a route or resource change regenerates openapi.json, the client and dist/atrium in the same commit; a tool that cannot bootstrap is reported as blocked."
+tags: [cortex, tooling, phpstan, openapi, atrium]
 kind: tooling
 status: proposed
 from_spec: 2026-12-11-0457-cortex-virtual-mcp-servers
 evidence:
-  - "round-1/gate.md: composer test FAILED at phpstan, Pest did not run, ACs not proven; ringside check FAILED"
-  - "round-2/gate.md: only blocker is ringside check"
-  - "build.md Rework round 1 and 2: generated files are git-ignored, nothing to commit; gate must run ringside sync before ringside check"
+  - "round-1/gate.md: composer test FAILED at phpstan, Pest did not run, ACs not proven"
   - "decisions.md D-110 (OpenApiTest stale between group 4 and 9), D-111 (no pnpm)"
   - "build.md Group 4 deviations: client:generate breaks AtriumModuleTest until dist/atrium is rebuilt"
   - "build.md Groups 1, 3, 6, 8: Larastan could not bootstrap; full suite not run as instructed"
@@ -36,7 +34,3 @@ These files are generated in a chain, and each step's test fails while the step 
 3. All of these are committed together with the change. Never leave `OpenApiTest` red for a later change to fix.
 
 - Read the export for each new resource field, not only its freshness. Scramble infers types from `toArray()`: a list or an object typed as `string` (or `unknown[]`) is a bug to fix in the resource before committing.
-
-## Ringside
-
-- `ringside check` needs the generated files (`.agents/`, `docs/agent/standards.index.yml`, `docs/agent/standards.summary.md`), which are git-ignored. In a fresh worktree run `composer exec ringside sync` first. Its output is never committed, so a stale-files failure cannot be fixed by a commit.
