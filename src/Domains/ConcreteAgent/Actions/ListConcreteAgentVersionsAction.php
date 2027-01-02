@@ -7,9 +7,11 @@ namespace RefactorCircus\Cortex\Domains\ConcreteAgent\Actions;
 use Illuminate\Database\Eloquent\Collection;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentVersionsListedActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentVersionsListingActionEvent;
+use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentVersionsListingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Models\ConcreteAgentOverrideModel;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Models\ConcreteAgentOverrideVersionModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ListConcreteAgentVersionsAction extends Action
 {
@@ -20,7 +22,13 @@ final class ListConcreteAgentVersionsAction extends Action
     {
         ConcreteAgentVersionsListingActionEvent::dispatch($override);
 
-        $result = $this->perform($override);
+        try {
+            $result = $this->perform($override);
+        } catch (Throwable $exception) {
+            ConcreteAgentVersionsListingFailedActionEvent::dispatch($exception, $override);
+
+            throw $exception;
+        }
 
         ConcreteAgentVersionsListedActionEvent::dispatch($override, $result);
 

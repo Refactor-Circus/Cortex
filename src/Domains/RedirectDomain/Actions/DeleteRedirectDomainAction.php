@@ -7,9 +7,11 @@ namespace RefactorCircus\Cortex\Domains\RedirectDomain\Actions;
 use Illuminate\Support\Facades\DB;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Events\RedirectDomainDeletedActionEvent;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Events\RedirectDomainDeletingActionEvent;
+use RefactorCircus\Cortex\Domains\RedirectDomain\Events\RedirectDomainDeletingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Models\RedirectDomainModel;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Services\RedirectDomains;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class DeleteRedirectDomainAction extends Action
 {
@@ -19,7 +21,13 @@ final class DeleteRedirectDomainAction extends Action
     {
         RedirectDomainDeletingActionEvent::dispatch($domain);
 
-        $this->perform($domain);
+        try {
+            $this->perform($domain);
+        } catch (Throwable $exception) {
+            RedirectDomainDeletingFailedActionEvent::dispatch($exception, $domain);
+
+            throw $exception;
+        }
 
         RedirectDomainDeletedActionEvent::dispatch($domain);
     }

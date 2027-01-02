@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Events\McpInstructionDeletedActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Events\McpInstructionDeletingActionEvent;
+use RefactorCircus\Cortex\Domains\ConcreteServer\Events\McpInstructionDeletingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Models\McpInstructionModel;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Models\McpInstructionVersionModel;
 use RefactorCircus\Cortex\Support\PublicationCache;
@@ -31,7 +32,13 @@ final class DeleteMcpInstructionAction extends Action
     {
         McpInstructionDeletingActionEvent::dispatch($instruction);
 
-        $surviving = $this->perform($instruction);
+        try {
+            $surviving = $this->perform($instruction);
+        } catch (Throwable $exception) {
+            McpInstructionDeletingFailedActionEvent::dispatch($exception, $instruction);
+
+            throw $exception;
+        }
 
         McpInstructionDeletedActionEvent::dispatch($instruction);
 

@@ -8,9 +8,11 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Data\ListVirtualAgentVersionsData;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentVersionsListedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentVersionsListingActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentVersionsListingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentVersionModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ListVirtualAgentVersionsAction extends Action
 {
@@ -21,7 +23,13 @@ final class ListVirtualAgentVersionsAction extends Action
     {
         VirtualAgentVersionsListingActionEvent::dispatch($agent, $filters);
 
-        $result = $this->perform($agent, $filters);
+        try {
+            $result = $this->perform($agent, $filters);
+        } catch (Throwable $exception) {
+            VirtualAgentVersionsListingFailedActionEvent::dispatch($exception, $agent, $filters);
+
+            throw $exception;
+        }
 
         VirtualAgentVersionsListedActionEvent::dispatch($agent, $result);
 

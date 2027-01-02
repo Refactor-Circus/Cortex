@@ -9,8 +9,10 @@ use RefactorCircus\Cortex\Domains\VirtualAgent\Concerns\ResolvesVirtualAgentRefe
 use RefactorCircus\Cortex\Domains\VirtualAgent\Data\CreateVirtualAgentData;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentCreatedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentCreatingActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentCreatingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class CreateVirtualAgentAction extends Action
 {
@@ -20,7 +22,13 @@ final class CreateVirtualAgentAction extends Action
     {
         VirtualAgentCreatingActionEvent::dispatch($data);
 
-        $result = $this->perform($data);
+        try {
+            $result = $this->perform($data);
+        } catch (Throwable $exception) {
+            VirtualAgentCreatingFailedActionEvent::dispatch($exception, $data);
+
+            throw $exception;
+        }
 
         VirtualAgentCreatedActionEvent::dispatch($result);
 

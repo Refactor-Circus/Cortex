@@ -8,9 +8,11 @@ use Illuminate\Support\Facades\DB;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Data\UpdateConcreteAgentToolsData;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentToolsUpdatedActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentToolsUpdatingActionEvent;
+use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentToolsUpdatingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Models\ConcreteAgentOverrideModel;
 use RefactorCircus\Cortex\Support\PublicationCache;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class UpdateConcreteAgentToolsAction extends Action
 {
@@ -20,7 +22,13 @@ final class UpdateConcreteAgentToolsAction extends Action
     {
         ConcreteAgentToolsUpdatingActionEvent::dispatch($agent, $data);
 
-        $result = $this->perform($agent, $data);
+        try {
+            $result = $this->perform($agent, $data);
+        } catch (Throwable $exception) {
+            ConcreteAgentToolsUpdatingFailedActionEvent::dispatch($exception, $agent, $data);
+
+            throw $exception;
+        }
 
         ConcreteAgentToolsUpdatedActionEvent::dispatch($result);
 

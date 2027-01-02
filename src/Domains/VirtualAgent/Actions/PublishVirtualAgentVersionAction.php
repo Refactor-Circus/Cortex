@@ -7,10 +7,12 @@ namespace RefactorCircus\Cortex\Domains\VirtualAgent\Actions;
 use Illuminate\Support\Facades\DB;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentVersionPublishedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentVersionPublishingActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentVersionPublishingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentVersionModel;
 use RefactorCircus\Cortex\Support\PublicationCache;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class PublishVirtualAgentVersionAction extends Action
 {
@@ -20,7 +22,13 @@ final class PublishVirtualAgentVersionAction extends Action
     {
         VirtualAgentVersionPublishingActionEvent::dispatch($agent, $version);
 
-        $result = $this->perform($agent, $version);
+        try {
+            $result = $this->perform($agent, $version);
+        } catch (Throwable $exception) {
+            VirtualAgentVersionPublishingFailedActionEvent::dispatch($exception, $agent, $version);
+
+            throw $exception;
+        }
 
         VirtualAgentVersionPublishedActionEvent::dispatch($result);
 

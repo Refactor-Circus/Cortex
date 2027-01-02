@@ -11,8 +11,10 @@ use RefactorCircus\Cortex\Domains\VirtualAgent\Data\CreateVirtualAgentVersionDat
 use RefactorCircus\Cortex\Domains\VirtualAgent\Data\UpdateVirtualAgentData;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentUpdatedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentUpdatingActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentUpdatingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class UpdateVirtualAgentAction extends Action
 {
@@ -24,7 +26,13 @@ final class UpdateVirtualAgentAction extends Action
     {
         VirtualAgentUpdatingActionEvent::dispatch($agent, $data);
 
-        $result = $this->perform($agent, $data);
+        try {
+            $result = $this->perform($agent, $data);
+        } catch (Throwable $exception) {
+            VirtualAgentUpdatingFailedActionEvent::dispatch($exception, $agent, $data);
+
+            throw $exception;
+        }
 
         VirtualAgentUpdatedActionEvent::dispatch($result);
 

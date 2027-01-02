@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace RefactorCircus\Cortex\Domains\VirtualServer\Actions;
 
 use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServerVersionShowingActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServerVersionShowingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServerVersionShownActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualServer\Models\VirtualServerModel;
 use RefactorCircus\Cortex\Domains\VirtualServer\Models\VirtualServerVersionModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ShowVirtualServerVersionAction extends Action
 {
@@ -16,7 +18,13 @@ final class ShowVirtualServerVersionAction extends Action
     {
         VirtualServerVersionShowingActionEvent::dispatch($server, $version);
 
-        $result = $this->perform($server, $version);
+        try {
+            $result = $this->perform($server, $version);
+        } catch (Throwable $exception) {
+            VirtualServerVersionShowingFailedActionEvent::dispatch($exception, $server, $version);
+
+            throw $exception;
+        }
 
         VirtualServerVersionShownActionEvent::dispatch($server, $result);
 

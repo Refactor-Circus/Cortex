@@ -9,8 +9,10 @@ use Laravel\Mcp\Server\Tool as McpTool;
 use RefactorCircus\Cortex\Domains\Tool\Data\ListToolsData;
 use RefactorCircus\Cortex\Domains\Tool\Events\ToolsListedActionEvent;
 use RefactorCircus\Cortex\Domains\Tool\Events\ToolsListingActionEvent;
+use RefactorCircus\Cortex\Domains\Tool\Events\ToolsListingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\Tool\Services\ToolRegistry;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ListToolsAction extends Action
 {
@@ -23,7 +25,13 @@ final class ListToolsAction extends Action
     {
         ToolsListingActionEvent::dispatch($filters);
 
-        $result = $this->perform($filters);
+        try {
+            $result = $this->perform($filters);
+        } catch (Throwable $exception) {
+            ToolsListingFailedActionEvent::dispatch($exception, $filters);
+
+            throw $exception;
+        }
 
         ToolsListedActionEvent::dispatch($result);
 

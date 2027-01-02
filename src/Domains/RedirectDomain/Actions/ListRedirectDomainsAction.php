@@ -11,8 +11,10 @@ use Illuminate\Database\Eloquent\Model;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Data\ListRedirectDomainsData;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Events\RedirectDomainsListedActionEvent;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Events\RedirectDomainsListingActionEvent;
+use RefactorCircus\Cortex\Domains\RedirectDomain\Events\RedirectDomainsListingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Models\RedirectDomainModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ListRedirectDomainsAction extends Action
 {
@@ -26,7 +28,13 @@ final class ListRedirectDomainsAction extends Action
     {
         RedirectDomainsListingActionEvent::dispatch($owner, $filters);
 
-        $result = $this->perform($owner, $filters);
+        try {
+            $result = $this->perform($owner, $filters);
+        } catch (Throwable $exception) {
+            RedirectDomainsListingFailedActionEvent::dispatch($exception, $owner, $filters);
+
+            throw $exception;
+        }
 
         RedirectDomainsListedActionEvent::dispatch($result instanceof Collection ? $result : new Collection($result->items()));
 

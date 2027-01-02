@@ -2,24 +2,51 @@
 
 declare(strict_types=1);
 
+use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentOverrideDeletedActionEvent;
+use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentRanActionEvent;
+use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentToolsUpdatedActionEvent;
+use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentVersionCreatedActionEvent;
+use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentVersionPublishedActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Models\ConcreteAgentOverrideModel;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Models\ConcreteAgentOverrideVersionModel;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Policies\ConcreteAgentOverridePolicy;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Policies\ConcreteAgentOverrideVersionPolicy;
+use RefactorCircus\Cortex\Domains\ConcreteServer\Events\ConcreteServerToolsClearedActionEvent;
+use RefactorCircus\Cortex\Domains\ConcreteServer\Events\ConcreteServerToolsUpdatedActionEvent;
+use RefactorCircus\Cortex\Domains\ConcreteServer\Events\McpInstructionDeletedActionEvent;
+use RefactorCircus\Cortex\Domains\ConcreteServer\Events\McpInstructionVersionCreatedActionEvent;
+use RefactorCircus\Cortex\Domains\ConcreteServer\Events\McpInstructionVersionPublishedActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Models\McpInstructionModel;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Models\McpInstructionVersionModel;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Policies\McpInstructionPolicy;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Policies\McpInstructionVersionPolicy;
+use RefactorCircus\Cortex\Domains\RedirectDomain\Events\RedirectDomainCreatedActionEvent;
+use RefactorCircus\Cortex\Domains\RedirectDomain\Events\RedirectDomainDeletedActionEvent;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Models\RedirectDomainModel;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Policies\RedirectDomainPolicy;
+use RefactorCircus\Cortex\Domains\Tool\Events\ToolDescriptionDeletedActionEvent;
+use RefactorCircus\Cortex\Domains\Tool\Events\ToolDescriptionVersionCreatedActionEvent;
+use RefactorCircus\Cortex\Domains\Tool\Events\ToolDescriptionVersionPublishedActionEvent;
 use RefactorCircus\Cortex\Domains\Tool\Models\ToolDescriptionModel;
 use RefactorCircus\Cortex\Domains\Tool\Models\ToolDescriptionVersionModel;
 use RefactorCircus\Cortex\Domains\Tool\Policies\ToolDescriptionPolicy;
 use RefactorCircus\Cortex\Domains\Tool\Policies\ToolDescriptionVersionPolicy;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Events\AgentsSearchedActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentCreatedActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentDeletedActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentRanActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentUpdatedActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentVersionCreatedActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentVersionPublishedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentVersionModel;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Policies\VirtualAgentPolicy;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Policies\VirtualAgentVersionPolicy;
+use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServerCreatedActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServerDeletedActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServerUpdatedActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServerVersionCreatedActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServerVersionPublishedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualServer\Models\VirtualServerModel;
 use RefactorCircus\Cortex\Domains\VirtualServer\Models\VirtualServerVersionModel;
 use RefactorCircus\Cortex\Domains\VirtualServer\Policies\VirtualServerPolicy;
@@ -439,6 +466,59 @@ return [
 
     'audit' => [
         'enabled' => filter_var(env('CORTEX_AUDIT_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Spotlight
+    |--------------------------------------------------------------------------
+    |
+    | refactor-circus/spotlight, the suite's analytics, tracks these events
+    | for signed-in users when it is installed. Without it, nothing reads
+    | this section.
+    |
+    | enabled: On by default (CORTEX_SPOTLIGHT_ENABLED). With Laravel Pennant
+    |          this is only the starting value of `cortex.spotlight`.
+    | events:  The events to track, by class, and the name of each in your
+    |          analytics. Each stores the keys of its models and its enums,
+    |          numbers and booleans, never text. Remove a line to stop
+    |          tracking it, or add any other event of Cortex's, such as a
+    |          failed one (`...FailedActionEvent`). `spotlight.events` in
+    |          Spotlight's own config wins over this list.
+    |
+    */
+
+    'spotlight' => [
+        'enabled' => filter_var(env('CORTEX_SPOTLIGHT_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'events' => [
+            ConcreteAgentRanActionEvent::class => 'Agent Ran',
+            VirtualAgentRanActionEvent::class => 'Virtual Agent Ran',
+            AgentsSearchedActionEvent::class => 'Agents Searched',
+            ConcreteAgentOverrideDeletedActionEvent::class => 'Concrete Agent Override Deleted',
+            ConcreteAgentToolsUpdatedActionEvent::class => 'Concrete Agent Tools Updated',
+            ConcreteAgentVersionCreatedActionEvent::class => 'Concrete Agent Version Created',
+            ConcreteAgentVersionPublishedActionEvent::class => 'Concrete Agent Version Published',
+            ConcreteServerToolsUpdatedActionEvent::class => 'Concrete Server Tools Updated',
+            ConcreteServerToolsClearedActionEvent::class => 'Concrete Server Tools Cleared',
+            McpInstructionVersionCreatedActionEvent::class => 'MCP Instruction Version Created',
+            McpInstructionVersionPublishedActionEvent::class => 'MCP Instruction Version Published',
+            McpInstructionDeletedActionEvent::class => 'MCP Instruction Deleted',
+            ToolDescriptionVersionCreatedActionEvent::class => 'Tool Description Version Created',
+            ToolDescriptionVersionPublishedActionEvent::class => 'Tool Description Version Published',
+            ToolDescriptionDeletedActionEvent::class => 'Tool Description Deleted',
+            RedirectDomainCreatedActionEvent::class => 'Redirect Domain Created',
+            RedirectDomainDeletedActionEvent::class => 'Redirect Domain Deleted',
+            VirtualAgentCreatedActionEvent::class => 'Virtual Agent Created',
+            VirtualAgentUpdatedActionEvent::class => 'Virtual Agent Updated',
+            VirtualAgentDeletedActionEvent::class => 'Virtual Agent Deleted',
+            VirtualAgentVersionCreatedActionEvent::class => 'Virtual Agent Version Created',
+            VirtualAgentVersionPublishedActionEvent::class => 'Virtual Agent Version Published',
+            VirtualServerCreatedActionEvent::class => 'Virtual Server Created',
+            VirtualServerUpdatedActionEvent::class => 'Virtual Server Updated',
+            VirtualServerDeletedActionEvent::class => 'Virtual Server Deleted',
+            VirtualServerVersionCreatedActionEvent::class => 'Virtual Server Version Created',
+            VirtualServerVersionPublishedActionEvent::class => 'Virtual Server Version Published',
+        ],
     ],
 
     /*

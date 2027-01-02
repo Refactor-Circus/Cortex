@@ -7,10 +7,12 @@ namespace RefactorCircus\Cortex\Domains\ConcreteAgent\Actions;
 use Illuminate\Support\Facades\DB;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentVersionPublishedActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentVersionPublishingActionEvent;
+use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentVersionPublishingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Models\ConcreteAgentOverrideModel;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Models\ConcreteAgentOverrideVersionModel;
 use RefactorCircus\Cortex\Support\PublicationCache;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class PublishConcreteAgentVersionAction extends Action
 {
@@ -20,7 +22,13 @@ final class PublishConcreteAgentVersionAction extends Action
     {
         ConcreteAgentVersionPublishingActionEvent::dispatch($override, $version);
 
-        $result = $this->perform($override, $version);
+        try {
+            $result = $this->perform($override, $version);
+        } catch (Throwable $exception) {
+            ConcreteAgentVersionPublishingFailedActionEvent::dispatch($exception, $override, $version);
+
+            throw $exception;
+        }
 
         ConcreteAgentVersionPublishedActionEvent::dispatch($result);
 

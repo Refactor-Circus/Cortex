@@ -6,10 +6,12 @@ namespace RefactorCircus\Cortex\Domains\ConcreteAgent\Actions;
 
 use Laravel\Ai\Contracts\Agent;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentShowingActionEvent;
+use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentShowingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentShownActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Models\ConcreteAgentOverrideModel;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Services\AgentRegistry;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ShowConcreteAgentAction extends Action
 {
@@ -22,7 +24,13 @@ final class ShowConcreteAgentAction extends Action
     {
         ConcreteAgentShowingActionEvent::dispatch($agent);
 
-        $result = $this->perform($agent);
+        try {
+            $result = $this->perform($agent);
+        } catch (Throwable $exception) {
+            ConcreteAgentShowingFailedActionEvent::dispatch($exception, $agent);
+
+            throw $exception;
+        }
 
         ConcreteAgentShownActionEvent::dispatch($result);
 

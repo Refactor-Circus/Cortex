@@ -11,11 +11,13 @@ use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Cortex\Domains\VirtualServer\Data\ReassignVirtualServersData;
 use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServersReassignedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServersReassigningActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServersReassigningFailedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualServer\Exceptions\VirtualServerReassignmentException;
 use RefactorCircus\Cortex\Domains\VirtualServer\Models\VirtualServerModel;
 use RefactorCircus\Cortex\Support\Owners;
 use RefactorCircus\Cortex\Support\Tables;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Move virtual servers to an existing owner (the orphans command's
@@ -36,7 +38,13 @@ final class ReassignVirtualServersAction extends Action
     {
         VirtualServersReassigningActionEvent::dispatch($data, $owner);
 
-        $servers = $this->perform($data, $owner);
+        try {
+            $servers = $this->perform($data, $owner);
+        } catch (Throwable $exception) {
+            VirtualServersReassigningFailedActionEvent::dispatch($exception, $data, $owner);
+
+            throw $exception;
+        }
 
         VirtualServersReassignedActionEvent::dispatch($servers, $owner);
 

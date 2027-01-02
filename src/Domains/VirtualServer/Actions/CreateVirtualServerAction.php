@@ -8,9 +8,11 @@ use Illuminate\Support\Facades\DB;
 use RefactorCircus\Cortex\Domains\VirtualServer\Data\CreateVirtualServerData;
 use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServerCreatedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServerCreatingActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServerCreatingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualServer\Models\VirtualServerModel;
 use RefactorCircus\Cortex\Domains\VirtualServer\Support\VirtualServerEntries;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class CreateVirtualServerAction extends Action
 {
@@ -20,7 +22,13 @@ final class CreateVirtualServerAction extends Action
     {
         VirtualServerCreatingActionEvent::dispatch($data);
 
-        $result = $this->perform($data);
+        try {
+            $result = $this->perform($data);
+        } catch (Throwable $exception) {
+            VirtualServerCreatingFailedActionEvent::dispatch($exception, $data);
+
+            throw $exception;
+        }
 
         VirtualServerCreatedActionEvent::dispatch($result);
 

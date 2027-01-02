@@ -7,9 +7,11 @@ namespace RefactorCircus\Cortex\Domains\VirtualAgent\Actions;
 use Illuminate\Support\Facades\DB;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentDeletedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentDeletingActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentDeletingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Cortex\Support\PublicationCache;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class DeleteVirtualAgentAction extends Action
 {
@@ -19,7 +21,13 @@ final class DeleteVirtualAgentAction extends Action
     {
         VirtualAgentDeletingActionEvent::dispatch($agent);
 
-        $this->perform($agent);
+        try {
+            $this->perform($agent);
+        } catch (Throwable $exception) {
+            VirtualAgentDeletingFailedActionEvent::dispatch($exception, $agent);
+
+            throw $exception;
+        }
 
         VirtualAgentDeletedActionEvent::dispatch($agent);
     }

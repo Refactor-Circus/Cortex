@@ -11,6 +11,7 @@ use Illuminate\Validation\ValidationException;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Data\UpdateConcreteServerToolsData;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Events\ConcreteServerToolsUpdatedActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Events\ConcreteServerToolsUpdatingActionEvent;
+use RefactorCircus\Cortex\Domains\ConcreteServer\Events\ConcreteServerToolsUpdatingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Models\McpInstructionModel;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Services\McpServerRegistry;
 use RefactorCircus\Cortex\Support\PublicationCache;
@@ -33,7 +34,13 @@ final class UpdateConcreteServerToolsAction extends Action
     {
         ConcreteServerToolsUpdatingActionEvent::dispatch($server, $data);
 
-        $result = $this->perform($server, $data);
+        try {
+            $result = $this->perform($server, $data);
+        } catch (Throwable $exception) {
+            ConcreteServerToolsUpdatingFailedActionEvent::dispatch($exception, $server, $data);
+
+            throw $exception;
+        }
 
         ConcreteServerToolsUpdatedActionEvent::dispatch($result);
 

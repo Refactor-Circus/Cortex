@@ -10,6 +10,7 @@ use Illuminate\Validation\ValidationException;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Data\ClearConcreteServerToolsData;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Events\ConcreteServerToolsClearedActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Events\ConcreteServerToolsClearingActionEvent;
+use RefactorCircus\Cortex\Domains\ConcreteServer\Events\ConcreteServerToolsClearingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Models\McpInstructionModel;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Services\McpServerRegistry;
 use RefactorCircus\Cortex\Support\PublicationCache;
@@ -33,7 +34,13 @@ final class ClearConcreteServerToolsAction extends Action
     {
         ConcreteServerToolsClearingActionEvent::dispatch($server, $data);
 
-        $this->perform($server);
+        try {
+            $this->perform($server);
+        } catch (Throwable $exception) {
+            ConcreteServerToolsClearingFailedActionEvent::dispatch($exception, $server, $data);
+
+            throw $exception;
+        }
 
         ConcreteServerToolsClearedActionEvent::dispatch($server);
     }

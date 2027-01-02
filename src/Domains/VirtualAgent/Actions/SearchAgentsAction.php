@@ -15,8 +15,10 @@ use RefactorCircus\Cortex\Domains\VirtualAgent\Concerns\ScopesVirtualAgentsToOwn
 use RefactorCircus\Cortex\Domains\VirtualAgent\Data\SearchAgentsData;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\AgentsSearchedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\AgentsSearchingActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Events\AgentsSearchingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class SearchAgentsAction extends Action
 {
@@ -54,7 +56,13 @@ final class SearchAgentsAction extends Action
     {
         AgentsSearchingActionEvent::dispatch($data, $user);
 
-        $result = $this->perform($data, Gate::forUser($user), $owner);
+        try {
+            $result = $this->perform($data, Gate::forUser($user), $owner);
+        } catch (Throwable $exception) {
+            AgentsSearchingFailedActionEvent::dispatch($exception, $data, $user);
+
+            throw $exception;
+        }
 
         AgentsSearchedActionEvent::dispatch($result);
 

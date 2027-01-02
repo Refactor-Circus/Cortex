@@ -8,10 +8,12 @@ use Illuminate\Support\Facades\DB;
 use RefactorCircus\Cortex\Domains\Tool\Data\CreateToolDescriptionVersionData;
 use RefactorCircus\Cortex\Domains\Tool\Events\ToolDescriptionVersionCreatedActionEvent;
 use RefactorCircus\Cortex\Domains\Tool\Events\ToolDescriptionVersionCreatingActionEvent;
+use RefactorCircus\Cortex\Domains\Tool\Events\ToolDescriptionVersionCreatingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\Tool\Models\ToolDescriptionModel;
 use RefactorCircus\Cortex\Domains\Tool\Models\ToolDescriptionVersionModel;
 use RefactorCircus\Cortex\Support\PublicationCache;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class CreateToolDescriptionVersionAction extends Action
 {
@@ -21,7 +23,13 @@ final class CreateToolDescriptionVersionAction extends Action
     {
         ToolDescriptionVersionCreatingActionEvent::dispatch($tool, $data);
 
-        $result = $this->perform($tool, $data);
+        try {
+            $result = $this->perform($tool, $data);
+        } catch (Throwable $exception) {
+            ToolDescriptionVersionCreatingFailedActionEvent::dispatch($exception, $tool, $data);
+
+            throw $exception;
+        }
 
         ToolDescriptionVersionCreatedActionEvent::dispatch($tool, $result);
 

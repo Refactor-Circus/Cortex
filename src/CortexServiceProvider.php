@@ -53,7 +53,8 @@ class CortexServiceProvider extends PackageServiceProvider
             ->feature('mcp', config: 'mcp.web.enabled', default: true)
             ->feature('history.api', config: 'keen.history.routes', default: false, strict: true)
             ->feature('history.mcp', config: 'keen.history.mcp', default: false, strict: true)
-            ->feature('virtual-servers', config: 'mcp.virtual.enabled', default: false, strict: true);
+            ->feature('virtual-servers', config: 'mcp.virtual.enabled', default: false, strict: true)
+            ->feature('spotlight', config: 'spotlight.enabled', default: true);
     }
 
     /**
