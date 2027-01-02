@@ -331,6 +331,20 @@ Mark an agent `#[RefactorCircus\Cortex\Domains\ConcreteAgent\Support\LockedTools
 
 Agents that cannot change their base class can use the `RefactorCircus\Cortex\Domains\ConcreteAgent\Concerns\HasCortexOverrides` trait instead. Registered agents without it are still listed, runnable and usable as sub-agents, but ignore overrides.
 
+## Features
+
+Each of these can be turned on and off. With [Laravel Pennant](https://laravel.com/docs/pennant) installed the flag decides, for everyone or for one user, and the config switch is only its starting value: once Pennant has stored a flag, change the flag and not the config. Without Pennant the config switch decides.
+
+| Flag | Config switch in `config/cortex.php` | Default | What it covers |
+|---|---|---|---|
+| `cortex.api` | `routes.enabled` | on | The JSON API |
+| `cortex.mcp` | `mcp.web.enabled` | on | The web MCP server |
+| `cortex.virtual-servers` | `mcp.virtual.enabled` | off | Serving virtual MCP servers |
+
+`Feature::for(null)->activate('cortex.api')` sets a flag for everyone, and `Feature::for($user)->activate(...)` for one user. Pennant's own `database` store keeps what it has already given each user, so there also call `Feature::activateForEveryone('cortex.api')`. With Pennant every route is registered and answers 404 while its flag is off. A flag says whether a feature exists; permissions still decide who may use it.
+
+Every suite package has one more, `{key}.cortex` (`{key}.cortex.enabled`, on), which offers the package's server and tools to agents. It has one value for everyone, because agents also run where no one is signed in; a value set for one user is ignored. A change takes effect on the next read of the registries, without a restart.
+
 ## API
 
 Everything is available over the REST API (prefix `cortex` by default):

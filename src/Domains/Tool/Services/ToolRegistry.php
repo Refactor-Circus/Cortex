@@ -91,7 +91,7 @@ final class ToolRegistry
     {
         $this->load();
 
-        return array_key_exists($name, $this->tools);
+        return array_key_exists($name, $this->tools) && ! $this->hidden($name);
     }
 
     /**
@@ -134,7 +134,16 @@ final class ToolRegistry
     {
         $this->load();
 
-        return array_keys($this->tools);
+        return array_values(array_filter(array_keys($this->tools), fn (string $name): bool => ! $this->hidden($name)));
+    }
+
+    /**
+     * Whether the tool belongs to a suite package that is turned off: it
+     * stays registered, and is offered again once the package is back on.
+     */
+    private function hidden(string $name): bool
+    {
+        return $this->container->make(PackageIntegrations::class)->hidesTool($this, $name);
     }
 
     /**

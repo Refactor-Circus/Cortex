@@ -48,7 +48,8 @@ class CortexServiceProvider extends PackageServiceProvider
     {
         return Package::make('cortex', __NAMESPACE__)
             ->label('Cortex')
-            ->server(CortexServer::class);
+            ->server(CortexServer::class)
+            ->feature('virtual-servers', config: 'mcp.virtual.enabled', default: false, strict: true);
     }
 
     /**

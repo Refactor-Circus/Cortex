@@ -85,6 +85,14 @@ final class PackageIntegrations
      */
     private array $serversPulled = [];
 
+    /**
+     * The package each server registered in that registry belongs to, by
+     * server name.
+     *
+     * @var array<string, string>
+     */
+    private array $registeredServers = [];
+
     private ?McpServerRegistry $servers = null;
 
     /**
@@ -121,6 +129,10 @@ final class PackageIntegrations
     {
         if (isset($this->packages[$package->key])) {
             return;
+        }
+
+        if (! isset($package->features['cortex'])) {
+            $package->feature('cortex', config: 'cortex.enabled', default: true, everyone: true);
         }
 
         $this->packages[$package->key] = $package;
@@ -192,6 +204,7 @@ final class PackageIntegrations
         if ($servers !== $this->servers) {
             $this->servers = $servers;
             $this->serversPulled = [];
+            $this->registeredServers = [];
             $this->forgetSkipped('server');
         }
 
@@ -200,11 +213,12 @@ final class PackageIntegrations
                 continue;
             }
 
-            $this->serversPulled[$key] = true;
-
+            // Not counted as pulled while inactive: it may be turned on later.
             if ($key === self::CORTEX || $package->server === null || ! $this->integrations[$key]->active()) {
                 continue;
             }
+
+            $this->serversPulled[$key] = true;
 
             $name = $this->integrations[$key]->serverName();
 
@@ -217,6 +231,7 @@ final class PackageIntegrations
             }
 
             $servers->register($name, $package->server);
+            $this->registeredServers[$name] = $key;
         }
     }
 
@@ -272,6 +287,32 @@ final class PackageIntegrations
                 $this->registeredTools[$name] = ['package' => $key, 'tool' => $bare];
             }
         }
+    }
+
+    /**
+     * Whether the server was registered for a package that has been turned
+     * off since.
+     *
+     * @internal
+     */
+    public function hidesServer(McpServerRegistry $servers, string $name): bool
+    {
+        return $servers === $this->servers
+            && isset($this->registeredServers[$name])
+            && ! $this->integrations[$this->registeredServers[$name]]->active();
+    }
+
+    /**
+     * Whether the tool was registered for a package that has been turned off
+     * since.
+     *
+     * @internal
+     */
+    public function hidesTool(ToolRegistry $tools, string $name): bool
+    {
+        return $tools === $this->tools
+            && isset($this->registeredTools[$name])
+            && ! $this->integrations[$this->registeredTools[$name]['package']]->active();
     }
 
     /**

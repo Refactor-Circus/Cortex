@@ -6,6 +6,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Laravel\Mcp\Server\Testing\TestResponse;
 use Laravel\Mcp\Server\Tool;
 use RefactorCircus\Cortex\Mcp\CortexServer;
+use RefactorCircus\Cortex\Tests\PennantTestCase;
 use RefactorCircus\Cortex\Tests\RenamedTablesTestCase;
 use RefactorCircus\Cortex\Tests\TestCase;
 use RefactorCircus\Keystone\Testing\McpTools;
@@ -13,6 +14,7 @@ use Workbench\Database\Factories\UserFactory;
 
 // TestCase registers the workbench owner policies.
 uses(TestCase::class)->in('ArchTest.php', 'Feature', 'Unit');
+uses(PennantTestCase::class)->in('Pennant');
 uses(RenamedTablesTestCase::class)->in('Modes/RenamedTables');
 
 /**

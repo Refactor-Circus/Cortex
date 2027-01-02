@@ -25,7 +25,7 @@ it('requires Keen and Keystone and no other suite package', function (): void {
 it('builds on Keystone 4, Keen 4 and laravel/ai', function (): void {
     $require = composerManifest()['require'];
 
-    expect($require['refactor-circus/keystone'] ?? null)->toBe('^4.0')
+    expect($require['refactor-circus/keystone'] ?? null)->toBe('^4.1')
         ->and($require['refactor-circus/keen'] ?? null)->toBe('^4.0')
         ->and($require)->toHaveKey('laravel/ai');
 });
