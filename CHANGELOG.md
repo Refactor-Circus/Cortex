@@ -4,6 +4,7 @@
 
 ### Added
 
+- Keen's audit of Cortex is behind the `cortex.keen` feature, on by default: with Pennant the flag decides, without it `cortex.audit.enabled` (`CORTEX_AUDIT_ENABLED`) does, as before.
 - Every feature can be turned on and off with a [Laravel Pennant](https://laravel.com/docs/pennant) flag, `cortex.{feature}`, starting at its config switch. Without Pennant the config switches decide, as before. See "Features" in the README.
 - A suite package may declare a `cortex` feature, and its own `{key}.cortex` flag then decides whether its server and tools are offered to agents. Without Pennant, or for a package that declares none, `{key}.cortex.enabled` decides. Either may now change while the process runs.
 - Every action fires a failed event, `...FailedActionEvent`, when it throws. The exception still reaches the caller.

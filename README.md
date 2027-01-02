@@ -342,6 +342,7 @@ Each of these can be turned on and off. With [Laravel Pennant](https://laravel.c
 | `cortex.history.api` | `keen.history.routes` | on | The route that lists this package's history, served through Keen |
 | `cortex.history.mcp` | `keen.history.mcp` | on | The history tool on the MCP server |
 | `cortex.virtual-servers` | `mcp.virtual.enabled` | off | Serving virtual MCP servers |
+| `cortex.keen` | `audit.enabled` | on | Keen recording this package's changes, and serving their history. One value for everyone |
 | `cortex.spotlight` | `spotlight.enabled` | on | Tracking this package's events with Spotlight, when it is installed |
 
 `Feature::for(null)->activate('cortex.api')` sets a flag for everyone, and `Feature::for($user)->activate(...)` for one user. Pennant's own `database` store keeps what it has already given each user, so there also call `Feature::activateForEveryone('cortex.api')`. With Pennant every route is registered and answers 404 while its flag is off. A flag says whether a feature exists; permissions still decide who may use it.

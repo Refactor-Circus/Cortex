@@ -462,6 +462,9 @@ return [
     |          route answers 404 and the history tool is not offered.
     |          Agents and their tools work the same either way.
     |
+    | With Laravel Pennant, `audit.enabled` is only the starting value of the
+    | `cortex.keen` flag, which then decides, for everyone.
+    |
     */
 
     'audit' => [
