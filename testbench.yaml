@@ -1,5 +1,9 @@
 laravel: '@testbench'
 
+# Only the tests in tests/Pennant run with Pennant.
+dont-discover:
+  - laravel/pennant
+
 providers:
   - Dedoc\Scramble\ScrambleServiceProvider
   - RefactorCircus\Cortex\CortexServiceProvider

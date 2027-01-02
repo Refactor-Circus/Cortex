@@ -2,6 +2,16 @@
 
 ## [Unreleased](https://github.com/Refactor-Circus/Cortex/compare/v4.0.1...HEAD)
 
+### Added
+
+- Every feature can be turned on and off with a [Laravel Pennant](https://laravel.com/docs/pennant) flag, `cortex.{feature}`, starting at its config switch. Without Pennant the config switches decide, as before. See "Features" in the README.
+- A suite package may declare a `cortex` feature, and its own `{key}.cortex` flag then decides whether its server and tools are offered to agents. Without Pennant, or for a package that declares none, `{key}.cortex.enabled` decides. Either may now change while the process runs.
+
+### Changed
+
+- Requires `refactor-circus/keystone` and `refactor-circus/keen` `^4.1`.
+- With Pennant installed, routes are always registered and answer 404 while their flag is off. Rebuild the route cache when upgrading. Without Pennant nothing changes.
+
 ## [v4.0.1](https://github.com/Refactor-Circus/Cortex/compare/v4.0.0...v4.0.1) - 2026-12-30
 
 Released as v4.0.1, a patch release with no change for consumers.

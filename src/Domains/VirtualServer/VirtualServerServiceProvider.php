@@ -11,6 +11,7 @@ use Laravel\Mcp\Server\Middleware\ValidateMcpHeaders;
 use Laravel\Mcp\Server\Middleware\ValidateOrigin;
 use RefactorCircus\Cortex\Domains\VirtualServer\Http\Controllers\ServeVirtualServerController;
 use RefactorCircus\Cortex\Support\WarningLimiter;
+use RefactorCircus\Keystone\Features\Features;
 use RefactorCircus\Keystone\Support\ServiceProvider;
 
 /**
@@ -45,8 +46,9 @@ class VirtualServerServiceProvider extends ServiceProvider
      * `{route}/{server}` with the server's ULID (D-101), behind laravel/mcp's
      * transport middleware and then the configured middleware.
      *
-     * The route is registered only while `cortex.mcp.virtual.enabled` is
-     * strictly true and `cortex.mcp.virtual.middleware` is not empty (D-007,
+     * The route is registered only while the `virtual-servers` feature is on
+     * (`cortex.mcp.virtual.enabled` strictly true; with Pennant always, and
+     * it answers 404 while the flag is off) and `cortex.mcp.virtual.middleware` is not empty (D-007,
      * D-015); otherwise a rate-limited warning says why. Its action is a
      * controller class, so `route:cache` can serialise it. `{server}` takes
      * any segment: an unknown or malformed ULID answers the same 404 as a
@@ -58,7 +60,9 @@ class VirtualServerServiceProvider extends ServiceProvider
             return;
         }
 
-        if (config('cortex.mcp.virtual.enabled') !== true) {
+        $features = $this->app->make(Features::class);
+
+        if (! $features->registers('cortex.virtual-servers')) {
             $this->warnRouteDisabled('not-enabled');
 
             return;
@@ -81,7 +85,7 @@ class VirtualServerServiceProvider extends ServiceProvider
                 ReorderJsonAccept::class,
                 ValidateMcpHeaders::class,
                 AddWwwAuthenticateHeader::class,
-                ...array_values($middleware),
+                ...$features->guard($middleware, ['cortex.virtual-servers']),
             ])
             ->name(self::SERVE_ROUTE);
     }

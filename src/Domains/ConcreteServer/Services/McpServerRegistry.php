@@ -64,7 +64,7 @@ final class McpServerRegistry
     {
         $this->load();
 
-        return array_key_exists($name, $this->servers);
+        return array_key_exists($name, $this->servers) && ! $this->hidden($name);
     }
 
     /**
@@ -87,9 +87,10 @@ final class McpServerRegistry
     {
         $this->load();
 
-        $name = array_search($class, $this->servers, true);
-
-        return $name === false ? null : $name;
+        return array_find(
+            array_keys($this->servers),
+            fn (string $name): bool => $this->servers[$name] === $class && ! $this->hidden($name),
+        );
     }
 
     /**
@@ -99,7 +100,16 @@ final class McpServerRegistry
     {
         $this->load();
 
-        return array_keys($this->servers);
+        return array_values(array_filter(array_keys($this->servers), fn (string $name): bool => ! $this->hidden($name)));
+    }
+
+    /**
+     * Whether the server belongs to a suite package that is turned off: it
+     * stays registered, and is offered again once the package is back on.
+     */
+    private function hidden(string $name): bool
+    {
+        return $this->container->make(PackageIntegrations::class)->hidesServer($this, $name);
     }
 
     /**

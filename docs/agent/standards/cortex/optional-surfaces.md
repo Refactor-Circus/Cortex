@@ -26,7 +26,7 @@ Cortex has no UI surface: a UI is another package that calls the JSON API.
 
 The history route and tool are Keen's, served where Cortex opts in: `cortex.keen.history.routes` and `cortex.keen.history.mcp` (strict booleans, on by default), while `cortex.audit.enabled` is on and Keen's `keen.history.enabled` kill switch allows. Auditing is not optional either: Keen is always installed, and `cortex.audit.enabled` only decides whether Cortex is recorded. Never guard a Keen class with `class_exists()`.
 
-Each suite package's own `{key}.cortex.enabled` (not a Cortex key) decides whether Cortex offers that package's server and tools to agents; it is read with Keystone's `Package::flag()`, like a surface flag.
+Each suite package's own `cortex` feature (not Cortex's) decides whether Cortex offers that package's server and tools to agents: its `{key}.cortex` flag with Pennant, its `{key}.cortex.enabled` config without it or when the package declares no such feature. Cortex never declares a feature for another package.
 
 ## Adding one
 

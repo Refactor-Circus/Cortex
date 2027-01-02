@@ -18,7 +18,8 @@ final class AcmeServiceProvider extends PackageServiceProvider
     {
         return Package::make('acme', __NAMESPACE__)
             ->label('Acme')
-            ->server(AcmeServer::class);
+            ->server(AcmeServer::class)
+            ->feature('cortex', config: 'cortex.enabled', default: true, everyone: true);
     }
 
     public function register(): void
