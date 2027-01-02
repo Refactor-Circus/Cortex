@@ -42,11 +42,13 @@ final readonly class PackageIntegration
 
     /**
      * Whether Cortex offers the package: it has an MCP server and its
-     * `cortex` feature is on (`cortex.enabled` without Pennant).
+     * `cortex` feature is on. A package that declares no such feature is
+     * offered while its `cortex.enabled` config key is not false.
      */
     public function active(): bool
     {
-        return $this->package->server !== null && $this->package->active('cortex');
+        return $this->package->server !== null
+            && ($this->package->declares('cortex') ? $this->package->active('cortex') : $this->package->flag('cortex.enabled', true));
     }
 
     /**

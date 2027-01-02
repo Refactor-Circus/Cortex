@@ -9,7 +9,7 @@ use RefactorCircus\Cortex\Tests\Fixtures\Acme\AcmeServiceProvider;
 use RefactorCircus\Cortex\Tests\Fixtures\Acme\Mcp\AcmeServer;
 
 it('defines a flag for each of its features', function (): void {
-    expect(Feature::defined())->toContain('cortex.api', 'cortex.mcp', 'cortex.virtual-servers', 'keen.cortex');
+    expect(Feature::defined())->toContain('cortex.api', 'cortex.mcp', 'cortex.history.api', 'cortex.history.mcp', 'cortex.virtual-servers', 'keen.cortex');
 });
 
 it('offers a suite package while its flag is on, and again once it is back on', function (): void {

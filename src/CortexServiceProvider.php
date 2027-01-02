@@ -49,6 +49,10 @@ class CortexServiceProvider extends PackageServiceProvider
         return Package::make('cortex', __NAMESPACE__)
             ->label('Cortex')
             ->server(CortexServer::class)
+            ->feature('api', config: 'routes.enabled', default: true)
+            ->feature('mcp', config: 'mcp.web.enabled', default: true)
+            ->feature('history.api', config: 'keen.history.routes', default: false, strict: true)
+            ->feature('history.mcp', config: 'keen.history.mcp', default: false, strict: true)
             ->feature('virtual-servers', config: 'mcp.virtual.enabled', default: false, strict: true);
     }
 

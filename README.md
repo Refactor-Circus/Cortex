@@ -339,11 +339,19 @@ Each of these can be turned on and off. With [Laravel Pennant](https://laravel.c
 |---|---|---|---|
 | `cortex.api` | `routes.enabled` | on | The JSON API |
 | `cortex.mcp` | `mcp.web.enabled` | on | The web MCP server |
+| `cortex.history.api` | `keen.history.routes` | on | The route that lists this package's history, served through Keen |
+| `cortex.history.mcp` | `keen.history.mcp` | on | The history tool on the MCP server |
 | `cortex.virtual-servers` | `mcp.virtual.enabled` | off | Serving virtual MCP servers |
 
 `Feature::for(null)->activate('cortex.api')` sets a flag for everyone, and `Feature::for($user)->activate(...)` for one user. Pennant's own `database` store keeps what it has already given each user, so there also call `Feature::activateForEveryone('cortex.api')`. With Pennant every route is registered and answers 404 while its flag is off. A flag says whether a feature exists; permissions still decide who may use it.
 
-Every suite package has one more, `{key}.cortex` (`{key}.cortex.enabled`, on), which offers the package's server and tools to agents. It has one value for everyone, because agents also run where no one is signed in; a value set for one user is ignored. A change takes effect on the next read of the registries, without a restart.
+A suite package holds the flag for offering its own server and tools to agents, `{key}.cortex` (`{key}.cortex.enabled`, on), and declares it on its own definition:
+
+```php
+->feature('cortex', config: 'cortex.enabled', default: true, everyone: true)
+```
+
+Cortex defines no flag for another package. For one that declares none it reads `{key}.cortex.enabled` from the config. It has one value for everyone, because agents also run where no one is signed in; a value set for one user is ignored. A change takes effect on the next read of the registries, without a restart.
 
 ## API
 

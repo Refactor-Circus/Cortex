@@ -131,10 +131,6 @@ final class PackageIntegrations
             return;
         }
 
-        if (! isset($package->features['cortex'])) {
-            $package->feature('cortex', config: 'cortex.enabled', default: true, everyone: true);
-        }
-
         $this->packages[$package->key] = $package;
         $this->integrations[$package->key] = new PackageIntegration($package, $this, $this->container);
 

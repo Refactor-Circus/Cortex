@@ -18,7 +18,7 @@
     ],
     "require": {
         "php": "^8.5",
-        "refactor-circus/keen": "^4.0",
+        "refactor-circus/keen": "^4.1",
         "refactor-circus/keystone": "^4.1",
         "laravel/ai": "^1.2",
         "laravel/framework": "^13.46",
