@@ -84,8 +84,9 @@ arch('action input validates itself')
     ->expect(fn (): array => Arch::dataWithoutRules(Arch::domainClasses('RefactorCircus\Cortex', CORTEX_DOMAINS, 'Data')))
     ->toBeEmpty();
 
-arch('every action dispatches a starting and a finished event')
-    ->expect(fn (): array => Arch::actionEventGaps(CORTEX_DOMAINS.'/*/Actions/*.php'))
+// RecordAgentToolCallAction runs nothing between its two events that could fail.
+arch('every action dispatches a starting, a finished and a failed event')
+    ->expect(fn (): array => array_diff_key(Arch::actionEventGaps(CORTEX_DOMAINS.'/*/Actions/*.php', failed: true), ['RecordAgentToolCallAction' => true]))
     ->toBeEmpty();
 
 arch('actions write inside a transaction')

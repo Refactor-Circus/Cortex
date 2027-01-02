@@ -9,10 +9,12 @@ use Illuminate\Support\Facades\DB;
 use RefactorCircus\Cortex\Domains\VirtualServer\Data\UpdateVirtualServerData;
 use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServerUpdatedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServerUpdatingActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServerUpdatingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualServer\Models\VirtualServerModel;
 use RefactorCircus\Cortex\Domains\VirtualServer\Support\VirtualServerEntries;
 use RefactorCircus\Cortex\Support\PublicationCache;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class UpdateVirtualServerAction extends Action
 {
@@ -25,7 +27,13 @@ final class UpdateVirtualServerAction extends Action
     {
         VirtualServerUpdatingActionEvent::dispatch($server, $data);
 
-        $result = $this->perform($server, $data);
+        try {
+            $result = $this->perform($server, $data);
+        } catch (Throwable $exception) {
+            VirtualServerUpdatingFailedActionEvent::dispatch($exception, $server, $data);
+
+            throw $exception;
+        }
 
         VirtualServerUpdatedActionEvent::dispatch($result);
 

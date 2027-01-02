@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace RefactorCircus\Cortex\Domains\VirtualAgent\Actions;
 
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentShowingActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentShowingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentShownActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ShowVirtualAgentAction extends Action
 {
@@ -15,7 +17,13 @@ final class ShowVirtualAgentAction extends Action
     {
         VirtualAgentShowingActionEvent::dispatch($agent);
 
-        $result = $this->perform($agent);
+        try {
+            $result = $this->perform($agent);
+        } catch (Throwable $exception) {
+            VirtualAgentShowingFailedActionEvent::dispatch($exception, $agent);
+
+            throw $exception;
+        }
 
         VirtualAgentShownActionEvent::dispatch($result);
 

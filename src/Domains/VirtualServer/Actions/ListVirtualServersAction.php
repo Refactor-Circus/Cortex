@@ -10,9 +10,11 @@ use Illuminate\Database\Eloquent\Model;
 use RefactorCircus\Cortex\Domains\VirtualServer\Data\ListVirtualServersData;
 use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServersListedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServersListingActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServersListingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualServer\Models\VirtualServerModel;
 use RefactorCircus\Cortex\Support\Owners;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ListVirtualServersAction extends Action
 {
@@ -28,7 +30,13 @@ final class ListVirtualServersAction extends Action
     {
         VirtualServersListingActionEvent::dispatch($filters);
 
-        $result = $this->perform($filters, $owner);
+        try {
+            $result = $this->perform($filters, $owner);
+        } catch (Throwable $exception) {
+            VirtualServersListingFailedActionEvent::dispatch($exception, $filters);
+
+            throw $exception;
+        }
 
         VirtualServersListedActionEvent::dispatch($result);
 

@@ -8,10 +8,12 @@ use Illuminate\Support\Facades\DB;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Data\CreateMcpInstructionVersionData;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Events\McpInstructionVersionCreatedActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Events\McpInstructionVersionCreatingActionEvent;
+use RefactorCircus\Cortex\Domains\ConcreteServer\Events\McpInstructionVersionCreatingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Models\McpInstructionModel;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Models\McpInstructionVersionModel;
 use RefactorCircus\Cortex\Support\PublicationCache;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class CreateMcpInstructionVersionAction extends Action
 {
@@ -21,7 +23,13 @@ final class CreateMcpInstructionVersionAction extends Action
     {
         McpInstructionVersionCreatingActionEvent::dispatch($server, $data);
 
-        $result = $this->perform($server, $data);
+        try {
+            $result = $this->perform($server, $data);
+        } catch (Throwable $exception) {
+            McpInstructionVersionCreatingFailedActionEvent::dispatch($exception, $server, $data);
+
+            throw $exception;
+        }
 
         McpInstructionVersionCreatedActionEvent::dispatch($server, $result);
 

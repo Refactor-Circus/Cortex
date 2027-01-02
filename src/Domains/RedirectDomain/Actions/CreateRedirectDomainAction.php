@@ -10,9 +10,11 @@ use Illuminate\Validation\ValidationException;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Data\CreateRedirectDomainData;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Events\RedirectDomainCreatedActionEvent;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Events\RedirectDomainCreatingActionEvent;
+use RefactorCircus\Cortex\Domains\RedirectDomain\Events\RedirectDomainCreatingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Models\RedirectDomainModel;
 use RefactorCircus\Cortex\Domains\RedirectDomain\Services\RedirectDomains;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class CreateRedirectDomainAction extends Action
 {
@@ -26,7 +28,13 @@ final class CreateRedirectDomainAction extends Action
     {
         RedirectDomainCreatingActionEvent::dispatch($data, $owner);
 
-        $result = $this->perform($data, $owner);
+        try {
+            $result = $this->perform($data, $owner);
+        } catch (Throwable $exception) {
+            RedirectDomainCreatingFailedActionEvent::dispatch($exception, $data, $owner);
+
+            throw $exception;
+        }
 
         RedirectDomainCreatedActionEvent::dispatch($result);
 

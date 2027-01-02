@@ -64,6 +64,7 @@ use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentVersionPublish
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Support\DbAgent;
 use RefactorCircus\Cortex\Tests\Fixtures\EchoAgent;
+use RefactorCircus\Keystone\Contracts\ActionFailedEvent;
 use RefactorCircus\Keystone\Contracts\ActionFinishedEvent;
 use RefactorCircus\Keystone\Contracts\ActionStartingEvent;
 use RefactorCircus\Keystone\Contracts\ModelLifecycleEvent;
@@ -215,7 +216,7 @@ it('starts and finishes every action once, in order', function (): void {
         ->and($finished->all())->toContain('VirtualAgentRanActionEvent', 'ConcreteAgentOverrideDeletedActionEvent', 'McpServersListedActionEvent');
 });
 
-it('gives every action exactly one start and one finish event', function (): void {
+it('gives every action exactly one start, one finish and one failed event', function (): void {
     $actions = glob(dirname(__DIR__, 2).'/src/Domains/*/Actions/*Action.php') ?: [];
 
     $unpaired = [];
@@ -225,19 +226,25 @@ it('gives every action exactly one start and one finish event', function (): voi
         preg_match_all('/([A-Za-z]+ActionEvent)::dispatch/', $source, $matches);
 
         $kinds = array_map(
-            fn (string $event): string => is_subclass_of('RefactorCircus\\Cortex\\Domains\\'.basename(dirname($path, 2)).'\\Events\\'.$event, ActionStartingEvent::class) ? 'start' : 'finish',
+            fn (string $event): string => match (true) {
+                is_subclass_of('RefactorCircus\\Cortex\\Domains\\'.basename(dirname($path, 2)).'\\Events\\'.$event, ActionStartingEvent::class) => 'start',
+                is_subclass_of('RefactorCircus\\Cortex\\Domains\\'.basename(dirname($path, 2)).'\\Events\\'.$event, ActionFailedEvent::class) => 'failed',
+                default => 'finish',
+            },
             $matches[1],
         );
 
         sort($kinds);
 
-        if ($kinds !== ['finish', 'start']) {
+        if ($kinds !== ['failed', 'finish', 'start']) {
             $unpaired[] = basename($path, '.php');
         }
     }
 
     expect($actions)->toHaveCount(51)
-        ->and($unpaired)->toBe([]);
+        // It only announces a tool call Laravel's AI SDK made: nothing runs
+        // between its two events that could fail.
+        ->and($unpaired)->toBe(['RecordAgentToolCallAction']);
 });
 
 it('carries the input on the start event and the result on the finish event', function (): void {

@@ -54,12 +54,12 @@ it('follows the suite config pattern', function (): void {
     ConfigShape::assertFollowsSuitePattern('cortex', dirname(__DIR__, 2).'/config/cortex.php');
 });
 
-it('keeps the 2.x keys, adding only the v3.2 virtual server keys and the Keen history flags', function (): void {
+it('keeps the 2.x keys, adding only the v3.2 virtual server keys, the Keen history flags and the Spotlight events', function (): void {
     $config = cortexConfigUnder('production');
 
     expect(array_keys($config))->toBe([
         'tables', 'redirect_domains', 'cache', 'providers', 'tools', 'tool_tags', 'agents',
-        'routes', 'mcp', 'authorization', 'policies', 'audit', 'keen',
+        'routes', 'mcp', 'authorization', 'policies', 'audit', 'spotlight', 'keen',
     ])
         ->and(array_keys($config['tables']))->toBe([
             'virtual_agents', 'virtual_agent_versions', 'virtual_agent_sub_agents',

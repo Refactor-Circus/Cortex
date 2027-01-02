@@ -7,9 +7,11 @@ namespace RefactorCircus\Cortex\Domains\ConcreteAgent\Actions;
 use Laravel\Ai\Contracts\Agent;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentsListedActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentsListingActionEvent;
+use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentsListingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Models\ConcreteAgentOverrideModel;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Services\AgentRegistry;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ListConcreteAgentsAction extends Action
 {
@@ -22,7 +24,13 @@ final class ListConcreteAgentsAction extends Action
     {
         ConcreteAgentsListingActionEvent::dispatch();
 
-        $result = $this->perform();
+        try {
+            $result = $this->perform();
+        } catch (Throwable $exception) {
+            ConcreteAgentsListingFailedActionEvent::dispatch($exception);
+
+            throw $exception;
+        }
 
         ConcreteAgentsListedActionEvent::dispatch($result);
 

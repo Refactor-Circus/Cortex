@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace RefactorCircus\Cortex\Domains\Tool\Actions;
 
 use RefactorCircus\Cortex\Domains\Tool\Events\ToolDescriptionShowingActionEvent;
+use RefactorCircus\Cortex\Domains\Tool\Events\ToolDescriptionShowingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\Tool\Events\ToolDescriptionShownActionEvent;
 use RefactorCircus\Cortex\Domains\Tool\Models\ToolDescriptionModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ShowToolDescriptionAction extends Action
 {
@@ -15,7 +17,13 @@ final class ShowToolDescriptionAction extends Action
     {
         ToolDescriptionShowingActionEvent::dispatch($tool);
 
-        $result = $this->perform($tool);
+        try {
+            $result = $this->perform($tool);
+        } catch (Throwable $exception) {
+            ToolDescriptionShowingFailedActionEvent::dispatch($exception, $tool);
+
+            throw $exception;
+        }
 
         ToolDescriptionShownActionEvent::dispatch($result);
 

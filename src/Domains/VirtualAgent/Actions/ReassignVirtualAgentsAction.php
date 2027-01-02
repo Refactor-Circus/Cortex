@@ -10,12 +10,14 @@ use Illuminate\Support\Facades\DB;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Data\ReassignVirtualAgentsData;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentsReassignedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentsReassigningActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Events\VirtualAgentsReassigningFailedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Exceptions\VirtualAgentReassignmentException;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Cortex\Support\Owners;
 use RefactorCircus\Cortex\Support\PublicationCache;
 use RefactorCircus\Cortex\Support\Tables;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 /**
  * Move virtual agents to an existing owner (the orphans command's reassign,
@@ -39,7 +41,13 @@ final class ReassignVirtualAgentsAction extends Action
     {
         VirtualAgentsReassigningActionEvent::dispatch($data, $owner);
 
-        $agents = $this->perform($data, $owner);
+        try {
+            $agents = $this->perform($data, $owner);
+        } catch (Throwable $exception) {
+            VirtualAgentsReassigningFailedActionEvent::dispatch($exception, $data, $owner);
+
+            throw $exception;
+        }
 
         VirtualAgentsReassignedActionEvent::dispatch($agents, $owner);
 

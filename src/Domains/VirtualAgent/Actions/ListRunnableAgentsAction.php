@@ -14,8 +14,10 @@ use RefactorCircus\Cortex\Domains\VirtualAgent\Concerns\ScopesVirtualAgentsToOwn
 use RefactorCircus\Cortex\Domains\VirtualAgent\Data\ListRunnableAgentsData;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\RunnableAgentsListedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\RunnableAgentsListingActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Events\RunnableAgentsListingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Models\VirtualAgentModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ListRunnableAgentsAction extends Action
 {
@@ -44,7 +46,13 @@ final class ListRunnableAgentsAction extends Action
     {
         RunnableAgentsListingActionEvent::dispatch($user);
 
-        $result = $this->perform(Gate::forUser($user), $owner, $filters);
+        try {
+            $result = $this->perform(Gate::forUser($user), $owner, $filters);
+        } catch (Throwable $exception) {
+            RunnableAgentsListingFailedActionEvent::dispatch($exception, $user);
+
+            throw $exception;
+        }
 
         RunnableAgentsListedActionEvent::dispatch($result);
 

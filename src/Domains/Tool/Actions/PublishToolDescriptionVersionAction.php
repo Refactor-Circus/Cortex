@@ -7,10 +7,12 @@ namespace RefactorCircus\Cortex\Domains\Tool\Actions;
 use Illuminate\Support\Facades\DB;
 use RefactorCircus\Cortex\Domains\Tool\Events\ToolDescriptionVersionPublishedActionEvent;
 use RefactorCircus\Cortex\Domains\Tool\Events\ToolDescriptionVersionPublishingActionEvent;
+use RefactorCircus\Cortex\Domains\Tool\Events\ToolDescriptionVersionPublishingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\Tool\Models\ToolDescriptionModel;
 use RefactorCircus\Cortex\Domains\Tool\Models\ToolDescriptionVersionModel;
 use RefactorCircus\Cortex\Support\PublicationCache;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class PublishToolDescriptionVersionAction extends Action
 {
@@ -20,7 +22,13 @@ final class PublishToolDescriptionVersionAction extends Action
     {
         ToolDescriptionVersionPublishingActionEvent::dispatch($description, $version);
 
-        $result = $this->perform($description, $version);
+        try {
+            $result = $this->perform($description, $version);
+        } catch (Throwable $exception) {
+            ToolDescriptionVersionPublishingFailedActionEvent::dispatch($exception, $description, $version);
+
+            throw $exception;
+        }
 
         ToolDescriptionVersionPublishedActionEvent::dispatch($result);
 

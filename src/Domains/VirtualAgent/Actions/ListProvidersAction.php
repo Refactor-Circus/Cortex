@@ -7,6 +7,7 @@ namespace RefactorCircus\Cortex\Domains\VirtualAgent\Actions;
 use Laravel\Ai\AiManager;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\ProvidersListedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\ProvidersListingActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Events\ProvidersListingFailedActionEvent;
 use RefactorCircus\Keystone\Actions\Action;
 use Throwable;
 
@@ -27,7 +28,13 @@ final class ListProvidersAction extends Action
     {
         ProvidersListingActionEvent::dispatch();
 
-        $result = $this->perform();
+        try {
+            $result = $this->perform();
+        } catch (Throwable $exception) {
+            ProvidersListingFailedActionEvent::dispatch($exception);
+
+            throw $exception;
+        }
 
         ProvidersListedActionEvent::dispatch($result);
 

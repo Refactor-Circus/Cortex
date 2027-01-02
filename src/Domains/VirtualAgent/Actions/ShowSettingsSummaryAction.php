@@ -9,10 +9,12 @@ use RefactorCircus\Cortex\Domains\ConcreteAgent\Services\AgentRegistry;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Services\McpServerRegistry;
 use RefactorCircus\Cortex\Domains\Tool\Services\ToolRegistry;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\SettingsSummaryShowingActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualAgent\Events\SettingsSummaryShowingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualAgent\Events\SettingsSummaryShownActionEvent;
 use RefactorCircus\Keystone\Actions\Action;
 use RefactorCircus\Keystone\Auth\Authorizer;
 use RefactorCircus\Keystone\Packages\PackageRegistry;
+use Throwable;
 
 final class ShowSettingsSummaryAction extends Action
 {
@@ -34,14 +36,20 @@ final class ShowSettingsSummaryAction extends Action
     {
         SettingsSummaryShowingActionEvent::dispatch();
 
-        $result = [
-            'providers' => $this->providers(),
-            'tool_count' => count($this->tools->names()),
-            'agent_count' => count($this->agents->names()),
-            'server_count' => count($this->servers->names()),
-            'cache_enabled' => (bool) config('cortex.cache.enabled', true),
-            'can_list_all_owners' => $this->canListAllOwners($user),
-        ];
+        try {
+            $result = [
+                'providers' => $this->providers(),
+                'tool_count' => count($this->tools->names()),
+                'agent_count' => count($this->agents->names()),
+                'server_count' => count($this->servers->names()),
+                'cache_enabled' => (bool) config('cortex.cache.enabled', true),
+                'can_list_all_owners' => $this->canListAllOwners($user),
+            ];
+        } catch (Throwable $exception) {
+            SettingsSummaryShowingFailedActionEvent::dispatch($exception);
+
+            throw $exception;
+        }
 
         SettingsSummaryShownActionEvent::dispatch($result);
 

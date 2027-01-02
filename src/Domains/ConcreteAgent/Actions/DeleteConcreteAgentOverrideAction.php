@@ -7,9 +7,11 @@ namespace RefactorCircus\Cortex\Domains\ConcreteAgent\Actions;
 use Illuminate\Support\Facades\DB;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentOverrideDeletedActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentOverrideDeletingActionEvent;
+use RefactorCircus\Cortex\Domains\ConcreteAgent\Events\ConcreteAgentOverrideDeletingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteAgent\Models\ConcreteAgentOverrideModel;
 use RefactorCircus\Cortex\Support\PublicationCache;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class DeleteConcreteAgentOverrideAction extends Action
 {
@@ -19,7 +21,13 @@ final class DeleteConcreteAgentOverrideAction extends Action
     {
         ConcreteAgentOverrideDeletingActionEvent::dispatch($override);
 
-        $this->perform($override);
+        try {
+            $this->perform($override);
+        } catch (Throwable $exception) {
+            ConcreteAgentOverrideDeletingFailedActionEvent::dispatch($exception, $override);
+
+            throw $exception;
+        }
 
         ConcreteAgentOverrideDeletedActionEvent::dispatch($override);
     }

@@ -7,9 +7,11 @@ namespace RefactorCircus\Cortex\Domains\Tool\Actions;
 use Illuminate\Database\Eloquent\Collection;
 use RefactorCircus\Cortex\Domains\Tool\Events\ToolDescriptionVersionsListedActionEvent;
 use RefactorCircus\Cortex\Domains\Tool\Events\ToolDescriptionVersionsListingActionEvent;
+use RefactorCircus\Cortex\Domains\Tool\Events\ToolDescriptionVersionsListingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\Tool\Models\ToolDescriptionModel;
 use RefactorCircus\Cortex\Domains\Tool\Models\ToolDescriptionVersionModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ListToolDescriptionVersionsAction extends Action
 {
@@ -20,7 +22,13 @@ final class ListToolDescriptionVersionsAction extends Action
     {
         ToolDescriptionVersionsListingActionEvent::dispatch($description);
 
-        $result = $this->perform($description);
+        try {
+            $result = $this->perform($description);
+        } catch (Throwable $exception) {
+            ToolDescriptionVersionsListingFailedActionEvent::dispatch($exception, $description);
+
+            throw $exception;
+        }
 
         ToolDescriptionVersionsListedActionEvent::dispatch($description, $result);
 

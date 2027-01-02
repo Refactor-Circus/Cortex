@@ -8,9 +8,11 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use RefactorCircus\Cortex\Domains\VirtualServer\Data\ListVirtualServerVersionsData;
 use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServerVersionsListedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServerVersionsListingActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServerVersionsListingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualServer\Models\VirtualServerModel;
 use RefactorCircus\Cortex\Domains\VirtualServer\Models\VirtualServerVersionModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ListVirtualServerVersionsAction extends Action
 {
@@ -23,7 +25,13 @@ final class ListVirtualServerVersionsAction extends Action
     {
         VirtualServerVersionsListingActionEvent::dispatch($server, $filters);
 
-        $result = $this->perform($server, $filters);
+        try {
+            $result = $this->perform($server, $filters);
+        } catch (Throwable $exception) {
+            VirtualServerVersionsListingFailedActionEvent::dispatch($exception, $server, $filters);
+
+            throw $exception;
+        }
 
         VirtualServerVersionsListedActionEvent::dispatch($server, $result);
 

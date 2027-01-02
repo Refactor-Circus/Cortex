@@ -7,9 +7,11 @@ namespace RefactorCircus\Cortex\Domains\ConcreteServer\Actions;
 use Illuminate\Database\Eloquent\Collection;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Events\McpInstructionVersionsListedActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Events\McpInstructionVersionsListingActionEvent;
+use RefactorCircus\Cortex\Domains\ConcreteServer\Events\McpInstructionVersionsListingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Models\McpInstructionModel;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Models\McpInstructionVersionModel;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ListMcpInstructionVersionsAction extends Action
 {
@@ -20,7 +22,13 @@ final class ListMcpInstructionVersionsAction extends Action
     {
         McpInstructionVersionsListingActionEvent::dispatch($instruction);
 
-        $result = $this->perform($instruction);
+        try {
+            $result = $this->perform($instruction);
+        } catch (Throwable $exception) {
+            McpInstructionVersionsListingFailedActionEvent::dispatch($exception, $instruction);
+
+            throw $exception;
+        }
 
         McpInstructionVersionsListedActionEvent::dispatch($instruction, $result);
 

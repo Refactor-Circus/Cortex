@@ -9,10 +9,12 @@ use Illuminate\Support\Facades\DB;
 use RefactorCircus\Cortex\Domains\VirtualServer\Data\CreateVirtualServerVersionData;
 use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServerVersionCreatedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServerVersionCreatingActionEvent;
+use RefactorCircus\Cortex\Domains\VirtualServer\Events\VirtualServerVersionCreatingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\VirtualServer\Models\VirtualServerModel;
 use RefactorCircus\Cortex\Domains\VirtualServer\Models\VirtualServerVersionModel;
 use RefactorCircus\Cortex\Support\PublicationCache;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class CreateVirtualServerVersionAction extends Action
 {
@@ -22,7 +24,13 @@ final class CreateVirtualServerVersionAction extends Action
     {
         VirtualServerVersionCreatingActionEvent::dispatch($server, $data);
 
-        $result = $this->perform($server, $data);
+        try {
+            $result = $this->perform($server, $data);
+        } catch (Throwable $exception) {
+            VirtualServerVersionCreatingFailedActionEvent::dispatch($exception, $server, $data);
+
+            throw $exception;
+        }
 
         VirtualServerVersionCreatedActionEvent::dispatch($server, $result);
 

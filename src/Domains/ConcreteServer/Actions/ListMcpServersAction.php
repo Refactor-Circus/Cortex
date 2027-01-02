@@ -7,8 +7,10 @@ namespace RefactorCircus\Cortex\Domains\ConcreteServer\Actions;
 use Laravel\Mcp\Server as McpServer;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Events\McpServersListedActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Events\McpServersListingActionEvent;
+use RefactorCircus\Cortex\Domains\ConcreteServer\Events\McpServersListingFailedActionEvent;
 use RefactorCircus\Cortex\Domains\ConcreteServer\Services\McpServerRegistry;
 use RefactorCircus\Keystone\Actions\Action;
+use Throwable;
 
 final class ListMcpServersAction extends Action
 {
@@ -21,7 +23,13 @@ final class ListMcpServersAction extends Action
     {
         McpServersListingActionEvent::dispatch();
 
-        $result = $this->perform();
+        try {
+            $result = $this->perform();
+        } catch (Throwable $exception) {
+            McpServersListingFailedActionEvent::dispatch($exception);
+
+            throw $exception;
+        }
 
         McpServersListedActionEvent::dispatch($result);
 
